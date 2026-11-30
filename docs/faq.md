@@ -1,0 +1,57 @@
+# FAQ
+
+## General
+
+**What is TensorGrid?**
+A GPU price index across clouds, and pay-per-output AI models paid in USDC on Elysium. Both are available as a website, a REST API, an x402 payment flow and an MCP server. See the [README](../README.md).
+
+**Is it live?**
+The hosted API at [api.tensorgrid.run](https://api.tensorgrid.run/api/v1/status), with MCP at `https://mcp.tensorgrid.run/mcp` and docs at [docs.tensorgrid.run](https://docs.tensorgrid.run), serves GPU prices, offers, the model catalog, exact quotes, docs and the MCP server today. Paid AI runs are live, paid per output in USDC. `GET /api/v1/status` always shows the current state of every part.
+
+**Where are the official accounts?**
+X: [@runtensorgrid](https://x.com/runtensorgrid). GitHub: [github.com/runtensorgrid](https://github.com/runtensorgrid).
+
+## Payments
+
+**Why USDC?**
+USDC is the dollar stablecoin on Elysium and supports EIP-2612 permits, so with Permit2 a payment is one signature and our relayer pays the gas. Amounts have 6 decimals.
+
+**Do I need an account or API key?**
+No. You pay per output from your own wallet. There is nothing to sign up for.
+
+**Does TensorGrid ever hold my private key?**
+No. Your wallet signs or sends the payment. The API and the MCP server only return what to sign and check the result.
+
+**What is the spend cap?**
+Before TensorGrid tells you where to pay, a payment guard service checks the payer against a running spend cap and a policy. If the payment would go over, you get `403` with the reason and nothing is charged. The cap is tracked against a hash of your address, not the address.
+
+**What if I pay and the model fails?**
+The API answers `502 failed_refund_due`, no receipt is written, and the case is recorded for a refund. Refunds are manual today. See [models-and-pricing.md#when-a-run-fails](models-and-pricing.md#when-a-run-fails).
+
+**Can the same payment be used twice?**
+No. Tx hashes, Permit2 nonces and quotes are claimed atomically in a shared store. Retrying with the same `Idempotency-Key` returns the original job.
+
+**What is in a receipt?**
+A keccak256 leaf over fixed job fields (job, quote, model, amount, asset, chain, payment tx, payee, guard attestation, provider request id, completion time). The owner sees the full receipt with `GET /api/v1/receipts/{job_id}`. Anyone can check a receipt hash with `GET /api/v1/receipts/verify/{leaf}`, which shows no wallet and no job id. Each receipt is anchored by a 0-value transaction from the relayer wallet `0x893D3cC53d2Ab9B96Ab638Be1125DB0c0158FCe7` to itself, with input `TGR1` followed by the hash. There is no receipt contract.
+
+## GPU prices
+
+**Where do the GPU prices come from?**
+The [weekly GPU rental price history](https://getdeploying.com/dataset/gpu-prices) open dataset (CC BY 4.0): weekly hourly figures across many providers. Each row links to its source. The live offer listing comes from a live cloud offers API.
+
+**Are these the prices I will pay for a GPU?**
+They are market data, not TensorGrid prices. Providers set the final cost. Launching GPUs through TensorGrid is not enabled yet.
+
+## Developers
+
+**Is there an SDK?**
+The API is plain HTTP with an OpenAPI 3.1 spec, so any OpenAPI generator works. Ready clients for the payment flow in TypeScript, curl and Python are in [`examples/`](../examples/README.md). An MCP server covers agent use.
+
+**Is the server in this repository?**
+No. TensorGrid runs the hosted API. This repository has what you need to use it: docs, the OpenAPI spec, examples and the MCP client.
+
+**Is `tensorgrid-mcp` on npm?**
+Not yet, publishing is scheduled. Until then use the hosted endpoint `https://mcp.tensorgrid.run/mcp`, or run `npm install && npm run mcp:start` from a clone of this repository.
+
+**How do I report a bug or a security problem?**
+Bugs: [open an issue](https://github.com/runtensorgrid/tensorgrid/issues/new/choose). Security: send a direct message to [@runtensorgrid](https://x.com/runtensorgrid) on X as described in [SECURITY.md](../SECURITY.md), and please do not open a public issue.

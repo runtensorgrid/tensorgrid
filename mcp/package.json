@@ -1,0 +1,63 @@
+{
+  "name": "tensorgrid-mcp",
+  "version": "0.8.0",
+  "description": "MCP server for TensorGrid: multi-cloud GPU prices, pay-per-output AI paid in USDC on Elysium over x402, checked before you pay, or prepaid credits with an API key. Holds no wallet keys.",
+  "type": "module",
+  "bin": {
+    "tensorgrid-mcp": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./tools": {
+      "types": "./dist/tools.d.ts",
+      "default": "./dist/tools.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "prepare": "tsc -p tsconfig.json"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "gpu",
+    "x402",
+    "usdc",
+    "elysium",
+    "ai-agents",
+    "tensorgrid"
+  ],
+  "homepage": "https://docs.tensorgrid.run",
+  "author": "TensorGrid",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/runtensorgrid/tensorgrid.git",
+    "directory": "mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/runtensorgrid/tensorgrid/issues"
+  }
+}

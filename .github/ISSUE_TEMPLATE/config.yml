@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://docs.tensorgrid.run
+    about: API reference, x402 payments, MCP setup and FAQ.
+  - name: Service status
+    url: https://api.tensorgrid.run/api/v1/status
+    about: Check whether a part is live or opening soon before reporting it.
+  - name: Official X account
+    url: https://x.com/runtensorgrid
+    about: Announcements. For security problems, send a direct message as described in SECURITY.md and do not post details publicly.

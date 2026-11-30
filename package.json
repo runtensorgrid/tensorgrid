@@ -1,0 +1,26 @@
+{
+  "name": "tensorgrid",
+  "private": true,
+  "description": "Examples and MCP client for TensorGrid.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "mcp"
+  ],
+  "scripts": {
+    "mcp:start": "npm start -w tensorgrid-mcp",
+    "example:quickstart": "tsx examples/typescript/quickstart.ts",
+    "example:mcp-tools": "tsx examples/typescript/mcp-tools.ts",
+    "example:x402-transfer": "tsx examples/typescript/x402-transfer.ts",
+    "example:x402-exact": "tsx examples/typescript/x402-exact.ts",
+    "example:curl": "sh examples/curl/quickstart.sh",
+    "example:python": "python3 examples/python/quickstart.py"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0",
+    "viem": "^2.38.0"
+  }
+}

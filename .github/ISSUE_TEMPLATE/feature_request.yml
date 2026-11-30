@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest a model, data source, API change or improvement.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the roadmap first: https://github.com/runtensorgrid/tensorgrid#roadmap
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should TensorGrid do? For a new model, link the provider's current price page.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who is this for?
+      options:
+        - People using the website or app
+        - Developers calling the API
+        - AI agents (MCP or x402)
+        - People reading the docs or examples

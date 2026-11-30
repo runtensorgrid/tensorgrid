@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "tensorgrid": { "url": "https://mcp.tensorgrid.run/mcp" }
+  }
+}

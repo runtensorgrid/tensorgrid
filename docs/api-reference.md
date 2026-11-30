@@ -1,0 +1,654 @@
+# API reference
+
+TensorGrid exposes one versioned REST API under `/api/v1`. This page documents every public route with its parameters, a request you can paste, and the shape of the answer. The machine-readable contract is [`/openapi.json`](https://api.tensorgrid.run/openapi.json) (OpenAPI 3.1). A copy of the public part of the spec is in [`openapi/openapi.json`](../openapi/openapi.json).
+
+- [Basics](#basics)
+- [Status and configuration](#status-and-configuration)
+- [GPU prices](#gpu-prices)
+- [Models and prices](#models-and-prices)
+- [Quotes](#quotes)
+- [Paying and running (x402)](#paying-and-running-x402)
+- [Jobs and receipts](#jobs-and-receipts)
+- [Spend policy](#spend-policy)
+- [Roadmap](#roadmap)
+- [Standard images API format](#standard-images-api-format)
+- [Discovery](#discovery)
+- [Accounts and credits](#accounts-and-credits)
+- [Errors](#errors)
+- [Rate limits](#rate-limits)
+- [Idempotency](#idempotency)
+- [Pagination](#pagination)
+- [CORS and headers](#cors-and-headers)
+- [Versioning and deprecations](#versioning-and-deprecations)
+
+## Basics
+
+| | |
+|---|---|
+| Base URL | `https://api.tensorgrid.run` |
+| Format | JSON in and out, `content-type: application/json` |
+| Auth | None. You pay per output with your own wallet. Owner routes use a token header |
+| Chain | Elysium, chain id `99901`, network id `eip155:99901` |
+| Asset | USDC `0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65`, 6 decimals, EIP-712 domain name `USDC`, version `1` |
+| Amounts | Strings in base units. `"3000"` is 0.003 USDC |
+| Request size | Bodies up to 64 KB |
+
+Set the base URL once for the examples below:
+
+```bash
+B=https://api.tensorgrid.run
+```
+
+## Status and configuration
+
+### `GET /api/v1/status`
+
+The state of every component. Always answers `200`, which makes it the right call for dashboards and widgets.
+
+```bash
+curl -s $B/api/v1/status
+```
+
+```json
+{
+  "ok": true,
+  "service": "tensorgrid",
+  "version": "0.10.0",
+  "mode": "live",
+  "components": {
+    "gpu_prices":           { "status": "operational", "note": "Weekly GPU market price data (CC BY 4.0), served from cache." },
+    "chain_block":          { "status": "operational", "note": "Reading Elysium blocks over the public RPC." },
+    "payment_verification": { "status": "operational", "note": "Verifies on-chain USDC transfers to 0x787b...5b51 on chain 99901." },
+    "output":               { "status": "operational", "note": "Paid AI model runs are enabled." },
+    "receipt_anchoring":    { "status": "operational", "note": "Every paid job's receipt hash is written to Elysium, with an explorer link in the receipt." },
+    "gpu_launch":           { "status": "operational", "note": "Rent a GPU from your credits or with a one-off USDC payment, billed per second once the GPU is ready." },
+    "x402_exact":           { "status": "operational", "note": "Signed Permit2 payments are verified here and submitted by our relayer on Elysium, which pays the HYPE gas." },
+    "rate_limits":          { "status": "operational", "note": "Enforced across all API instances." },
+    "state":                { "status": "operational", "shared": true, "note": "Quotes, jobs, replay locks and rate limits are stored durably and shared across instances." }
+  }
+}
+```
+
+The answer is trimmed here. Each component has a `status`:
+
+| Status | Meaning |
+|---|---|
+| `operational` | Running in production on this host |
+| `degraded` | Running with a problem, or a required setting is missing. The response never says which secret |
+| `outage` | Not working right now. Paid calls that need it are refused before any payment |
+| `disabled` | Built and tested, switched off on this host by configuration |
+| `scheduled` | Not available yet; planned to be enabled |
+| `restricted` | Available to the owner only (GPU launch testing) |
+
+The allowed values are also in the `ComponentStatus` schema of `openapi/openapi.json`.
+
+### `GET /api/v1/health`
+
+The `/status` body plus a `checks` object. Answers `503` while `ok` is `false`, so use it for uptime checks that should alert. Never rate limited.
+
+### `GET /livez`, `GET /api/v1/live`, `GET /readyz`
+
+`/livez` and `/api/v1/live` answer `200 {"ok":true}` while the process runs (liveness check). `/readyz` answers `503` until the service is ready to take requests.
+
+```bash
+curl -s $B/api/v1/live
+```
+
+### `GET /api/v1/config`
+
+Mode, chain, asset, receiving address and the site identity (base URL, X handle, GitHub URL).
+
+```bash
+curl -s $B/api/v1/config
+```
+
+Key fields: `mode`, `chain_id`, `network`, `asset.address`, `asset.decimals`, `pay_to`, `scheme`, `explorer`, `site.x_url`, `site.github_url`, `token.status` (`planned`).
+
+### `GET /api/v1/chain`
+
+The current Elysium block, read from the public RPC.
+
+```bash
+curl -s $B/api/v1/chain
+```
+
+```json
+{ "chain_id": 99901, "block": 124464563, "source": "https://rpc.elysium.kinetiq.xyz" }
+```
+
+## GPU prices
+
+### `GET /api/v1/gpus`
+
+Weekly hourly price ranges per GPU type from the weekly market price data (CC BY 4.0). These are market figures across many providers, not TensorGrid prices.
+
+| Query | Type | Description |
+|---|---|---|
+| `q` | string | Filter by name, for example `h100` |
+| `tier` | string | Filter by tier |
+| `sort` | `min`, `median`, `max`, `providers` | Sort order |
+| `limit`, `cursor` | | [Pagination](#pagination). Without them the full list is returned |
+
+```bash
+curl -s "$B/api/v1/gpus?q=h100&limit=1"
+```
+
+```json
+{
+  "source": { "name": "weekly GPU rental price history", "license": "CC BY 4.0", "url": "https://getdeploying.com/dataset/gpu-prices" },
+  "gpus": [
+    { "label": "H100", "gpu": "Nvidia H100", "billing": "on-demand", "unit": "USD per GPU per hour",
+      "week": "2026-11-23", "min": 1.8, "median": 4.09, "max": 12.29, "providers": 46 }
+  ],
+  "next_cursor": null
+}
+```
+
+Values change every week. The numbers above are an example from one call.
+
+### `GET /api/v1/gpu/offers`
+
+Live on-demand offers. When `gpu_launch` status is `operational`, signed-in accounts can rent an offer from credits (`POST /api/v1/account/gpu/rentals`).
+
+| Query | Type | Description |
+|---|---|---|
+| `gpu` | string | Filter by GPU, for example `A100` |
+| `max_usd_per_hour` | number | Price ceiling |
+| `limit`, `cursor` | | [Pagination](#pagination) |
+
+```bash
+curl -s "$B/api/v1/gpu/offers?limit=2"
+```
+
+Each offer has `gpu`, `num_gpus`, `vram_gb`, `cloud`, `regions`, `hourly_usd`, `boot_min`, `boot_max`, `our_usdc_per_hour` and `rentable`. `rentable` is `false` when the offer is above the per-hour price cap for rentals (`gpu_launch.caps.max_usd_per_hour` in `GET /api/config`); renting it returns `403 over_price_cap` and nothing is charged.
+
+## Models and prices
+
+### `GET /api/v1/models`
+
+The model catalog: inputs, output type, unit price in USD and USDC, and an example request. Filter with `category`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`.
+
+```bash
+curl -s "$B/api/v1/models?category=image"
+```
+
+### `GET /api/v1/models/{model}`
+
+One model, with its full input schema and an example request.
+
+```bash
+curl -s $B/api/v1/models/flux-schnell
+```
+
+All 20 models and how each one is billed: [models-and-pricing.md](models-and-pricing.md).
+
+Each model carries a `maker` object (`id`, `name`, `logo_url`). `logo_url` is the maker's own published logo, or `null` where the maker's brand rules need permission; then show the name as text. Sources and dates are in `/assets/makers/makers.json`.
+
+### `GET /api/v1/models/{model}/stats`
+
+Measured numbers for one model from finished paid runs on this host: `runs`, `succeeded`, `failed`, `success_rate`, `p50_ms`, `p90_ms`, `timed_runs`, `last_run_at`. `enough_data` is `false` until there are at least `min_runs` (5) runs; timing and success rate are `null` until then. Test outputs are not counted on a live host.
+
+```bash
+curl -s $B/api/v1/models/flux-schnell/stats
+```
+
+### `GET /api/v1/stats/public`
+
+Aggregate counts only, with no wallets and no prompts: `paid_runs`, `receipts_anchored`, `newest_anchor` (`tx_hash`, `explorer_url`, `at`), `per_day` (14 UTC days of `runs` and `anchored`), and `runs_by_model` for 7 and 30 days. `most_run_visible` turns `true` only after `most_run_threshold` (200) paid runs; until then clients should not rank models by use. Cached for 60 seconds.
+
+```bash
+curl -s $B/api/v1/stats/public
+```
+
+### `POST /api/v1/price`
+
+A price preview without a wallet. Same math as a quote, nothing stored, no spend cap touched. Inputs you leave out are assumed (listed in `assumed_inputs`).
+
+```bash
+curl -s -X POST $B/api/v1/price -H 'content-type: application/json' -d '{"model":"flux-schnell"}'
+```
+
+```json
+{
+  "preview": true,
+  "assumed_inputs": ["prompt"],
+  "model": "flux-schnell",
+  "amount": "3300",
+  "amount_usdc": "0.0033",
+  "unit": "megapixel",
+  "quantity": 1,
+  "summary": "1 image, square_hd",
+  "margin_bps": 1000
+}
+```
+
+## Quotes
+
+A quote fixes the price for one output for a short time (10 minutes by default) and runs the policy checks. **It does not count toward the spend cap and does not ask for payment.**
+
+### `POST /api/v1/quote`
+
+Body: `model`, `payer`, and the model's inputs as top-level fields (`prompt`, `image_url`, `text`, `duration`, `size`, `num_images` and so on, see the model's schema).
+
+```bash
+curl -s -X POST $B/api/v1/quote -H 'content-type: application/json' \
+  -d '{"model":"flux-schnell","prompt":"a red cube on a desk","payer":"0x1111111111111111111111111111111111111111"}'
+```
+
+```json
+{
+  "quote": {
+    "id": "q_qhUy3cq3RTJV",
+    "status": "quoted",
+    "model": "flux-schnell",
+    "amount": "3300",
+    "amount_usdc": "0.0033",
+    "expires_at": 1795805584,
+    "payer": "0x1111111111111111111111111111111111111111",
+    "agent_id": "tg-a8a32d43f025ad68e5ff8068c7427794",
+    "committed": false,
+    "checks": [ { "name": "checkers", "status": "skipped", "reason": "not_enabled" } ],
+    "quote_token": "eyJpZCI6..."
+  }
+}
+```
+
+- `agent_id` is a hash of the payer address. The payment guard never receives the address itself.
+- `quote_token` is an HMAC-signed copy of the quote. Send it back on later calls so the API can verify the quote. A tampered token is refused.
+- `checks` lists the policy steps that ran for this quote. Step names are stable keys. Match on `status` (`ok`, `skipped`, `refused`), not on display text.
+
+### `GET /api/v1/quote/{quote_id}`
+
+One quote: status, checks and price. The prompt is never returned. Pass `X-Quote-Token` (or `?quote_token=`) to have the quote checked against its token.
+
+### `POST /api/v1/quote/{quote_id}/commit`
+
+Commit to pay. This is where the **spend cap check** runs, and the amount counts toward the payer's running total at once.
+
+- Refused: `403` with the reason, for example `guard_budget_exceeded`. No payment address is returned and nothing is charged.
+- Allowed: `200` with the quote, now `committed: true`, and `quote.requirements`, an x402 requirements object with one entry per payment scheme.
+
+Body: `{"quote_token": "..."}` (recommended).
+
+## Paying and running (x402)
+
+The x402 route does quote, commit, payment and run in two HTTP calls. It is the recommended way to pay. The full guide with working clients is [x402.md](x402.md).
+
+### `POST /api/v1/x402/{model}`
+
+| Header | Description |
+|---|---|
+| `X-PAYMENT` | Base64 JSON payment payload. Without it the route answers `402` with requirements |
+| `X-Payer` | Payer address, if you do not send `payer` in the body |
+| `X-Quote-Token` | Quote token, if not inside the payment payload |
+| `Idempotency-Key` | Makes the paid retry safe to repeat. See [Idempotency](#idempotency) |
+
+First call, no `X-PAYMENT`:
+
+| Status | Meaning |
+|---|---|
+| `402` | Checks passed. Body has `accepts[]`: one entry for `usdc-transfer`, one for `exact` when enabled |
+| `403` | The spend cap or policy said no. Body has the reason and `checks`. Nothing is charged |
+| `400` | Input error, with `field` |
+| `503` | `runs_opening_soon` on a host where paid runs are not switched on yet. Nothing is charged |
+
+Second call, with `X-PAYMENT`: `200` with the job, its output and receipt, plus an `X-PAYMENT-RESPONSE` header (base64 JSON with `success`, `network`, `transaction`, `payer`).
+
+### `POST /api/v1/x402/verify`
+
+Checks a Permit2 payload against a quote **without moving money**: signer, recipient, exact value, validity window, nonce and balance. Useful for testing a wallet integration. Body: `quote_id` or `quote_token`, `authorization`, `signature`.
+
+### `POST /api/v1/jobs`
+
+The non-x402 way to settle: after `commit`, pay, then send the proof here.
+
+Body: `quote_id` (or `quote_token`) and either `tx_hash` (for a USDC transfer) or `authorization` plus `signature` (Permit2). Accepts `Idempotency-Key`.
+
+| Status | Meaning |
+|---|---|
+| `200` | Job completed, with output and receipt |
+| `402` `tx_not_found` | The tx is not mined yet. The body has `retryable: true`, `payment_status: "confirming"` and `retry_after_sec`. This is not a rejection: wait for the receipt, then retry with the same `Idempotency-Key` |
+| `409` | `quote_already_used`, `payment_already_used`, `nonce_already_used` or `settlement_in_progress` |
+| `410` | `quote_expired` |
+| `502` | `failed_refund_due`: payment was taken and the model failed. Logged for a refund |
+
+## Jobs and receipts
+
+**Runs are private.** A job, its receipt and its output files open only for the wallet that paid (its signed-in session or API key) or with a **signed link**. A bare or guessed job id answers `404 not_found`, for x402 and credit runs alike, over HTTP and MCP.
+
+Every run answer (`POST /api/v1/x402/{model}`, `POST /api/v1/jobs`, `POST /api/v1/account/runs`, `POST /api/v1/images/generations` under `tensorgrid`) carries:
+
+```json
+"links": {
+  "job_url": "https://api.tensorgrid.run/api/v1/jobs/job_gv4ut1Z8IciI?exp=1765432100&sig=Xk2...",
+  "receipt_url": "https://api.tensorgrid.run/api/v1/receipts/job_gv4ut1Z8IciI?exp=1765432100&sig=Xk2...",
+  "expires_at": "2026-12-07T19:48:20.000Z"
+}
+```
+
+Output URLs in the answer carry the same `?exp=&sig=`. Signed links expire after 7 days. Changing `exp` breaks the signature. After expiry, sign in with the paying wallet (or use its API key) to read the run again; each read returns fresh links. Anyone you give a signed link to can open that run until it expires.
+
+### `GET /api/v1/jobs/{job_id}`
+
+One job with its `status`, `steps` (each check, the payment, the run and the receipt), `output` and `receipt`.
+
+Needs the payer's session or API key, or `?exp=&sig=` from a signed link. Output file URLs in `output` always point at this API and come signed: `https://api.tensorgrid.run/api/v1/outputs/{job_id}/{n}?exp=...&sig=...`.
+
+### `GET /api/v1/outputs/{job_id}/{n}`
+
+Streams output file `n` (0-based, in the order the URLs appear in `output`) of a finished job. Files come only from the model provider's known output hosts, with a content-type check (images, video, audio, 3D meshes) and a size limit. Needs a signed link (`?exp=&sig=`) or the payer's session or API key. Errors: `404 not_found` (no such job or file, or no valid link or auth), `410 output_expired` (the file is no longer held upstream), `502 output_unavailable` / `output_too_large`.
+
+```bash
+curl -s -o out.jpg "$B/api/v1/outputs/job_gv4ut1Z8IciI/0?exp=1765432100&sig=Xk2..."
+```
+
+### `GET /api/v1/receipts`
+
+Your own receipts, newest first. Receipts are private: send a session token or an API key. There is no public list; without auth the answer is `401 auth_required`. Query: `limit`, `cursor`. Returns an empty list when there are none.
+
+```bash
+curl -s -H "Authorization: Bearer $TENSORGRID_API_KEY" "$B/api/v1/receipts?limit=5"
+```
+
+### `GET /api/v1/receipts/verify/{leaf}`
+
+Check any receipt by its hash (`0x` + 64 hex characters), no auth. The leaf is recomputed from the stored fields and, when the receipt is anchored, the anchor transaction is read from the chain. The answer shows the model, amount and completion time, and no wallet and no job id.
+
+```bash
+curl -s "$B/api/v1/receipts/verify/0x801c8629...a68d"
+```
+
+```json
+{
+  "leaf": "0x801c8629...a68d",
+  "leaf_matches": true,
+  "model": "flux-schnell",
+  "amount_usdc": "0.003",
+  "completed_at": "2026-11-27T18:43:18.081Z",
+  "anchor": { "status": "anchored", "tx_hash": "0x...", "from": "0x893D3cC53d2Ab9B96Ab638Be1125DB0c0158FCe7" },
+  "anchor_check": { "verified": true, "input_matches": true }
+}
+```
+
+Anchoring has no contract. The relayer wallet `0x893D3cC53d2Ab9B96Ab638Be1125DB0c0158FCe7` sends a 0-value transaction to itself whose input is `0x54475231` (ASCII `TGR1`) followed by the 32-byte leaf.
+
+### `GET /api/v1/receipts/{job_id}`
+
+The receipt fields, the stored leaf, a recomputed leaf and whether they match, and the anchor if there is one. Needs the payer's session or API key, or `?exp=&sig=` from the run's signed `receipt_url`; anyone can check a receipt by hash with the route above.
+
+```json
+{
+  "job_id": "job_gv4ut1Z8IciI",
+  "status": "completed",
+  "fields": {
+    "v": 1, "job_id": "job_gv4ut1Z8IciI", "quote_id": "q_pSYm9XbbfHUT", "model": "flux-schnell",
+    "amount": "3300", "asset": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65", "chain_id": 99901,
+    "payment_tx": "0x5333...a6ca", "payee": "0x...", "guard_attestation": "tg-guard-851f...",
+    "model_request_id": "...", "completed_at": "2026-11-27T18:43:18.081Z"
+  },
+  "leaf": "0x801c8629...a68d",
+  "recomputed_leaf": "0x801c8629...a68d",
+  "leaf_matches": true,
+  "hash": "keccak256(utf8(canonical JSON of fields))",
+  "anchor": { "leaf": "0x801c8629...a68d", "tx_hash": "...", "explorer_url": null }
+}
+```
+
+The leaf is `keccak256` over the UTF-8 bytes of a JSON object with exactly these keys in this order: `v, job_id, quote_id, model, amount, asset, chain_id, payment_tx, payee, guard_attestation, model_request_id, completed_at`. Anyone can recompute it from the fields. `guard_attestation` is a TensorGrid id (`tg-guard-` + 32 hex characters) for the spend check that allowed the payment.
+
+## Spend policy
+
+### `GET /api/v1/policy?payer=0x...&amount_usdc=0.003`
+
+The payer's spend rules, read only. It never changes the cap.
+
+```bash
+curl -s "$B/api/v1/policy?payer=0x1111111111111111111111111111111111111111&amount_usdc=0.003"
+```
+
+Fields: `payer`, `agent_id`, `guard` (provider and mode), `rules` (plain sentences), `cap` and `remaining_usdc` when known, `fits` for the amount you asked about. When the remaining cap cannot be read, those fields are `null` and the refusal at commit time is the source of truth.
+
+## Roadmap
+
+### `GET /api/v1/milestones`
+
+Roadmap phases and the features inside them. Each item has `id`, `kind` (`phase` or `feature`), `title`, `status` (`done`, `in_progress` or `planned`), `completed_at` and `proof_url`. `summary` counts what is done.
+
+```bash
+curl -s $B/api/v1/milestones | jq '{summary, phases: [.milestones[] | select(.kind == "phase") | {id, title, status}]}'
+```
+
+## Standard images API format
+
+### `POST /api/v1/images/generations`
+
+A drop-in for clients that already speak the standard images API format, over the same x402 flow.
+
+```json
+{ "prompt": "a red cube", "size": "1024x1024", "n": 1, "user": "0xYourWallet" }
+```
+
+- `user` is the payer address. `model` defaults to `flux-schnell`; `z-image-turbo` also works.
+- Sizes: `512x512`, `1024x1024`, `1024x768`.
+- First call answers `402`, pay as in [x402.md](x402.md), retry with `X-PAYMENT`. The result keeps the standard images API shape: `{ "created": ..., "data": [ { "url": "..." } ], "tensorgrid": { "job_id": "...", "payment_tx": "..." } }`.
+- Errors on this route use the standard images API shape `{ "error": { "message", "type" } }`.
+
+## Discovery
+
+| Path | Description |
+|---|---|
+| `GET /openapi.json` (also `/api/v1/openapi.json`) | OpenAPI 3.1 |
+| `GET /.well-known/x402` | Network, asset with its EIP-712 domain, schemes enabled on this host, and every paid resource with its body schema |
+| `GET /skill.md` | Agent skill file |
+| `GET /llms.txt` | Short index for language models |
+| `POST /mcp` | MCP server, see [mcp.md](mcp.md) |
+
+```bash
+curl -s $B/.well-known/x402
+```
+
+
+## Accounts and credits
+
+Sign in with a wallet, keep prepaid USDC credits, and pay for model runs and GPU rentals from the balance. x402 keeps working without an account. All routes below take `Authorization: Bearer <token>`, where the token is a session (`tgs_`, from sign-in) or an API key (`tgk_`). `X-TensorGrid-Token: <token>` works the same when the Authorization header is already used. Routes marked **session** refuse API keys with `403 session_required`. Without a token: `401 auth_required`.
+
+Some routes need a signed-in wallet session and refuse API keys with `403 session_required`, on purpose: creating, listing, changing and revoking API keys (`/api/v1/account/keys`), deposits, SSH keys, withdrawals, moving a failed run to credits, the free sample run and account deletion. Manage keys in the app; use the key for runs, balance and jobs.
+
+### `POST /api/v1/auth/nonce`
+
+Body `{"address":"0x..."}`. Returns `nonce`, a sign-in `message` for chain 99901 and `expires_at` (10 minutes, single use).
+
+### `POST /api/v1/auth/verify`
+
+Body `{"nonce":"...","signature":"0x..."}` where the signature is `personal_sign` over the exact `message`. ERC-1271 contract wallets are checked on chain in live mode. Returns `token`, `address` and `expires_at` (7 days by default, `TENSORGRID_SESSION_TTL_SEC`). `401 signature_invalid` or `401 nonce_expired` otherwise.
+
+### `DELETE /api/v1/auth/session`
+
+Signs the current session out.
+
+### `GET /api/v1/account`
+
+```json
+{
+  "address": "0x331a...43da",
+  "balance": { "available": "4997000", "available_usdc": "4.997", "held": "0", "held_usdc": "0" },
+  "totals": { "deposited": { "units": "5000000", "usdc": "5" }, "spent": { "units": "3300", "usdc": "0.0033" } },
+  "open_holds": [],
+  "keys_paused": false,
+  "deposit": { "pay_to": "0x787b...5b51", "asset": { "symbol": "USDC", "decimals": 6 }, "chain_id": 99901, "min_usdc": "0.01" }
+}
+```
+
+### `GET /api/v1/account/ledger`
+
+Append-only entries, newest first, 100 per page. `?page=` goes back. Each entry has `id`, `seq`, `at`, `type` (`deposit`, `hold`, `spend`, `release`, `refund`, `withdraw`, `sample`), `amount`, `amount_usdc`, `available_after`, `held_after`, `ref` and type-specific fields such as `tx_hash` or `model`. `GET /api/v1/account/ledger.csv` returns every entry as CSV. `GET /api/v1/account/invoices/{entry_id}` returns an HTML invoice (`?format=json` for the entry).
+
+### `DELETE /api/v1/account` (session)
+
+Deletes the signed-in account. Body `{"confirm":"DELETE"}` (otherwise `400 confirm_required`). Refused with `409` while credits are held (`held_funds`), a withdrawal is pending (`withdrawal_pending`), a GPU rental is running (`rental_active`) or any balance is left (`balance_remaining`: withdraw first). On success it revokes every API key, deletes saved SSH keys and ends all sessions. The append-only ledger and invoices are kept for accounting under a random id (`retained.id`) without the wallet address. Signing in again with the same wallet starts a new, empty account.
+
+```json
+{ "ok": true, "deleted": true, "deleted_at": "2026-11-30T00:00:00.000Z", "retained": { "id": "acct_del_...", "ledger_entries": 4 }, "note": "..." }
+```
+
+### `GET /api/v1/account/sample`
+
+Free sample status. Works without sign-in (then `eligible` is `false`).
+
+```json
+{ "enabled": true, "model": "flux-schnell", "size": "square_hd", "num_images": 1, "used": false, "available_today": true, "eligible": true, "message": "One free sample run per wallet.", "rules": "One free run per wallet, ever, and one per network per day, while the daily budget lasts. Sign in with your wallet to use it." }
+```
+
+### `POST /api/v1/account/sample` (session)
+
+Body `{"prompt":"..."}`. Runs one `flux-schnell` image at `square_hd`, paid by TensorGrid. One per wallet, ever; one per network per day (IPv4 address or IPv6 /64); and all samples share a daily budget. Returns the finished job with `payment.method` `sample` and `amount_usdc` `"0"`, and adds a `sample` ledger entry with amount 0. No receipt is anchored. Errors: `409 sample_used`, `429 sample_network_limit`, `429 samples_used_up` ("Free samples are used up for today."), `503 samples_off`. If the model fails, the job is `failed` and the sample stays available. This is one sample per wallet, not a free tier.
+
+### `POST /api/v1/account/deposits` (session)
+
+Body `{"tx_hash":"0x..."}`: a USDC transfer on chain 99901 from the signed-in wallet to `deposit.pay_to`, at least `TENSORGRID_MIN_DEPOSIT_USDC` (0.01) and at most `TENSORGRID_DEPOSIT_MAX_AGE_SEC` old (7 days). `201` with `amount_usdc` and `entry_id`. Not mined or not confirmed yet: `409` with `retryable: true`. Already used for a deposit or a payment: `409 payment_already_used`. From another wallet: `400 deposit_from_other_wallet`.
+
+### `POST /api/v1/account/runs`
+
+Same body as `POST /api/v1/quote` without `payer` (`model` plus inputs). Runs the checkers and the spend cap, holds the price, runs the model, and charges the hold when the output is ready. Returns the finished job (`payment.method` is `credits`). Not enough credits: `402 insufficient_credits` with `needed_usdc` and `available_usdc`. If the model fails, the hold is released and the job status is `failed_refunded`. Send `Idempotency-Key`.
+
+### `GET /api/v1/account/jobs`
+
+Jobs paid by this wallet, by credits or x402. Each has `job_id`, `model`, `status`, `amount_usdc`, `payment` (`credits` or `x402`), `receipt` and `refundable`.
+
+### `POST /api/v1/account/refunds` (session)
+
+Body `{"job_id":"job_..."}`. Moves the payment of a failed x402 job (`failed_refund_due`) paid by this wallet into credits, once.
+
+### Withdrawals (session)
+
+`POST /api/v1/account/withdrawals` with `{"amount_usdc":"2.5"}` holds the amount and returns a `pending` request. The operator reviews it and pays it on chain from the pay-to wallet to the signed-in wallet; the server checks that transfer before it records the `withdraw` entry and marks the request `paid` with its `tx_hash`. `DELETE /api/v1/account/withdrawals/{id}` cancels a pending request and releases the hold. `GET /api/v1/account/withdrawals` lists requests; each has `state` and the same value in `status` (`pending`, `paid`, `cancelled` or `rejected`). This is an owner-approved queue: the server never sends USDC by itself.
+
+### API keys (session)
+
+| Route | Description |
+|---|---|
+| `GET /api/v1/account/keys` | Keys with `name`, `prefix`, `daily_cap_usdc`, `spent_today_usdc`, `disabled`, `last_used_at`, and `paused` for the account |
+| `POST /api/v1/account/keys` | `{"name","daily_cap_usdc"}`. Returns the `secret` once (`tgk_...`). Default cap 5 USDC, max 50, up to 10 keys |
+| `PATCH /api/v1/account/keys/{id}` | `name`, `daily_cap_usdc`, `disabled` |
+| `DELETE /api/v1/account/keys/{id}` | Revoke for good |
+| `POST /api/v1/account/keys/pause` | `{"paused":true}` stops every key on the account; `false` resumes |
+
+A key that is off answers `403 key_disabled`; paused keys `403 keys_paused`; over the daily cap `403 key_daily_cap`; revoked keys `401`. All before anything is held.
+
+### SSH keys (session)
+
+| Route | Description |
+|---|---|
+| `GET /api/v1/account/ssh-keys` | Saved public keys with `id`, `name`, `fingerprint` (SHA256), `public_key`, `created_at` |
+| `POST /api/v1/account/ssh-keys` | `{"name","public_key"}`. OpenSSH public keys only (`ssh-ed25519`, `ssh-rsa`, `ecdsa-sha2-nistp256/384/521`). `400 ssh_public_key_invalid`, `409 ssh_key_exists`, `409 ssh_key_limit` (10 keys) |
+| `DELETE /api/v1/account/ssh-keys/{id}` | Remove a key. Running machines keep the key they started with |
+
+Only public keys are stored. Pick one in the app when you rent a GPU; it is sent as `ssh_public_key`.
+
+### GPU rentals from credits
+
+| Route | Description |
+|---|---|
+| `POST /api/v1/account/gpu/rentals` | `instance_type`, `cloud`, `region`, `ssh_public_key`, optional `max_minutes` and `idle_stop_minutes` (5 to 240). Needs credits for at least `TENSORGRID_CREDIT_GPU_MIN_MINUTES` (10). Holds up to `max_minutes` or what the balance covers, then launches |
+| `GET /api/v1/account/gpu/rentals` | Your rentals, newest first |
+| `GET /api/v1/account/gpu/rentals/{id}` | `state` (`creating`, `active`, `terminated`), `connect.ssh`, `connect.jupyter_tunnel`, `meter` (`seconds`, `accrued_usdc`, `hold_usdc`, and after the end `charged_usdc` and `released_usdc`), `stops_at` |
+| `DELETE /api/v1/account/gpu/rentals/{id}` | Stop now and settle |
+| `POST /api/v1/account/gpu/rentals/{id}/keepalive` | Push back the inactivity stop |
+
+Billing is per second from the moment the machine is ready (`active_at`), so boot time is free: `ceil(rate_per_hour × seconds / 3600)`, never more than the hold. The held minutes and the inactivity window also start at ready; until then `stops_at` is the latest possible end. A rental that never became ready is refunded in full. One active rental per account (`409 rental_limit_reached`). The rental's SSH key is removed from the cloud account when it ends. A rental stops when its held time is used up (`credits_used_up` or `time_limit_reached`), when no keep-alive arrives within `idle_stop_minutes` (`inactive`), or by the operator's kill switch. If the machine never becomes ready within `TENSORGRID_LAUNCH_START_TIMEOUT_MIN` (25), it is deleted and the whole hold is released (`start_timeout`). While GPU launch is not Operational, `POST` answers `503 gpu_launch_unavailable` before anything is held.
+
+## Owner-only routes
+
+These exist for the operator of an instance and are not part of the public contract. They need `X-Owner-Token`, whose SHA-256 is set in `TENSORGRID_OWNER_TOKEN_SHA256`. Without a token they answer `401`, with a wrong one `403`. The header is never allowed cross-origin.
+
+| Route | Description |
+|---|---|
+| `GET /api/v1/admin/model-status` | Model key check (free call, credits unknown) |
+| `GET /api/v1/admin/audit` | Latest audit events, secrets redacted, prompts hashed |
+| `GET /api/v1/admin/guard-resets` | Spend cap allows that were never paid, or paid runs that failed, for a manual reset or refund |
+| `GET /api/v1/admin/withdrawals` | All withdrawal requests, newest first |
+| `POST /api/v1/admin/withdrawals/{id}/paid` | `{"tx_hash"}` of the payout. Checked on chain (USDC from pay-to to the user, at least the amount) before the `withdraw` entry is written |
+| `POST /api/v1/admin/withdrawals/{id}/reject` | `{"reason"}`. Releases the hold back to the user |
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' $B/api/v1/admin/audit
+```
+
+## Errors
+
+Every error is JSON in one shape:
+
+```json
+{ "error": "quote_expired", "message": "Quote expired. Ask for a new quote.", "request_id": "req_Xyz8QB9nNLhc" }
+```
+
+`error` is a stable code for programs. `message` is for people. `request_id` matches the `X-Request-Id` header; include it when you report a problem. Some errors add `field` (input errors), `retryable: true`, `retry_after_s`, `checks` or `requirements`.
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `bad_json`, `body_too_large` | 400, 413 | Body is not a JSON object, or over 64 KB |
+| `payer_required` | 400 | `payer` must be a `0x` address |
+| `unknown_model`, `unknown_category` | 400 | See `GET /api/v1/models` |
+| `bad_prompt`, `bad_text`, `missing_input`, `bad_option`, `bad_number`, `bad_size`, `bad_num_images`, `bad_url` | 400 | Input error, with `field` |
+| `audio_unreachable`, `audio_too_large`, `audio_length_unknown` | 400 | Speech to text: the audio could not be measured |
+| `not_found` | 404 | No such route or object |
+| `guard_<reason>`, `policy_<reason>` (for example `guard_budget_exceeded`) | 403 | Refused by the spend cap or policy before payment. Nothing charged |
+| `unknown_quote` | 404 | Send `quote_id` or `quote_token` |
+| `quote_not_committed` | 409 | Commit first |
+| `quote_already_used`, `payment_already_used`, `nonce_already_used` | 409 | A quote or payment can be used once |
+| `commit_in_progress`, `settlement_in_progress` | 409 | Retry in a moment (`retryable`) |
+| `quote_expired` | 410 | Ask for a new quote |
+| `tx_not_found`, `not_enough_confirmations` | 402 | Retry after the tx is mined (`retryable`) |
+| `payer_mismatch` | 402 | The payment came from a different wallet than the quote's payer |
+| `authorization_required`, `bad_x_payment`, `unsupported_scheme_or_network` | 400 | Payment payload is malformed |
+| `invalid_signature` | 402 | The Permit2 signature does not match the payer |
+| `exact_scheme_not_enabled` | 400 | Signed payment settlement is disabled on this host. Use `usdc-transfer` |
+| `exact_scheme_paused` | 503 | Signed payments are paused for a moment because the relayer is low on gas. Nothing was charged. Use `usdc-transfer` or credits, or retry in a minute |
+| `idempotency_key_reused`, `idempotency_in_progress`, `bad_idempotency_key` | 422, 409, 400 | See [Idempotency](#idempotency) |
+| `bad_cursor`, `bad_limit` | 400 | See [Pagination](#pagination) |
+| `rate_limited` | 429 | Wait `retry_after_s` |
+| `runs_opening_soon` | 503 | Paid runs are not switched on for this host. Nothing charged |
+| `config_error`, `shared_store_required`, `store_unavailable` | 503 | Server side setup problem. Nothing charged |
+| `chain_unavailable` | 502 | Elysium RPC not reachable (`retryable`) |
+| `failed_refund_due` | 502 | Paid, then the model failed. Recorded for a refund |
+
+## Rate limits
+
+| Bucket | Routes | Default |
+|---|---|---|
+| public | Read routes and `POST /api/v1/price` | 600 requests per minute per client |
+| paid | `POST /quote`, `/commit`, `/x402/...`, `/x402/verify`, `/jobs`, `/images/generations` | 30 requests per minute per client, and 30 per minute per paying wallet or API key |
+
+A client is one IPv4 address or one IPv6 /48, taken from the Cloudflare connecting IP. Shared egress that rotates addresses per request (Cloudflare WARP) counts as one client with 10 times the allowance. A burst spread over many IPs is still limited by the paying wallet or key.
+
+Every limited response carries `X-RateLimit-Limit` (the limit that applies to your client, so a shared egress client sees the higher figure), `X-RateLimit-Remaining` (counted against that same limit) and `X-RateLimit-Reset` (seconds until the current one-minute window ends). Over the limit you get `429 rate_limited` with `Retry-After`. Health routes are never limited. A very tight burst from one address can also meet the edge limit first; that answer is the same JSON shape (`{"error":"rate_limited","retry_after":2}`) with `Retry-After: 2`, so one retry handler covers both.
+
+## Idempotency
+
+Send `Idempotency-Key: <1 to 255 of A-Z a-z 0-9 _ - : .>` on `POST /api/v1/jobs`, the paid retry of `POST /api/v1/x402/{model}`, and `POST /api/v1/images/generations` with `X-PAYMENT`.
+
+- Same key, same request: the stored answer comes back with `Idempotent-Replayed: true`. No second job is made.
+- Same key, different request: `422 idempotency_key_reused`.
+- Answers marked `retryable: true` are not stored, so you can retry with the same key.
+- Keys are kept for 24 hours.
+
+## Pagination
+
+List routes take `limit` (1 to 500) and `cursor`. The answer has `next_cursor`; pass it back to get the next page. `null` means the last page.
+
+```bash
+curl -s "$B/api/v1/gpu/offers?limit=1" | head -c 400
+```
+
+## CORS and headers
+
+- API routes answer browsers from the origins in `TENSORGRID_CORS_ORIGINS` (the hosted service allows the TensorGrid sites). No cookies are used.
+- Local development: `http://localhost` and `http://127.0.0.1` on any port also get CORS for public read routes and for calls with an API key (`Authorization: Bearer tgk_...`). They never get CORS for sign-in routes (`/api/v1/auth/*`), owner routes, or any request that carries a wallet session token, so a page on your machine cannot act with a browser session. `https://localhost` and look-alike hosts are not allowed.
+- `401` answers carry `WWW-Authenticate: Bearer realm="tensorgrid"`.
+- Exposed response headers: `X-PAYMENT-RESPONSE`, `X-Request-Id`, `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `WWW-Authenticate`, `Idempotent-Replayed`, `X-Api-Version`.
+- Every response sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`.
+
+## Versioning and deprecations
+
+- The version is in the path (`/api/v1`) and in the `X-Api-Version` header. Additive changes (new fields, new routes, new models) can happen inside v1 and raise the minor number: `1.1` (release 0.8.0) added accounts, credits, API keys and GPU rentals from credits; `1.2` (release 0.9.0) added public stats, saved SSH keys and a `maker` object on each model; `1.3` (release 0.9.3) added the free sample run (`/api/v1/account/sample`) and account deletion (`DELETE /api/v1/account`). Breaking changes get a new path version.
+- Older unversioned paths (`/api/...`) and `POST /api/v1/generate` still work and are marked `deprecated` in the OpenAPI spec. Use `/api/v1/x402/{model}` for new code.

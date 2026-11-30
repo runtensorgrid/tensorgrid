@@ -1,0 +1,146 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
+    <img alt="TensorGrid: GPU prices across clouds. AI outputs, paid per call." src=".github/assets/banner-light.png" width="720">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://docs.tensorgrid.run">Docs</a>
+  ·
+  <a href="https://status.tensorgrid.run">Status</a>
+  ·
+  <a href="https://api.tensorgrid.run/openapi.json">OpenAPI</a>
+  ·
+  <a href="https://x.com/runtensorgrid">X</a>
+</p>
+
+# TensorGrid
+
+TensorGrid compares GPU prices across clouds and sells AI outputs (images, video, speech, text) priced per output. You pay in USDC, the dollar stablecoin, on Elysium (chain 99901), over the [x402](https://x402.org) HTTP payment protocol. There is no account and no API key: ask for a price, your own wallet pays, and the output comes back with a receipt.
+
+This repository has what you need to use TensorGrid from your code or your AI agent: the MCP server, examples, docs and the OpenAPI spec.
+
+| What | Address |
+|---|---|
+| REST API | `https://api.tensorgrid.run` |
+| MCP server (Streamable HTTP) | `https://mcp.tensorgrid.run/mcp` |
+| Docs | [docs.tensorgrid.run](https://docs.tensorgrid.run) |
+| Status page | [status.tensorgrid.run](https://status.tensorgrid.run) |
+
+## Quickstart
+
+No wallet needed:
+
+```bash
+# What is live right now
+curl -s https://api.tensorgrid.run/api/v1/status
+
+# H100 hourly price range across clouds
+curl -s "https://api.tensorgrid.run/api/v1/gpus?q=h100&limit=1"
+
+# Exact USDC price for one FLUX image
+curl -s -X POST https://api.tensorgrid.run/api/v1/price \
+  -H "content-type: application/json" \
+  -d '{"model":"flux-schnell","prompt":"a GPU on a desk"}'
+```
+
+## Add TensorGrid to your agent
+
+Cursor, in `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "tensorgrid": { "url": "https://mcp.tensorgrid.run/mcp" }
+  }
+}
+```
+
+Claude Code:
+
+```bash
+claude mcp add --transport http tensorgrid https://mcp.tensorgrid.run/mcp
+```
+
+Claude Desktop and other clients that start a local server: see [`mcp/`](mcp/) and [`examples/mcp-config/`](examples/mcp-config/). VS Code and more are in the [MCP guide](docs/mcp.md).
+
+The MCP server has 20 tools, such as GPU prices, live GPU offers, the model catalog, quotes, spend checks, payments and prepaid credits. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
+
+## Examples
+
+```bash
+git clone https://github.com/runtensorgrid/tensorgrid.git && cd tensorgrid
+npm install
+npm run example:quickstart    # status, GPU prices, models, a price and a quote
+npm run example:mcp-tools     # list the hosted MCP tools and call one
+```
+
+Every example in TypeScript, curl and Python is listed in [`examples/`](examples/README.md), including payment clients for both x402 schemes.
+
+## How paying works
+
+1. `POST /api/v1/x402/{model}` with your wallet address answers `402 Payment Required` with the price in USDC, who to pay and a quote that expires.
+2. Your wallet pays: a plain USDC transfer (`usdc-transfer`), or, when the 402 offers it, a signed Permit2 transfer with no gas (`exact`).
+3. Send the same request again with the `X-PAYMENT` header. TensorGrid checks the payment on chain, runs the job once and returns the output with a receipt.
+
+The payment examples read **your own wallet key** from the `PRIVATE_KEY` environment variable. It stays on your machine, is used only to sign, and is never printed or sent to TensorGrid. Use a wallet that holds only what you want to spend. The full flow is in the [x402 guide](docs/x402.md).
+
+## Prepaid credits and API keys
+
+Sign in with your wallet (one signed message, no gas), send USDC once, and pay from the balance. Every run is held, charged when the output is ready and released if it fails. An API key spends your credits within a daily cap, with an off switch:
+
+```bash
+curl https://api.tensorgrid.run/api/v1/account/runs \
+  -H "authorization: Bearer $TENSORGRID_API_KEY" \
+  -H "content-type: application/json" \
+  -d '{"model":"flux-schnell","prompt":"a red cube on a white table"}'
+```
+
+Details: [Accounts and credits](docs/api-reference.md#accounts-and-credits).
+
+## Status
+
+`GET /api/v1/status` always shows the current state. As of version 0.8.0:
+
+| Part | State |
+|---|---|
+| GPU price ranges across clouds (weekly market price data, CC BY 4.0) | Operational |
+| Live on-demand GPU offers | Operational (listing only) |
+| Model catalog, price previews and quotes | Operational |
+| Spend cap checked before any payment | Operational |
+| x402 payment requirements and Permit2 signature check | Operational |
+| Hosted MCP server, 20 tools | Operational |
+| Paid AI runs (images, video, speech, text), `usdc-transfer` scheme | Operational |
+| `exact` (Permit2) settlement, our relayer pays the gas | Operational |
+| 2-of-3 policy checks before payment | Operational |
+| On-chain receipt anchoring | Operational |
+| Accounts: wallet sign-in, prepaid USDC credits, API keys, invoices | Operational |
+| GPU rental (from credits, billed per second) | Operational |
+| `tensorgrid-mcp` on npm | Scheduled |
+| Web app | Preview (opens at launch) |
+
+The spend cap is checked before any payment is asked for. Output files are served from `https://api.tensorgrid.run/api/v1/outputs/{job_id}/{n}`. Live state of every part: [status.tensorgrid.run](https://status.tensorgrid.run).
+
+## Docs
+
+| Guide | Read it for |
+|---|---|
+| [API reference](docs/api-reference.md) | Every endpoint, errors, rate limits, idempotency, pagination |
+| [x402 payments](docs/x402.md) | How a wallet pays, both schemes, retries |
+| [MCP guide](docs/mcp.md) | Cursor, Claude, VS Code and other MCP clients |
+| [Models and pricing](docs/models-and-pricing.md) | The model catalog and how prices are set |
+| [FAQ](docs/faq.md) | Short answers |
+| [OpenAPI spec](openapi/openapi.json) | The machine-readable API |
+
+## Roadmap
+
+Next, no dates promised: paid AI runs, `exact` settlement, on-chain receipts, launching GPUs from TensorGrid, `tensorgrid-mcp` on npm, and the web app. Follow [@runtensorgrid](https://x.com/runtensorgrid) for news. Changes are in the [changelog](CHANGELOG.md).
+
+## Security
+
+Found a security problem? Please report it privately, see [SECURITY.md](SECURITY.md). TensorGrid will never ask for your private key or seed phrase.
+
+## License
+
+[MIT](LICENSE). GPU price data comes from weekly market price data under CC BY 4.0 (full attribution is on the legal page).

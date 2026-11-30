@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in the API, the MCP server, the docs or the examples does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do **not** use this form for security problems (anything that could let someone pay less, pay twice, bypass the spend cap or reach a secret). Send a direct message to @runtensorgrid on X instead, as described in SECURITY.md.
+
+        Never paste a private key, seed phrase or API key. We will never ask for one.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - REST API
+        - x402 payment flow
+        - MCP server (hosted /mcp)
+        - MCP package (mcp/)
+        - Examples (examples/)
+        - Docs or OpenAPI spec
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: Host and version
+      description: Which host did you call, and what does GET /api/v1/status say for "version" and "mode"?
+      placeholder: https://api.tensorgrid.run, version 0.7.0, mode live
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The request you made (method, path, body with secrets removed) and the full response.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: request_id
+    attributes:
+      label: request_id
+      description: From the error body or the X-Request-Id header.
+      placeholder: req_...
+  - type: textarea
+    id: payment
+    attributes:
+      label: Payment details (if any)
+      description: Quote id, job id, tx hash and scheme (usdc-transfer or exact). No keys.
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: For the MCP package or the examples. Node.js or Python version, OS, MCP client and how you run it.
