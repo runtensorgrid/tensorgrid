@@ -154,7 +154,3 @@ First release.
 
 - GPU price ranges across clouds, live GPU offers, the model catalog, price previews, quotes, spend checks, x402 payment requirements, the EIP-3009 signature check, on-chain payment verification and the hosted MCP server at `https://mcp.tensorgrid.run/mcp`.
 - Not enabled at this version: paid AI runs, `exact` settlement, on-chain receipts, launching GPUs from TensorGrid and `tensorgrid-mcp` on npm. The web app opens at launch.
-
-[0.7.2]: https://github.com/runtensorgrid/tensorgrid/compare/v0.7.1...v0.7.2
-[0.7.1]: https://github.com/runtensorgrid/tensorgrid/compare/v0.7.0...v0.7.1
-[0.7.0]: https://github.com/runtensorgrid/tensorgrid/releases/tag/v0.7.0
