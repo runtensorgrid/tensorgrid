@@ -1,6 +1,6 @@
 # tensorgrid-mcp
 
-MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices, and pay-per-output AI paid in USDC on Elysium (chain id 99901) over x402. The payer's policy and spend cap are checked before any payment is asked for.
+MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices, and pay-per-output AI paid in USDG on Robinhood Chain (chain id 4663) over x402. The payer's policy and spend cap are checked before any payment is asked for.
 
 **This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. Six credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `stop_gpu_rental`) pay from prepaid credits with a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry.
 
@@ -54,14 +54,14 @@ From npm, once the package is published (scheduled):
 | `get_service_status` | The state of each part right now. Call it first | none |
 | `list_gpu_prices` | GPU price ranges across clouds (weekly market price data, CC BY 4.0), paged | none |
 | `list_gpu_offers` | Live on-demand GPU offers, filter by GPU and max price, paged. Listing only | none |
-| `list_models` | Model catalog (20 models, optional category filter) with inputs and USDC prices | none |
+| `list_models` | Model catalog (20 models, optional category filter) with inputs and USDG prices | none |
 | `get_quote` | Price and policy check for one output. Pass the model's inputs (prompt, text, image_url, ...) | none, no cap effect |
 | `get_quote_status` | One quote's status and checks | none |
 | `check_spend_policy` | Payer's spend rules, and whether an amount fits where known | none |
 | `commit_quote` | Payment guard (spend cap) check. Returns what to pay | counts toward the payer's cap |
 | `pay_and_run` | x402 in two calls: get the 402 requirements, then send the wallet's payment proof | the user's wallet pays |
-| `submit_payment` | Send a tx hash or a Permit2 signature for a committed quote, run the job | the user's wallet pays |
-| `verify_payment` | Check a Permit2 signature against a quote without moving money | none |
+| `submit_payment` | Send a tx hash or a EIP-3009 signature for a committed quote, run the job | the user's wallet pays |
+| `verify_payment` | Check a EIP-3009 signature against a quote without moving money | none |
 | `get_job` | Job status, steps and output | none |
 | `get_receipt` | Receipt fields, keccak256 leaf (recomputed) and anchor | none |
 | `list_receipts` | Your own receipts, newest first (receipts are private) | API key |
@@ -79,7 +79,7 @@ Prompts: `generate_image_paid` (asks the user before committing or paying), `com
 
 ## Status
 
-Paid AI runs are operational with `usdc-transfer`, signed `exact` (Permit2) payments and prepaid credits. GPU rentals from credits are operational. `get_service_status` always reports the current state of each part; the status page is [status.tensorgrid.run](https://status.tensorgrid.run).
+Paid AI runs are operational with `usdg-transfer`, signed `exact` (EIP-3009) payments and prepaid credits. GPU rentals from credits are operational. `get_service_status` always reports the current state of each part; the status page is [status.tensorgrid.run](https://status.tensorgrid.run).
 
 ## Links
 

@@ -28,9 +28,9 @@ TensorGrid exposes one versioned REST API under `/api/v1`. This page documents e
 | Base URL | `https://api.tensorgrid.run` |
 | Format | JSON in and out, `content-type: application/json` |
 | Auth | None. You pay per output with your own wallet. Owner routes use a token header |
-| Chain | Elysium, chain id `99901`, network id `eip155:99901` |
-| Asset | USDC `0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65`, 6 decimals, EIP-712 domain name `USDC`, version `1` |
-| Amounts | Strings in base units. `"3000"` is 0.003 USDC |
+| Chain | Robinhood Chain, chain id `4663`, network id `eip155:4663` |
+| Asset | USDG `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168`, 6 decimals, EIP-712 domain name `USDG`, version `1` |
+| Amounts | Strings in base units. `"3000"` is 0.003 USDG |
 | Request size | Bodies up to 64 KB |
 
 Set the base URL once for the examples below:
@@ -57,12 +57,12 @@ curl -s $B/api/v1/status
   "mode": "live",
   "components": {
     "gpu_prices":           { "status": "operational", "note": "Weekly GPU market price data (CC BY 4.0), served from cache." },
-    "chain_block":          { "status": "operational", "note": "Reading Elysium blocks over the public RPC." },
-    "payment_verification": { "status": "operational", "note": "Verifies on-chain USDC transfers to 0x787b...5b51 on chain 99901." },
+    "chain_block":          { "status": "operational", "note": "Reading Robinhood Chain blocks over the public RPC." },
+    "payment_verification": { "status": "operational", "note": "Verifies on-chain USDG transfers to 0x787b...5b51 on chain 4663." },
     "output":               { "status": "operational", "note": "Paid AI model runs are enabled." },
-    "receipt_anchoring":    { "status": "operational", "note": "Every paid job's receipt hash is written to Elysium, with an explorer link in the receipt." },
-    "gpu_launch":           { "status": "operational", "note": "Rent a GPU from your credits or with a one-off USDC payment, billed per second once the GPU is ready." },
-    "x402_exact":           { "status": "operational", "note": "Signed Permit2 payments are verified here and submitted by our relayer on Elysium, which pays the HYPE gas." },
+    "receipt_anchoring":    { "status": "operational", "note": "Every paid job's receipt hash is written to Robinhood Chain, with an explorer link in the receipt." },
+    "gpu_launch":           { "status": "operational", "note": "Rent a GPU from your credits or with a one-off USDG payment, billed per second once the GPU is ready." },
+    "x402_exact":           { "status": "operational", "note": "Signed EIP-3009 payments are verified here and submitted by our relayer on Robinhood Chain, which pays the ETH gas." },
     "rate_limits":          { "status": "operational", "note": "Enforced across all API instances." },
     "state":                { "status": "operational", "shared": true, "note": "Quotes, jobs, replay locks and rate limits are stored durably and shared across instances." }
   }
@@ -106,14 +106,14 @@ Key fields: `mode`, `chain_id`, `network`, `asset.address`, `asset.decimals`, `p
 
 ### `GET /api/v1/chain`
 
-The current Elysium block, read from the public RPC.
+The current Robinhood Chain block, read from the public RPC.
 
 ```bash
 curl -s $B/api/v1/chain
 ```
 
 ```json
-{ "chain_id": 99901, "block": 124464563, "source": "https://rpc.elysium.kinetiq.xyz" }
+{ "chain_id": 4663, "block": 124464563, "source": "https://rpc.mainnet.chain.robinhood.com" }
 ```
 
 ## GPU prices
@@ -166,7 +166,7 @@ Each offer has `gpu`, `num_gpus`, `vram_gb`, `cloud`, `regions`, `hourly_usd`, `
 
 ### `GET /api/v1/models`
 
-The model catalog: inputs, output type, unit price in USD and USDC, and an example request. Filter with `category`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`.
+The model catalog: inputs, output type, unit price in USD and USDG, and an example request. Filter with `category`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`.
 
 ```bash
 curl -s "$B/api/v1/models?category=image"
@@ -287,7 +287,7 @@ First call, no `X-PAYMENT`:
 
 | Status | Meaning |
 |---|---|
-| `402` | Checks passed. Body has `accepts[]`: one entry for `usdc-transfer`, one for `exact` when enabled |
+| `402` | Checks passed. Body has `accepts[]`: one entry for `usdg-transfer`, one for `exact` when enabled |
 | `403` | The spend cap or policy said no. Body has the reason and `checks`. Nothing is charged |
 | `400` | Input error, with `field` |
 | `503` | `runs_opening_soon` on a host where paid runs are not switched on yet. Nothing is charged |
@@ -296,13 +296,13 @@ Second call, with `X-PAYMENT`: `200` with the job, its output and receipt, plus 
 
 ### `POST /api/v1/x402/verify`
 
-Checks a Permit2 payload against a quote **without moving money**: signer, recipient, exact value, validity window, nonce and balance. Useful for testing a wallet integration. Body: `quote_id` or `quote_token`, `authorization`, `signature`.
+Checks an EIP-3009 payload against a quote **without moving money**: signer, recipient, exact value, validity window, nonce and balance. Useful for testing a wallet integration. Body: `quote_id` or `quote_token`, `authorization`, `signature`.
 
 ### `POST /api/v1/jobs`
 
 The non-x402 way to settle: after `commit`, pay, then send the proof here.
 
-Body: `quote_id` (or `quote_token`) and either `tx_hash` (for a USDC transfer) or `authorization` plus `signature` (Permit2). Accepts `Idempotency-Key`.
+Body: `quote_id` (or `quote_token`) and either `tx_hash` (for a USDG transfer) or `authorization` plus `signature` (EIP-3009). Accepts `Idempotency-Key`.
 
 | Status | Meaning |
 |---|---|
@@ -382,7 +382,7 @@ The receipt fields, the stored leaf, a recomputed leaf and whether they match, a
   "status": "completed",
   "fields": {
     "v": 1, "job_id": "job_gv4ut1Z8IciI", "quote_id": "q_pSYm9XbbfHUT", "model": "flux-schnell",
-    "amount": "3300", "asset": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65", "chain_id": 99901,
+    "amount": "3300", "asset": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168", "chain_id": 4663,
     "payment_tx": "0x5333...a6ca", "payee": "0x...", "guard_attestation": "tg-guard-851f...",
     "model_request_id": "...", "completed_at": "2026-11-27T18:43:18.081Z"
   },
@@ -450,13 +450,13 @@ curl -s $B/.well-known/x402
 
 ## Accounts and credits
 
-Sign in with a wallet, keep prepaid USDC credits, and pay for model runs and GPU rentals from the balance. x402 keeps working without an account. All routes below take `Authorization: Bearer <token>`, where the token is a session (`tgs_`, from sign-in) or an API key (`tgk_`). `X-TensorGrid-Token: <token>` works the same when the Authorization header is already used. Routes marked **session** refuse API keys with `403 session_required`. Without a token: `401 auth_required`.
+Sign in with a wallet, keep prepaid USDG credits, and pay for model runs and GPU rentals from the balance. x402 keeps working without an account. All routes below take `Authorization: Bearer <token>`, where the token is a session (`tgs_`, from sign-in) or an API key (`tgk_`). `X-TensorGrid-Token: <token>` works the same when the Authorization header is already used. Routes marked **session** refuse API keys with `403 session_required`. Without a token: `401 auth_required`.
 
 Some routes need a signed-in wallet session and refuse API keys with `403 session_required`, on purpose: creating, listing, changing and revoking API keys (`/api/v1/account/keys`), deposits, SSH keys, withdrawals, moving a failed run to credits, the free sample run and account deletion. Manage keys in the app; use the key for runs, balance and jobs.
 
 ### `POST /api/v1/auth/nonce`
 
-Body `{"address":"0x..."}`. Returns `nonce`, a sign-in `message` for chain 99901 and `expires_at` (10 minutes, single use).
+Body `{"address":"0x..."}`. Returns `nonce`, a sign-in `message` for chain 4663 and `expires_at` (10 minutes, single use).
 
 ### `POST /api/v1/auth/verify`
 
@@ -475,7 +475,7 @@ Signs the current session out.
   "totals": { "deposited": { "units": "5000000", "usdc": "5" }, "spent": { "units": "3300", "usdc": "0.0033" } },
   "open_holds": [],
   "keys_paused": false,
-  "deposit": { "pay_to": "0x787b...5b51", "asset": { "symbol": "USDC", "decimals": 6 }, "chain_id": 99901, "min_usdc": "0.01" }
+  "deposit": { "pay_to": "0x787b...5b51", "asset": { "symbol": "USDG", "decimals": 6 }, "chain_id": 4663, "min_usdc": "0.01" }
 }
 ```
 
@@ -505,7 +505,7 @@ Body `{"prompt":"..."}`. Runs one `flux-schnell` image at `square_hd`, paid by T
 
 ### `POST /api/v1/account/deposits` (session)
 
-Body `{"tx_hash":"0x..."}`: a USDC transfer on chain 99901 from the signed-in wallet to `deposit.pay_to`, at least `TENSORGRID_MIN_DEPOSIT_USDC` (0.01) and at most `TENSORGRID_DEPOSIT_MAX_AGE_SEC` old (7 days). `201` with `amount_usdc` and `entry_id`. Not mined or not confirmed yet: `409` with `retryable: true`. Already used for a deposit or a payment: `409 payment_already_used`. From another wallet: `400 deposit_from_other_wallet`.
+Body `{"tx_hash":"0x..."}`: a USDG transfer on chain 4663 from the signed-in wallet to `deposit.pay_to`, at least `TENSORGRID_MIN_DEPOSIT_USDC` (0.01) and at most `TENSORGRID_DEPOSIT_MAX_AGE_SEC` old (7 days). `201` with `amount_usdc` and `entry_id`. Not mined or not confirmed yet: `409` with `retryable: true`. Already used for a deposit or a payment: `409 payment_already_used`. From another wallet: `400 deposit_from_other_wallet`.
 
 ### `POST /api/v1/account/runs`
 
@@ -521,14 +521,14 @@ Body `{"job_id":"job_..."}`. Moves the payment of a failed x402 job (`failed_ref
 
 ### Withdrawals (session)
 
-`POST /api/v1/account/withdrawals` with `{"amount_usdc":"2.5"}` holds the amount and returns a `pending` request. The operator reviews it and pays it on chain from the pay-to wallet to the signed-in wallet; the server checks that transfer before it records the `withdraw` entry and marks the request `paid` with its `tx_hash`. `DELETE /api/v1/account/withdrawals/{id}` cancels a pending request and releases the hold. `GET /api/v1/account/withdrawals` lists requests; each has `state` and the same value in `status` (`pending`, `paid`, `cancelled` or `rejected`). This is an owner-approved queue: the server never sends USDC by itself.
+`POST /api/v1/account/withdrawals` with `{"amount_usdc":"2.5"}` holds the amount and returns a `pending` request. The operator reviews it and pays it on chain from the pay-to wallet to the signed-in wallet; the server checks that transfer before it records the `withdraw` entry and marks the request `paid` with its `tx_hash`. `DELETE /api/v1/account/withdrawals/{id}` cancels a pending request and releases the hold. `GET /api/v1/account/withdrawals` lists requests; each has `state` and the same value in `status` (`pending`, `paid`, `cancelled` or `rejected`). This is an owner-approved queue: the server never sends USDG by itself.
 
 ### API keys (session)
 
 | Route | Description |
 |---|---|
 | `GET /api/v1/account/keys` | Keys with `name`, `prefix`, `daily_cap_usdc`, `spent_today_usdc`, `disabled`, `last_used_at`, and `paused` for the account |
-| `POST /api/v1/account/keys` | `{"name","daily_cap_usdc"}`. Returns the `secret` once (`tgk_...`). Default cap 5 USDC, max 50, up to 10 keys |
+| `POST /api/v1/account/keys` | `{"name","daily_cap_usdc"}`. Returns the `secret` once (`tgk_...`). Default cap 5 USDG, max 50, up to 10 keys |
 | `PATCH /api/v1/account/keys/{id}` | `name`, `daily_cap_usdc`, `disabled` |
 | `DELETE /api/v1/account/keys/{id}` | Revoke for good |
 | `POST /api/v1/account/keys/pause` | `{"paused":true}` stops every key on the account; `false` resumes |
@@ -567,7 +567,7 @@ These exist for the operator of an instance and are not part of the public contr
 | `GET /api/v1/admin/audit` | Latest audit events, secrets redacted, prompts hashed |
 | `GET /api/v1/admin/guard-resets` | Spend cap allows that were never paid, or paid runs that failed, for a manual reset or refund |
 | `GET /api/v1/admin/withdrawals` | All withdrawal requests, newest first |
-| `POST /api/v1/admin/withdrawals/{id}/paid` | `{"tx_hash"}` of the payout. Checked on chain (USDC from pay-to to the user, at least the amount) before the `withdraw` entry is written |
+| `POST /api/v1/admin/withdrawals/{id}/paid` | `{"tx_hash"}` of the payout. Checked on chain (USDG from pay-to to the user, at least the amount) before the `withdraw` entry is written |
 | `POST /api/v1/admin/withdrawals/{id}/reject` | `{"reason"}`. Releases the hold back to the user |
 
 ```bash
@@ -601,15 +601,15 @@ Every error is JSON in one shape:
 | `tx_not_found`, `not_enough_confirmations` | 402 | Retry after the tx is mined (`retryable`) |
 | `payer_mismatch` | 402 | The payment came from a different wallet than the quote's payer |
 | `authorization_required`, `bad_x_payment`, `unsupported_scheme_or_network` | 400 | Payment payload is malformed |
-| `invalid_signature` | 402 | The Permit2 signature does not match the payer |
-| `exact_scheme_not_enabled` | 400 | Signed payment settlement is disabled on this host. Use `usdc-transfer` |
-| `exact_scheme_paused` | 503 | Signed payments are paused for a moment because the relayer is low on gas. Nothing was charged. Use `usdc-transfer` or credits, or retry in a minute |
+| `invalid_signature` | 402 | The EIP-3009 signature does not match the payer |
+| `exact_scheme_not_enabled` | 400 | Signed payment settlement is disabled on this host. Use `usdg-transfer` |
+| `exact_scheme_paused` | 503 | Signed payments are paused for a moment because the relayer is low on gas. Nothing was charged. Use `usdg-transfer` or credits, or retry in a minute |
 | `idempotency_key_reused`, `idempotency_in_progress`, `bad_idempotency_key` | 422, 409, 400 | See [Idempotency](#idempotency) |
 | `bad_cursor`, `bad_limit` | 400 | See [Pagination](#pagination) |
 | `rate_limited` | 429 | Wait `retry_after_s` |
 | `runs_opening_soon` | 503 | Paid runs are not switched on for this host. Nothing charged |
 | `config_error`, `shared_store_required`, `store_unavailable` | 503 | Server side setup problem. Nothing charged |
-| `chain_unavailable` | 502 | Elysium RPC not reachable (`retryable`) |
+| `chain_unavailable` | 502 | Robinhood Chain RPC not reachable (`retryable`) |
 | `failed_refund_due` | 502 | Paid, then the model failed. Recorded for a refund |
 
 ## Rate limits

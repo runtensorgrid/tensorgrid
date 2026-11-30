@@ -2,7 +2,7 @@
 # Pay from prepaid credits with a TensorGrid API key. No wallet in this script.
 # Create a key in the app (Account, API keys) after adding credits, then:
 #   TENSORGRID_API_KEY=tgk_... sh examples/curl/credits.sh
-# Spends 0.0033 USDC of credits (one FLUX image). Needs curl and jq.
+# Spends 0.0033 USDG of credits (one FLUX image). Needs curl and jq.
 set -eu
 B="${TENSORGRID_URL:-https://api.tensorgrid.run}"
 : "${TENSORGRID_API_KEY:?set TENSORGRID_API_KEY to your tgk_ key}"

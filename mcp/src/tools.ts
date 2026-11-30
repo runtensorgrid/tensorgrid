@@ -1,6 +1,6 @@
 // TensorGrid MCP tools. Shared by the hosted endpoint (/mcp) and the stdio package (src/index.ts).
 // `api(method, path, { body, headers })` -> { status, body, headers }. Tools never hold or ask for wallet keys:
-// x402 paying means the agent's own wallet signs or sends USDC; we only return what to sign and verify it.
+// x402 paying means the agent's own wallet signs or sends USDG; we only return what to sign and verify it.
 // Credit tools pay from prepaid credits with a TensorGrid API key, sent by the connection (hosted MCP:
 // Authorization: Bearer tgk_... on the MCP request; stdio: TENSORGRID_API_KEY).
 import { z } from "zod";
@@ -12,9 +12,9 @@ export type Api = (method: string, path: string, opts?: ApiOptions) => Promise<A
 type Args = Record<string, any>;
 
 const addr = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "0x address");
-// Signed payment: the typed_data.message you signed (Permit2 PermitWitnessTransferFrom on Elysium: permitted, spender, nonce, deadline, witness).
+// Signed payment: the typed_data.message you signed (EIP-3009 TransferWithAuthorization: from, to, value, validAfter, validBefore, nonce).
 const AUTH = z.record(z.string(), z.any());
-// First payment from a wallet only: EIP-2612 permit of USDC for Permit2 (accepts[scheme=exact].extra.typed_data_permit2612.message, with the real nonce) and its signature.
+// Permit2 networks only (not the current network): the EIP-2612 permit message and its signature.
 const PERMIT2612 = z.object({ owner: addr, spender: addr, value: z.string(), nonce: z.string(), deadline: z.string() });
 const json = (o: Record<string, unknown>) => ({ content: [{ type: "text" as const, text: JSON.stringify(o, null, 2) }], structuredContent: o });
 const out = (r: ApiResult) => {
@@ -64,14 +64,14 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("list_models", {
     title: "Output models and prices", annotations: ro,
-    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D) with their inputs, USDC price per output unit and an example request. Filter with category.",
+    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D) with their inputs, USDG price per output unit and an example request. Filter with category.",
     inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d"]).optional() },
   }, async (a) => out(await api("GET", "/api/v1/models" + qs({ category: a.category }))));
 
   server.registerTool("get_quote", {
     title: "Get a price quote", annotations: { readOnlyHint: false, openWorldHint: true },
     description: "Price and policy check for one output. Does NOT count against the payer's spend cap and asks for no payment. Returns quote_id and quote_token.",
-    inputSchema: { model: z.string().default("flux-schnell").describe("model id from list_models"), payer: addr.describe("wallet that will pay in USDC"), ...INPUTS },
+    inputSchema: { model: z.string().default("flux-schnell").describe("model id from list_models"), payer: addr.describe("wallet that will pay in USDG"), ...INPUTS },
   }, async (a) => out(await api("POST", "/api/v1/quote", { body: { model: a.model, payer: a.payer, ...pickInputs(a) } })));
 
   server.registerTool("check_spend_policy", {
@@ -82,17 +82,17 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("pay_and_run", {
     title: "Pay (x402) and run", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    description: "Two steps. 1) Call WITHOUT payment: the spend and policy checks run, the payment guard counts the amount toward the payer's cap, and you get HTTP 402 payment requirements plus EIP-712 typed_data to sign. 2) Have the user's own wallet sign typed_data (Permit2, scheme 'exact'; on the first payment from a wallet also sign typed_data_permit2612 with the wallet's USDC nonce) or send the USDC transfer (scheme 'usdc-transfer'), then call AGAIN with quote_token and payment. Signed payments (only when the 402 lists scheme 'exact') need no gas: TensorGrid pays it. If only 'usdc-transfer' is listed, send the transfer. Returns the finished job. This tool never holds or asks for private keys.",
+    description: "Two steps. 1) Call WITHOUT payment: the spend and policy checks run, the payment guard counts the amount toward the payer's cap, and you get HTTP 402 payment requirements plus EIP-712 typed_data to sign. 2) Have the user's own wallet sign typed_data (EIP-3009 TransferWithAuthorization, scheme 'exact') or send the USDG transfer (scheme 'usdg-transfer'), then call AGAIN with quote_token and payment. Signed payments (only when the 402 lists scheme 'exact') need no gas: TensorGrid pays it. If only 'usdg-transfer' is listed, send the transfer. Returns the finished job. This tool never holds or asks for private keys.",
     inputSchema: {
       model: z.string().default("flux-schnell").describe("model id from list_models"), payer: addr.optional(), ...INPUTS,
       quote_id: z.string().optional(), quote_token: z.string().optional().describe("from step 1 (accepts[].extra.quote_token)"),
       idempotency_key: z.string().max(255).optional().describe("step 2: any unique string; a retry with the same key never makes a second job"),
       payment: z.object({
-        scheme: z.enum(["exact", "usdc-transfer"]).optional(),
-        tx_hash: z.string().optional().describe("usdc-transfer: hash of the USDC transfer you sent"),
+        scheme: z.enum(["exact", "usdg-transfer"]).optional(),
+        tx_hash: z.string().optional().describe("usdg-transfer: hash of the USDG transfer you sent"),
         signature: z.string().optional().describe("exact: 65-byte EIP-712 signature 0x..."),
         authorization: AUTH.optional().describe("exact: the typed_data.message you signed"),
-        permit2612: PERMIT2612.optional().describe("exact, first payment from this wallet only: the EIP-2612 permit message you signed for Permit2"),
+        permit2612: PERMIT2612.optional().describe("Permit2 networks only: the EIP-2612 permit message you signed"),
         permit2612_signature: z.string().optional().describe("exact: signature of permit2612"),
       }).optional(),
     },
@@ -101,13 +101,13 @@ export function registerTools(server: McpServer, api: Api): void {
     if (!a.payment) {
       if (!a.payer || !Object.keys(pickInputs(a)).length) return out({ status: 400, body: { error: "payer_and_inputs_required_for_step_1", message: "Step 1 needs payer plus the model's inputs (see list_models)." } });
       const r = await api("POST", path, { body: { payer: a.payer, ...pickInputs(a) } });
-      if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), or send the USDC transfer, then call pay_and_run again with quote_token and payment." } });
+      if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), or send the USDG transfer, then call pay_and_run again with quote_token and payment." } });
       return out(r);
     }
     const p = a.payment;
-    const scheme = p.scheme || (p.authorization ? "exact" : "usdc-transfer");
+    const scheme = p.scheme || (p.authorization ? "exact" : "usdg-transfer");
     const payload = scheme === "exact" ? { signature: p.signature, authorization: p.authorization, ...(p.permit2612 ? { permit2612: p.permit2612, permit2612_signature: p.permit2612_signature } : {}) } : { tx_hash: p.tx_hash };
-    const hdr = b64({ x402Version: 1, scheme, network: "eip155:99901", payload: { ...payload, quote_id: a.quote_id, quote_token: a.quote_token } });
+    const hdr = b64({ x402Version: 1, scheme, network: "eip155:4663", payload: { ...payload, quote_id: a.quote_id, quote_token: a.quote_token } });
     return out(await api("POST", path, { headers: { "x-payment": hdr, ...(a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {}) } }));
   });
 
@@ -125,7 +125,7 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("submit_payment", {
     title: "Submit payment and run the job", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    description: "After commit_quote: send proof of payment and run the job. Either tx_hash (the user's wallet sent the exact USDC amount to pay_to on Elysium) or authorization + signature (Permit2, plus permit2612 + permit2612_signature on a wallet's first payment; only if the server says signed payments are on). The server checks the payment on chain, runs the output, and writes a receipt. One payment pays one job. Use idempotency_key so a retry never makes a second job.",
+    description: "After commit_quote: send proof of payment and run the job. Either tx_hash (the user's wallet sent the exact USDG amount to pay_to on Robinhood Chain) or authorization + signature (EIP-3009 TransferWithAuthorization; only if the server says signed payments are on). The server checks the payment on chain, runs the output, and writes a receipt. One payment pays one job. Use idempotency_key so a retry never makes a second job.",
     inputSchema: {
       quote_id: z.string().optional(), quote_token: z.string().optional(),
       tx_hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional(),
@@ -150,7 +150,7 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("verify_payment", {
     title: "Verify a signed payment", annotations: ro,
-    description: "Check a signed USDC payment (Permit2 authorization, plus the optional EIP-2612 permit) against a quote: fields, EIP-712 signatures, balance and a dry run. Moves no money.",
+    description: "Check a signed USDG payment (EIP-3009 authorization) against a quote: fields, EIP-712 signatures, balance and a dry run. Moves no money.",
     inputSchema: { quote_token: z.string().optional(), quote_id: z.string().optional(), signature: z.string(), authorization: AUTH, permit2612: PERMIT2612.optional(), permit2612_signature: z.string().optional() },
   }, async (a) => out(await api("POST", "/api/v1/x402/verify", { body: a })));
 
@@ -174,7 +174,7 @@ function registerExtras(server: McpServer, api: Api): void {
     return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(r.body, null, 2) }] };
   });
   res("tensorgrid://status", "status", "The state of each part right now", "/api/v1/status");
-  res("tensorgrid://models", "models", "Output models and USDC prices", "/api/v1/models");
+  res("tensorgrid://models", "models", "Output models and USDG prices", "/api/v1/models");
   res("tensorgrid://openapi", "openapi", "OpenAPI 3.1 document of the HTTP API", "/openapi.json");
   res("tensorgrid://x402", "x402", "x402 discovery: network, asset, schemes, resources", "/.well-known/x402");
 
@@ -185,9 +185,9 @@ function registerExtras(server: McpServer, api: Api): void {
   }, ({ prompt, payer }) => ({ messages: [{ role: "user", content: { type: "text", text:
     `Make one image with TensorGrid for this prompt: "${prompt}". Payer wallet: ${payer}.\n` +
     "1. Call get_service_status and tell me plainly which parts are operational and which are disabled or scheduled.\n" +
-    "2. Call get_quote and show me the price in USDC. Ask me before going on.\n" +
+    "2. Call get_quote and show me the price in USDG. Ask me before going on.\n" +
     "3. Only after I say yes, call commit_quote (this counts toward my spend cap).\n" +
-    "4. Ask my wallet to pay: sign the typed_data if signed payments are on, otherwise send the exact USDC amount to pay_to on Elysium.\n" +
+    "4. Ask my wallet to pay: sign the typed_data if signed payments are on, otherwise send the exact USDG amount to pay_to on Robinhood Chain.\n" +
     "5. Call submit_payment with the proof and an idempotency_key, then show me the image and get_receipt.\n" +
     "Never ask me for a private key." } }] }));
 
@@ -206,7 +206,7 @@ function registerCreditTools(server: McpServer, api: Api): void {
   const keyNote = " Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.";
   server.registerTool("get_credit_balance", {
     title: "Credit balance", annotations: ro,
-    description: "Prepaid USDC credit balance of the API key's account: available, held by running jobs, totals and open holds." + keyNote,
+    description: "Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals and open holds." + keyNote,
     inputSchema: {},
   }, async () => out(await api("GET", "/api/v1/account")));
 

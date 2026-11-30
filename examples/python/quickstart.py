@@ -34,7 +34,7 @@ models = call("GET", "/api/v1/models")["models"]
 print("models:", len(models))
 
 price = call("POST", "/api/v1/price", {"model": "flux-schnell"})
-print("price preview:", price["amount_usdc"], "USDC for", price["summary"])
+print("price preview:", price["amount_usdc"], "USDG for", price["summary"])
 
 quote = call("POST", "/api/v1/quote", {
     "model": "flux-schnell",

@@ -36,7 +36,7 @@ const { models } = await call<{ models: unknown[] }>("GET", "/api/v1/models");
 console.log("models:", models.length);
 
 const price = await call<Price>("POST", "/api/v1/price", { model: "flux-schnell" });
-console.log("price preview:", price.amount_usdc, "USDC for", price.summary);
+console.log("price preview:", price.amount_usdc, "USDG for", price.summary);
 
 const { quote } = await call<{ quote: Quote }>("POST", "/api/v1/quote", {
   model: "flux-schnell",

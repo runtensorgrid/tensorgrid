@@ -1,6 +1,6 @@
 # Models and pricing
 
-TensorGrid sells AI outputs at the model provider's list price, converted 1:1 to USDC, plus a 10% margin (`TENSORGRID_MARGIN_BPS`, 1000 on the public host). Every displayed price, quote and charge includes the margin. You always see the exact amount before you pay, and the amount you pay is the amount quoted.
+TensorGrid sells AI outputs at the model provider's list price, converted 1:1 to USDG, plus a 10% margin (`TENSORGRID_MARGIN_BPS`, 1000 on the public host). Every displayed price, quote and charge includes the margin. You always see the exact amount before you pay, and the amount you pay is the amount quoted.
 
 The live catalog is served at `GET /api/v1/models`. Prices were checked on **27 Nov 2026** against each model's public price page.
 
@@ -10,13 +10,13 @@ The live catalog is served at `GET /api/v1/models`. Prices were checked on **27 
 - **Round up.** Usage is rounded up to whole units, the same way the provider bills. A 1024 x 1024 FLUX image is 1 megapixel. A 46 character text to speech request is billed as 1,000 characters.
 - **Measured, not declared.** Speech to text is priced on the real length of the audio file, which TensorGrid downloads and measures before quoting (mp3, wav, m4a, ogg, flac or webm, up to 60 MB).
 - **Optional extras are off.** Where a provider charges more for an optional feature (a background removal prompt, key terms in transcription, web search in image generation), TensorGrid does not send it, so the base price applies.
-- **USDC.** 1 USDC is treated as 1 US dollar. Amounts in the API are base units with 6 decimals.
+- **USDG.** 1 USDG is treated as 1 US dollar. Amounts in the API are base units with 6 decimals.
 
 ## Catalog
 
-The table below shows list prices. What you pay is the list price plus the margin, rounded up to the next base unit: for example `flux-schnell` at 0.003 list is quoted at 0.0033 USDC for one square_hd image. `GET /api/v1/models` and every quote return the exact amounts.
+The table below shows list prices. What you pay is the list price plus the margin, rounded up to the next base unit: for example `flux-schnell` at 0.003 list is quoted at 0.0033 USDG for one square_hd image. `GET /api/v1/models` and every quote return the exact amounts.
 
-| Model id | Name | Provider | Task | Required inputs | List price (USDC) | Example at list price |
+| Model id | Name | Provider | Task | Required inputs | List price (USDG) | Example at list price |
 |---|---|---|---|---|---|---|
 | `flux-schnell` | FLUX.1 [schnell] | Black Forest Labs | Text to image | `prompt` | 0.003 per megapixel | 0.003 for 1 image, square_hd |
 | `z-image-turbo` | Z-Image Turbo | Tongyi-MAI | Text to image | `prompt` | 0.005 per megapixel | 0.005 for 1 image, square_hd |

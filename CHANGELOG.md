@@ -2,23 +2,21 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
-## [Unreleased]
+## [0.11.0] - 2026-11-30
 
 ### Changed
-- Signed `exact` (Permit2) payments and on-chain receipt anchoring are operational on the public host. The docs, README, MCP README and examples say so; the `exact_scheme_paused` error stays documented for the rare case the relayer runs low on gas.
+- Payments are USDG on Robinhood Chain (chain 4663, `eip155:4663`, gas in ETH). Prices, quotes, credits and receipts carry over unchanged.
+- Signed `exact` payments are EIP-3009 `TransferWithAuthorization`: the payer signs, our relayer submits `transferWithAuthorization` and pays the gas. They are offered while the relayer holds gas; otherwise the 402 lists `usdg-transfer` only with `exact_status: "paused"`, and a signed payment sent anyway gets `503 exact_scheme_paused` with nothing charged.
+- The `exact` examples in TypeScript, Python and curl sign the EIP-3009 authorization only.
+- MCP tools, docs, examples and the OpenAPI copy are updated for USDG on Robinhood Chain and EIP-3009.
 - The `exact` examples in TypeScript, Python and curl print the error code and message when a payment is refused (for example `402 insufficient_token_balance`), instead of empty fields.
 
 ## [0.10.0] - 2026-11-30
 
-Payments move to USDC on Elysium (chain 99901, `eip155:99901`). Gas is paid in HYPE.
-
 ### Changed
-- The payment asset is USDC and the only active network is Elysium. Prices, quotes, credits and receipts are in USDC. Fields named `*_usdg` are now `*_usdc` (for example `amount_usdc`, `our_usdc_per_hour`).
-- The direct transfer scheme is `usdc-transfer`: send the exact USDC amount to `pay_to`, then retry with the tx hash.
-- Signed payments (`exact`) use Permit2 (`assetTransferMethod: "permit2"`, extension `eip2612GasSponsoring`) instead of EIP-3009. Our relayer submits them and pays the gas. They are offered only while the relayer holds gas; until then the 402 lists `usdc-transfer` only with `exact_status: "paused"`, and a signed payment sent anyway gets `503 exact_scheme_paused` with nothing charged.
+- Fields named `*_usdg` are now `*_usdc` (for example `amount_usdc`, `our_usdc_per_hour`). They hold the same 6-decimal stablecoin units.
 - Receipt hashes are computed for every paid job; writing them on chain waits for relayer gas, and receipts show the anchor as pending until then.
 - `GET /api/v1/health` includes a `network` block (name, chain id, CAIP-2 id, asset, gas token).
-- MCP tools, docs, examples and the OpenAPI copy are updated for USDC on Elysium and Permit2.
 
 ### Removed
 - The public fee-ledger route and its entry in the API spec. It now answers `404`. `GET /api/v1/config` no longer has a `token` field.

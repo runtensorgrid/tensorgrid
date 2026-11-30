@@ -3,7 +3,7 @@
   "info": {
     "title": "TensorGrid API",
     "version": "0.10.0",
-    "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDC (0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65) on Elysium (99901) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
+    "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
     {
@@ -567,7 +567,7 @@
         "tags": [
           "Outputs"
         ],
-        "summary": "Model catalog: inputs, output type, per-output USDC price, example request",
+        "summary": "Model catalog: inputs, output type, per-output USDG price, example request",
         "parameters": [
           {
             "name": "category",
@@ -891,7 +891,7 @@
                     },
                     "amount": {
                       "type": "string",
-                      "description": "USDC base units (6 decimals)"
+                      "description": "USDG base units (6 decimals)"
                     },
                     "amount_usdc": {
                       "type": "string"
@@ -1243,7 +1243,7 @@
         "tags": [
           "Payments"
         ],
-        "summary": "Verify an Permit2 payload against a quote without moving money",
+        "summary": "Verify an EIP-3009 payload against a quote without moving money",
         "requestBody": {
           "required": true,
           "content": {
@@ -1892,7 +1892,7 @@
         "tags": [
           "Meta"
         ],
-        "summary": "Current Elysium block (read only)",
+        "summary": "Current Robinhood Chain block (read only)",
         "responses": {
           "200": {
             "description": "OK",
@@ -2669,7 +2669,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Start wallet sign-in: returns the sign-in message (EIP-4361 style, chain 99901) to sign. No transaction, no gas.",
+        "summary": "Start wallet sign-in: returns the sign-in message (EIP-4361 style, chain 4663) to sign. No transaction, no gas.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3172,7 +3172,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Add credits: send USDC from your signed-in wallet to pay_to on chain 99901, then submit the tx hash. Verified on chain, credited once.",
+        "summary": "Add credits: send USDG from your signed-in wallet to pay_to on chain 4663, then submit the tx hash. Verified on chain, credited once.",
         "security": [
           {
             "bearer": []
@@ -3208,7 +3208,7 @@
             }
           },
           "400": {
-            "description": "Not a USDC transfer from this wallet to pay_to",
+            "description": "Not a USDG transfer from this wallet to pay_to",
             "content": {
               "application/json": {
                 "schema": {
@@ -4610,7 +4610,7 @@
           },
           "amount": {
             "type": "string",
-            "description": "USDC base units (6 decimals)"
+            "description": "USDG base units (6 decimals)"
           },
           "amount_usdc": {
             "type": "string"
@@ -4683,14 +4683,14 @@
               "properties": {
                 "scheme": {
                   "enum": [
-                    "usdc-transfer"
+                    "usdg-transfer"
                   ]
                 },
                 "network": {
-                  "const": "eip155:99901"
+                  "const": "eip155:4663"
                 },
                 "asset": {
-                  "const": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65"
+                  "const": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168"
                 },
                 "maxAmountRequired": {
                   "type": "string"
@@ -4708,7 +4708,7 @@
                   "type": "object",
                   "properties": {
                     "name": {
-                      "const": "USDC"
+                      "const": "USDG"
                     },
                     "version": {
                       "const": "1"
@@ -4724,7 +4724,7 @@
                     },
                     "typed_data": {
                       "type": "object",
-                      "description": "exact only: EIP-712 typed data to sign (Permit2 PermitWitnessTransferFrom). With it: typed_data_permit2612 (USDC permit for Permit2) and permit2612_needed"
+                      "description": "exact only: EIP-712 typed data to sign (Permit2 PermitWitnessTransferFrom). With it: typed_data_permit2612 (USDG permit for Permit2) and permit2612_needed"
                     }
                   }
                 }

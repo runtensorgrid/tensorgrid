@@ -85,14 +85,14 @@ TENSORGRID_API_URL=https://api.tensorgrid.run node mcp/dist/index.js --help
 | `get_service_status` | State of every component right now. Call it first | none | none |
 | `list_gpu_prices` | GPU price ranges across clouds (weekly market price data, CC BY 4.0), paged | none | none |
 | `list_gpu_offers` | Live on-demand offers, filter by GPU and max hourly price. Listing only | none | none |
-| `list_models` | Model catalog with inputs and USDC prices, optional `category` | none | none |
+| `list_models` | Model catalog with inputs and USDG prices, optional `category` | none | none |
 | `get_quote` | Price and policy check for one output. Pass the model's inputs | `payer` | none, no cap effect |
 | `get_quote_status` | One quote's status and checks | `quote_id` | none |
 | `check_spend_policy` | The payer's spend rules, and whether an amount fits when known | `payer` | none |
 | `commit_quote` | Spend cap check. Returns what to pay | `quote_id` | counts toward the cap |
 | `pay_and_run` | x402 in two calls: get the 402 requirements, then send the wallet's payment proof | none | the user's wallet pays |
-| `submit_payment` | Send a tx hash or Permit2 signature for a committed quote and run the job | none | the user's wallet pays |
-| `verify_payment` | Check an Permit2 signature against a quote without moving money | `authorization`, `signature` | none |
+| `submit_payment` | Send a tx hash or EIP-3009 signature for a committed quote and run the job | none | the user's wallet pays |
+| `verify_payment` | Check an EIP-3009 signature against a quote without moving money | `authorization`, `signature` | none |
 | `get_job` | Job status, steps and output of one of your runs | `job_id` (plus `exp`, `sig` from the run's signed `links.job_url` without an API key) | API key or signed link |
 | `get_receipt` | Receipt fields, recomputed keccak256 leaf, and anchor | `job_id` (plus `exp`, `sig` without an API key) | API key or signed link |
 | `list_receipts` | Your own receipts, newest first (receipts are private) | none | API key |
@@ -126,10 +126,10 @@ Read-only tools carry the MCP `readOnlyHint` annotation, so clients can auto-app
 ## How an agent should pay
 
 1. `get_service_status`. If paid runs are not open, tell the user and stop. Do not retry in a loop.
-2. `get_quote` with the user's wallet as `payer`. Show the price in USDC.
+2. `get_quote` with the user's wallet as `payer`. Show the price in USDG.
 3. **Ask the user before spending.** Never commit or pay without an explicit OK.
 4. `pay_and_run` (step 1) to get the requirements, or `commit_quote` then pay.
-5. Have the **user's wallet** sign or send the payment: sign `typed_data` (Permit2, scheme `exact`) only when the 402 offers it, otherwise send the exact USDC amount to `pay_to` (`usdc-transfer`). Both are live. The MCP server never sees a private key.
+5. Have the **user's wallet** sign or send the payment: sign `typed_data` (EIP-3009, scheme `exact`) only when the 402 offers it, otherwise send the exact USDG amount to `pay_to` (`usdg-transfer`). Both are live. The MCP server never sees a private key.
 6. `pay_and_run` (step 2) or `submit_payment` with the proof and an `idempotency_key`. Reuse the same key on retries so a retry never makes a second job.
 7. `get_receipt` and show the result.
 

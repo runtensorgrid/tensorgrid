@@ -1,6 +1,6 @@
-// x402 "exact" client: sign a Permit2 USDC transfer on Elysium, no gas needed (our relayer submits it).
+// x402 "exact" client: sign an EIP-3009 USDG TransferWithAuthorization on Robinhood Chain, no gas needed (our relayer submits it).
 // Needs PRIVATE_KEY in your environment. The key stays on your machine and is never printed or sent.
-// Signed payments are live. If the 402 ever does not list scheme "exact", this stops before signing:
+// Signed payments are offered when the 402 lists scheme "exact". If it does not, this stops before signing:
 // pay with the x402-transfer example or with credits instead.
 // Run: PRIVATE_KEY=0x... npm run example:x402-exact
 import { privateKeyToAccount } from "viem/accounts";
@@ -20,7 +20,7 @@ type TypedData = { domain: TypedDataDomain; types: Record<string, { name: string
 type Offer = {
   scheme: string;
   network: string;
-  extra: { quote_id: string; quote_token: string; typed_data: TypedData; typed_data_permit2612?: TypedData; permit2612_needed?: boolean };
+  extra: { quote_id: string; quote_token: string; typed_data: TypedData };
 };
 
 // 1. ask: 402; the "exact" entry carries the EIP-712 typed data to sign
@@ -41,20 +41,15 @@ if (!offer) {
 }
 const sign = (td: TypedData) => account.signTypedData({ domain: td.domain, types: td.types, primaryType: td.primaryType, message: td.message } as Parameters<typeof account.signTypedData>[0]);
 
-// 2. sign the Permit2 transfer (no gas for you: our relayer sends it on chain)
+// 2. sign the EIP-3009 TransferWithAuthorization (no gas for you: our relayer sends it on chain)
 const payload: Record<string, unknown> = { authorization: offer.extra.typed_data.message, signature: await sign(offer.extra.typed_data), quote_token: offer.extra.quote_token };
-// first payment from this wallet: also sign the USDC permit for Permit2 (still no gas)
-if (offer.extra.permit2612_needed && offer.extra.typed_data_permit2612) {
-  payload.permit2612 = offer.extra.typed_data_permit2612.message;
-  payload.permit2612_signature = await sign(offer.extra.typed_data_permit2612);
-}
 
 // 3. retry with the signed authorization
 const payment = btoa(JSON.stringify({ x402Version: 1, scheme: "exact", network: offer.network, payload }));
 const run = await fetch(url, { method: "POST", body: "{}", headers: { "content-type": "application/json", "X-PAYMENT": payment, "Idempotency-Key": `run-${offer.extra.quote_id}` } });
 const job = (await run.json()) as { status?: string; job_id?: string; receipt?: { leaf?: string }; error?: string; message?: string };
 if (!run.ok) {
-  // For example 402 insufficient_token_balance: the wallet does not hold the quoted USDC. Nothing was charged.
+  // For example 402 insufficient_token_balance: the wallet does not hold the quoted USDG. Nothing was charged.
   console.log(`${run.status} ${job.error}: ${job.message}`);
   process.exit(1);
 }

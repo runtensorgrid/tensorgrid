@@ -3,18 +3,18 @@
 ## General
 
 **What is TensorGrid?**
-A GPU price index across clouds, and pay-per-output AI models paid in USDC on Elysium. Both are available as a website, a REST API, an x402 payment flow and an MCP server. See the [README](../README.md).
+A GPU price index across clouds, and pay-per-output AI models paid in USDG on Robinhood Chain. Both are available as a website, a REST API, an x402 payment flow and an MCP server. See the [README](../README.md).
 
 **Is it live?**
-The hosted API at [api.tensorgrid.run](https://api.tensorgrid.run/api/v1/status), with MCP at `https://mcp.tensorgrid.run/mcp` and docs at [docs.tensorgrid.run](https://docs.tensorgrid.run), serves GPU prices, offers, the model catalog, exact quotes, docs and the MCP server today. Paid AI runs are live, paid per output in USDC. `GET /api/v1/status` always shows the current state of every part.
+The hosted API at [api.tensorgrid.run](https://api.tensorgrid.run/api/v1/status), with MCP at `https://mcp.tensorgrid.run/mcp` and docs at [docs.tensorgrid.run](https://docs.tensorgrid.run), serves GPU prices, offers, the model catalog, exact quotes, docs and the MCP server today. Paid AI runs are live, paid per output in USDG. `GET /api/v1/status` always shows the current state of every part.
 
 **Where are the official accounts?**
 X: [@runtensorgrid](https://x.com/runtensorgrid). GitHub: [github.com/runtensorgrid](https://github.com/runtensorgrid).
 
 ## Payments
 
-**Why USDC?**
-USDC is the dollar stablecoin on Elysium and supports EIP-2612 permits, so with Permit2 a payment is one signature and our relayer pays the gas. Amounts have 6 decimals.
+**Why USDG?**
+USDG is the dollar stablecoin on Robinhood Chain and supports EIP-3009, so a payment can be one signature and our relayer pays the gas. Amounts have 6 decimals.
 
 **Do I need an account or API key?**
 No. You pay per output from your own wallet. There is nothing to sign up for.
@@ -29,7 +29,7 @@ Before TensorGrid tells you where to pay, a payment guard service checks the pay
 The API answers `502 failed_refund_due`, no receipt is written, and the case is recorded for a refund. Refunds are manual today. See [models-and-pricing.md#when-a-run-fails](models-and-pricing.md#when-a-run-fails).
 
 **Can the same payment be used twice?**
-No. Tx hashes, Permit2 nonces and quotes are claimed atomically in a shared store. Retrying with the same `Idempotency-Key` returns the original job.
+No. Tx hashes, EIP-3009 nonces and quotes are claimed atomically in a shared store. Retrying with the same `Idempotency-Key` returns the original job.
 
 **What is in a receipt?**
 A keccak256 leaf over fixed job fields (job, quote, model, amount, asset, chain, payment tx, payee, guard attestation, provider request id, completion time). The owner sees the full receipt with `GET /api/v1/receipts/{job_id}`. Anyone can check a receipt hash with `GET /api/v1/receipts/verify/{leaf}`, which shows no wallet and no job id. Each receipt is anchored by a 0-value transaction from the relayer wallet `0x893D3cC53d2Ab9B96Ab638Be1125DB0c0158FCe7` to itself, with input `TGR1` followed by the hash. There is no receipt contract.

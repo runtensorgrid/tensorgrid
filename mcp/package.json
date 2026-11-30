@@ -1,7 +1,7 @@
 {
   "name": "tensorgrid-mcp",
   "version": "0.8.0",
-  "description": "MCP server for TensorGrid: multi-cloud GPU prices, pay-per-output AI paid in USDC on Elysium over x402, checked before you pay, or prepaid credits with an API key. Holds no wallet keys.",
+  "description": "MCP server for TensorGrid: multi-cloud GPU prices, pay-per-output AI paid in USDG on Robinhood Chain over x402, checked before you pay, or prepaid credits with an API key. Holds no wallet keys.",
   "type": "module",
   "bin": {
     "tensorgrid-mcp": "dist/index.js"
@@ -30,8 +30,8 @@
     "model-context-protocol",
     "gpu",
     "x402",
-    "usdc",
-    "elysium",
+    "usdg",
+    "robinhood-chain",
     "ai-agents",
     "tensorgrid"
   ],
