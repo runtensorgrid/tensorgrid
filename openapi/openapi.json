@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -4708,7 +4708,7 @@
                   "type": "object",
                   "properties": {
                     "name": {
-                      "const": "USDG"
+                      "const": "Global Dollar"
                     },
                     "version": {
                       "const": "1"
@@ -4724,7 +4724,7 @@
                     },
                     "typed_data": {
                       "type": "object",
-                      "description": "exact only: EIP-712 typed data to sign (Permit2 PermitWitnessTransferFrom). With it: typed_data_permit2612 (USDG permit for Permit2) and permit2612_needed"
+                      "description": "exact only: EIP-712 typed data to sign (EIP-3009 TransferWithAuthorization for USDG)"
                     }
                   }
                 }
