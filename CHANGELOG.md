@@ -2,6 +2,12 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.11.1] - 2026-12-01
+
+### Changed
+- `400 bad_daily_cap` (create or update an API key) now carries the allowed range: `min_exclusive_usdc` ("0"), `max_usdc` (the per-key limit, "50" today, also in `GET /api/v1/config` as `accounts.max_key_daily_cap_usdc`) and a plain `message`.
+- The OpenAPI copy shows version 0.11.1.
+
 ## [0.11.0] - 2026-11-30
 
 ### Changed
