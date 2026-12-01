@@ -143,9 +143,41 @@ The spend cap is checked before any payment is asked for. Output files are serve
 | [FAQ](docs/faq.md) | Short answers |
 | [OpenAPI spec](openapi/openapi.json) | The machine-readable API |
 
+## Token
+
+$TGRD is the TensorGrid token. It has zero emissions: nothing is minted to pay for rewards. Its utility is tied to real compute fees. Details, tiers and status are on [tensorgrid.run/token](https://tensorgrid.run/token). The contract address is posted there once it is confirmed.
+
+| Item | Status |
+| --- | --- |
+| Fee ledger (net fee recorded for every paid job) | Live, internal for now |
+| On-chain receipts | Live |
+| x402 payments | Live |
+| Weekly buyback and burn (up to 10% of net fees) | Planned |
+| Holder tiers: Bronze 30 days 15% off, Silver 90 days 20% off, Gold 180 days 30% off | Planned |
+| USDG rewards share (up to 10% of net fees, for lockers, operators and builders) | Planned |
+| Compute Cashback, claimable as USDG or as compute credits at 1.2x | Planned |
+| Operator bond for GPU operators | Planned |
+
+The flywheel is capped: at most 20% of net fees (what users pay minus the provider cost) goes to the token side. Token features from Phase 4 onward are planned, not live. No dates promised. Nothing here is a promise of returns or price.
+
 ## Roadmap
 
-Live today: paid AI runs, `exact` settlement, on-chain receipts, GPU rentals from credits and the web app. Next, no dates promised: operator tiers and `tensorgrid-mcp` on npm. The live roadmap is at [tensorgrid.run/roadmap](https://tensorgrid.run/roadmap). Follow [@runtensorgrid](https://x.com/runtensorgrid) for news. Changes are in the [changelog](CHANGELOG.md).
+Eleven phases. The live roadmap, with each phase switched on only when it runs, is at [tensorgrid.run/roadmap](https://tensorgrid.run/roadmap).
+
+| Phase | Name | Status |
+| --- | --- | --- |
+| 1 to 2 | Ignition: price index, exact USDG quotes, public API, hosted MCP with 21 tools, x402 discovery | Live |
+| 3 | Settlement: gasless x402 USDG payments, payment guard, GPU rentals from credits | Live |
+| 4 | The Burn: public receipts list, live fee dashboard, weekly buyback and burn, each burn linked on chain | Planned |
+| 5 | Holder Tiers: Bronze, Silver and Gold locks, up to 30% off compute, pay with tokenized stocks | Planned |
+| 6 | Compute Cashback: weekly USDG share, claim as USDG or 1.2x compute credits, via an on-chain contract | Planned |
+| 7 | The Open Grid: anyone with a GPU joins and puts up $TGRD as a bond | Planned |
+| 8 | Proof of Compute: on-chain proof of model, GPU and price per job | Planned |
+| 9 | The GPU Oracle: the price index on chain, aiming to be a price feed for AI compute | Planned |
+| 10 | Compute Credits: reserve GPU hours at today's price as tokenized credits | Planned |
+| 11 | The Agent Economy: agents with wallets find work, rent GPUs, run jobs, pay and get paid in USDG | Planned |
+
+Phase 4 onward is planned. No dates promised. Follow [@runtensorgrid](https://x.com/runtensorgrid) for news. Changes are in the [changelog](CHANGELOG.md).
 
 ## Security
 

@@ -2,6 +2,13 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.1] - 2026-12-02
+
+- New /token page: the official contract address (one value in config/token.json), what is live (fee ledger, receipts, x402 payments) and what is planned, with no dates.
+- Roadmap and /api/v1/milestones now list eleven phases; phases 1 to 3 are live, phase 4 onward is planned. New milestone ids, so old stored states cannot change them.
+- Internal fee ledger buckets are now 10% and 10% of net fees (still capped at 20% in total).
+- Pricing, developers and status pages describe payment as a signed payment or credits.
+
 ## [0.12.0] - 2026-12-01
 
 ### Security
