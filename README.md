@@ -145,7 +145,7 @@ The spend cap is checked before any payment is asked for. Output files are serve
 
 ## Token
 
-$TGRD is the TensorGrid token. It has zero emissions: nothing is minted to pay for rewards. Its utility is tied to real compute fees. Details, tiers and status are on [tensorgrid.run/token](https://tensorgrid.run/token). The contract address is posted there once it is confirmed.
+$TGRD is the TensorGrid token. It has zero emissions: nothing is minted to pay for rewards. Its utility is tied to real compute fees. Details, tiers and status are on [tensorgrid.run/token](https://tensorgrid.run/token). The official contract address is listed above and on that page.
 
 | Item | Status |
 | --- | --- |
