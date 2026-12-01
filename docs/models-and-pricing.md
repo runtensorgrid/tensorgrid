@@ -64,7 +64,7 @@ curl -s $B/api/v1/models/kling-2.5-turbo-pro-t2v | jq '.model.inputs[] | {name, 
 ## When a run fails
 
 - **Before payment** (input error, refusal, paid runs not open): nothing is charged.
-- **After payment, the model fails:** the API answers `502 failed_refund_due`, no receipt is written, and the case is recorded so TensorGrid can refund the payer. Refunds are manual in v1. Automatic refunds with ceiling quotes are on the [roadmap](../README.md#roadmap) (Planned).
+- **After payment, the model fails:** if a run you paid for fails, the payment goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`), with no receipt written. Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that move could not be made, the API answers `502 failed_refund_due` and `POST /api/v1/account/refunds` moves it to credits.
 
 ## GPU prices are different
 

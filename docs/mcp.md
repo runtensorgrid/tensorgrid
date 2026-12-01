@@ -1,6 +1,6 @@
 # MCP guide
 
-TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **20 tools, 4 resources and 2 prompts**. It holds no wallet keys; six credit tools pay from prepaid credits with a TensorGrid API key.
+TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **21 tools, 4 resources and 2 prompts**. It holds no wallet keys; six credit tools pay from prepaid credits with a TensorGrid API key.
 
 - [Two ways to connect](#two-ways-to-connect)
 - [Client setup](#client-setup)
@@ -84,14 +84,14 @@ TENSORGRID_API_URL=https://api.tensorgrid.run node mcp/dist/index.js --help
 |---|---|---|---|
 | `get_service_status` | State of every component right now. Call it first | none | none |
 | `list_gpu_prices` | GPU price ranges across clouds (weekly market price data, CC BY 4.0), paged | none | none |
-| `list_gpu_offers` | Live on-demand offers, filter by GPU and max hourly price. Listing only | none | none |
+| `list_gpu_offers` | Live on-demand offers, filter by GPU and max hourly price, with our rate | none | none |
 | `list_models` | Model catalog with inputs and USDG prices, optional `category` | none | none |
 | `get_quote` | Price and policy check for one output. Pass the model's inputs | `payer` | none, no cap effect |
 | `get_quote_status` | One quote's status and checks | `quote_id` | none |
 | `check_spend_policy` | The payer's spend rules, and whether an amount fits when known | `payer` | none |
 | `commit_quote` | Spend cap check. Returns what to pay | `quote_id` | counts toward the cap |
 | `pay_and_run` | x402 in two calls: get the 402 requirements, then send the wallet's payment proof | none | the user's wallet pays |
-| `submit_payment` | Send a tx hash or EIP-3009 signature for a committed quote and run the job | none | the user's wallet pays |
+| `submit_payment` | Send an EIP-3009 signature for a committed quote and run the job | none | the user's wallet pays |
 | `verify_payment` | Check an EIP-3009 signature against a quote without moving money | `authorization`, `signature` | none |
 | `get_job` | Job status, steps and output of one of your runs | `job_id` (plus `exp`, `sig` from the run's signed `links.job_url` without an API key) | API key or signed link |
 | `get_receipt` | Receipt fields, recomputed keccak256 leaf, and anchor | `job_id` (plus `exp`, `sig` without an API key) | API key or signed link |
@@ -102,6 +102,7 @@ TENSORGRID_API_URL=https://api.tensorgrid.run node mcp/dist/index.js --help
 | `rent_gpu_with_credits` | Rent a GPU billed per second from credits | offer, `ssh_public_key`, API key | credits |
 | `get_gpu_rental` | Rental state, SSH and Jupyter details, meter | `job_id`, API key | none |
 | `stop_gpu_rental` | Stop a rental and settle the hold | `job_id`, API key | credits (settles) |
+| `keepalive_gpu_rental` | Keep a rental with an idle stop running (hosted server) | `job_id`, API key | none |
 
 Credit tools need a TensorGrid API key: create one in the app under Account, API keys. Hosted server: add `"headers": {"Authorization": "Bearer tgk_..."}` to the server entry. Local server: set `TENSORGRID_API_KEY`. Each key has a daily spend cap and can be switched off at any time.
 
@@ -129,7 +130,7 @@ Read-only tools carry the MCP `readOnlyHint` annotation, so clients can auto-app
 2. `get_quote` with the user's wallet as `payer`. Show the price in USDG.
 3. **Ask the user before spending.** Never commit or pay without an explicit OK.
 4. `pay_and_run` (step 1) to get the requirements, or `commit_quote` then pay.
-5. Have the **user's wallet** sign or send the payment: sign `typed_data` (EIP-3009, scheme `exact`) only when the 402 offers it, otherwise send the exact USDG amount to `pay_to` (`usdg-transfer`). Both are live. The MCP server never sees a private key.
+5. Have the **user's wallet** sign `typed_data` (EIP-3009, scheme `exact`). Our relayer sends it and pays the gas. Do not send a plain USDG transfer: the hosted service does not accept a transfer `tx_hash` as payment for a run (`transfer_proof_not_accepted`). Or pay from prepaid credits with an API key. The MCP server never sees a private key.
 6. `pay_and_run` (step 2) or `submit_payment` with the proof and an `idempotency_key`. Reuse the same key on retries so a retry never makes a second job.
 7. `get_receipt` and show the result.
 

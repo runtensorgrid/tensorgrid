@@ -26,7 +26,7 @@ No. Your wallet signs or sends the payment. The API and the MCP server only retu
 Before TensorGrid tells you where to pay, a payment guard service checks the payer against a running spend cap and a policy. If the payment would go over, you get `403` with the reason and nothing is charged. The cap is tracked against a hash of your address, not the address.
 
 **What if I pay and the model fails?**
-The API answers `502 failed_refund_due`, no receipt is written, and the case is recorded for a refund. Refunds are manual today. See [models-and-pricing.md#when-a-run-fails](models-and-pricing.md#when-a-run-fails).
+If a run you paid for fails, the payment goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`), with no receipt written. Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that move could not be made, the API answers `502 failed_refund_due` and `POST /api/v1/account/refunds` moves it to credits. See [models-and-pricing.md#when-a-run-fails](models-and-pricing.md#when-a-run-fails).
 
 **Can the same payment be used twice?**
 No. Tx hashes, EIP-3009 nonces and quotes are claimed atomically in a shared store. Retrying with the same `Idempotency-Key` returns the original job.

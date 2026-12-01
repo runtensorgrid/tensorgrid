@@ -287,7 +287,7 @@ First call, no `X-PAYMENT`:
 
 | Status | Meaning |
 |---|---|
-| `402` | Checks passed. Body has `accepts[]`: one entry for `usdg-transfer`, one for `exact` when enabled |
+| `402` | Checks passed. Body has `accepts[]` with the `exact` entry (EIP-3009, our relayer pays the gas) |
 | `403` | The spend cap or policy said no. Body has the reason and `checks`. Nothing is charged |
 | `400` | Input error, with `field` |
 | `503` | `runs_opening_soon` on a host where paid runs are not switched on yet. Nothing is charged |
@@ -310,7 +310,7 @@ Body: `quote_id` (or `quote_token`) and either `tx_hash` (for a USDG transfer) o
 | `402` `tx_not_found` | The tx is not mined yet. The body has `retryable: true`, `payment_status: "confirming"` and `retry_after_sec`. This is not a rejection: wait for the receipt, then retry with the same `Idempotency-Key` |
 | `409` | `quote_already_used`, `payment_already_used`, `nonce_already_used` or `settlement_in_progress` |
 | `410` | `quote_expired` |
-| `502` | `failed_refund_due`: payment was taken and the model failed. Logged for a refund |
+| `502` | The model failed after payment. The payment goes back to credits automatically (`refunded_to_credits`); if that could not be done, `failed_refund_due` |
 
 ## Jobs and receipts
 
@@ -602,15 +602,16 @@ Every error is JSON in one shape:
 | `payer_mismatch` | 402 | The payment came from a different wallet than the quote's payer |
 | `authorization_required`, `bad_x_payment`, `unsupported_scheme_or_network` | 400 | Payment payload is malformed |
 | `invalid_signature` | 402 | The EIP-3009 signature does not match the payer |
-| `exact_scheme_not_enabled` | 400 | Signed payment settlement is disabled on this host. Use `usdg-transfer` |
-| `exact_scheme_paused` | 503 | Signed payments are paused for a moment because the relayer is low on gas. Nothing was charged. Use `usdg-transfer` or credits, or retry in a minute |
+| `exact_scheme_not_enabled` | 400 | Signed payment settlement is disabled on this host. Pay with credits |
+| `transfer_proof_not_accepted` | 400 | A plain transfer `tx_hash` is not accepted as payment for a run. Pay with a signed payment (`exact`) or with credits. Nothing was charged |
+| `exact_scheme_paused` | 503 | Signed payments are paused for a moment because the relayer is low on gas. Nothing was charged. Pay with credits, or retry in a minute |
 | `idempotency_key_reused`, `idempotency_in_progress`, `bad_idempotency_key` | 422, 409, 400 | See [Idempotency](#idempotency) |
 | `bad_cursor`, `bad_limit` | 400 | See [Pagination](#pagination) |
 | `rate_limited` | 429 | Wait `retry_after_s` |
 | `runs_opening_soon` | 503 | Paid runs are not switched on for this host. Nothing charged |
 | `config_error`, `shared_store_required`, `store_unavailable` | 503 | Server side setup problem. Nothing charged |
 | `chain_unavailable` | 502 | Robinhood Chain RPC not reachable (`retryable`) |
-| `failed_refund_due` | 502 | Paid, then the model failed. Recorded for a refund |
+| `failed_refund_due` | 502 | Paid, then the model failed, and the automatic move to credits could not be made. `POST /api/v1/account/refunds` moves it |
 
 ## Rate limits
 
