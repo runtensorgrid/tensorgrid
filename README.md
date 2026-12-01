@@ -21,6 +21,8 @@ TensorGrid compares GPU prices across clouds and sells AI outputs (images, video
 
 This repository has what you need to use TensorGrid from your code or your AI agent: the MCP server, examples, docs and the OpenAPI spec.
 
+**$TGRD** contract (Robinhood Chain): [`0x9aa68a205954083361669187e79809b459658c14`](https://robinhoodchain.blockscout.com/token/0x9aa68a205954083361669187e79809b459658c14)
+
 | What | Address |
 |---|---|
 | REST API | `https://api.tensorgrid.run` |
