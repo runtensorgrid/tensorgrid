@@ -6,6 +6,10 @@
 </p>
 
 <p align="center">
+  <a href="https://tensorgrid.run">Website</a>
+  ·
+  <a href="https://app.tensorgrid.run">App</a>
+  ·
   <a href="https://docs.tensorgrid.run">Docs</a>
   ·
   <a href="https://status.tensorgrid.run">Status</a>
@@ -25,6 +29,8 @@ This repository has what you need to use TensorGrid from your code or your AI ag
 
 | What | Address |
 |---|---|
+| Website | [tensorgrid.run](https://tensorgrid.run) |
+| Web app | [app.tensorgrid.run](https://app.tensorgrid.run) |
 | REST API | `https://api.tensorgrid.run` |
 | MCP server (Streamable HTTP) | `https://mcp.tensorgrid.run/mcp` |
 | Docs | [docs.tensorgrid.run](https://docs.tensorgrid.run) |
@@ -67,7 +73,7 @@ claude mcp add --transport http tensorgrid https://mcp.tensorgrid.run/mcp
 
 Claude Desktop and other clients that start a local server: see [`mcp/`](mcp/) and [`examples/mcp-config/`](examples/mcp-config/). VS Code and more are in the [MCP guide](docs/mcp.md).
 
-The MCP server has 20 tools, such as GPU prices, live GPU offers, the model catalog, quotes, spend checks, payments and prepaid credits. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
+The MCP server has 21 tools, such as GPU prices, live GPU offers, the model catalog, quotes, spend checks, payments and prepaid credits. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
 
 ## Examples
 
@@ -83,7 +89,7 @@ Every example in TypeScript, curl and Python is listed in [`examples/`](examples
 ## How paying works
 
 1. `POST /api/v1/x402/{model}` with your wallet address answers `402 Payment Required` with the price in USDG, who to pay and a quote that expires.
-2. Your wallet pays: a plain USDG transfer (`usdg-transfer`), or, when the 402 offers it, a signed EIP-3009 authorization with no gas (`exact`).
+2. Your wallet signs an EIP-3009 authorization (`exact`) and our relayer pays the gas, or you pay from prepaid credits with an API key. A plain USDG transfer tx hash is not accepted as payment for a run (`transfer_proof_not_accepted`); transfers are used only to add credits.
 3. Send the same request again with the `X-PAYMENT` header. TensorGrid checks the payment on chain, runs the job once and returns the output with a receipt.
 
 The payment examples read **your own wallet key** from the `PRIVATE_KEY` environment variable. It stays on your machine, is used only to sign, and is never printed or sent to TensorGrid. Use a wallet that holds only what you want to spend. The full flow is in the [x402 guide](docs/x402.md).
@@ -103,24 +109,26 @@ Details: [Accounts and credits](docs/api-reference.md#accounts-and-credits).
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.8.0:
+`GET /api/v1/status` always shows the current state. As of version 0.12.0:
 
 | Part | State |
 |---|---|
 | GPU price ranges across clouds (weekly market price data, CC BY 4.0) | Operational |
-| Live on-demand GPU offers | Operational (listing only) |
+| Live on-demand GPU offers, with our rate (cloud price plus 10%) | Operational |
 | Model catalog, price previews and quotes | Operational |
 | Spend cap checked before any payment | Operational |
 | x402 payment requirements and EIP-3009 signature check | Operational |
-| Hosted MCP server, 20 tools | Operational |
-| Paid AI runs (images, video, speech, text), `usdg-transfer` scheme | Operational |
+| Hosted MCP server, 21 tools | Operational |
+| Paid AI runs (images, video, speech, text), paid with `exact` or prepaid credits | Operational |
 | `exact` (EIP-3009) settlement, our relayer pays the gas | Operational while the relayer holds gas |
 | 2-of-3 policy checks before payment | Operational |
 | On-chain receipt anchoring | Operational |
 | Accounts: wallet sign-in, prepaid USDG credits, API keys, invoices | Operational |
-| GPU rental (from credits, billed per second) | Operational |
+| GPU rental (from credits, billed per second; unused time refunded to credits) | Operational |
+| Refunds to credits when a paid run or GPU fails | Operational |
+| Plain `usdg-transfer` proof as payment for a run | Disabled (use `exact` or credits) |
 | `tensorgrid-mcp` on npm | Scheduled |
-| Web app | Preview (opens at launch) |
+| Web app ([app.tensorgrid.run](https://app.tensorgrid.run)) | Operational |
 
 The spend cap is checked before any payment is asked for. Output files are served from `https://api.tensorgrid.run/api/v1/outputs/{job_id}/{n}`. Live state of every part: [status.tensorgrid.run](https://status.tensorgrid.run).
 
@@ -129,7 +137,7 @@ The spend cap is checked before any payment is asked for. Output files are serve
 | Guide | Read it for |
 |---|---|
 | [API reference](docs/api-reference.md) | Every endpoint, errors, rate limits, idempotency, pagination |
-| [x402 payments](docs/x402.md) | How a wallet pays, both schemes, retries |
+| [x402 payments](docs/x402.md) | How a wallet pays (signed `exact`), retries |
 | [MCP guide](docs/mcp.md) | Cursor, Claude, VS Code and other MCP clients |
 | [Models and pricing](docs/models-and-pricing.md) | The model catalog and how prices are set |
 | [FAQ](docs/faq.md) | Short answers |
@@ -137,7 +145,7 @@ The spend cap is checked before any payment is asked for. Output files are serve
 
 ## Roadmap
 
-Next, no dates promised: paid AI runs, `exact` settlement, on-chain receipts, launching GPUs from TensorGrid, `tensorgrid-mcp` on npm, and the web app. Follow [@runtensorgrid](https://x.com/runtensorgrid) for news. Changes are in the [changelog](CHANGELOG.md).
+Live today: paid AI runs, `exact` settlement, on-chain receipts, GPU rentals from credits and the web app. Next, no dates promised: operator tiers and `tensorgrid-mcp` on npm. The live roadmap is at [tensorgrid.run/roadmap](https://tensorgrid.run/roadmap). Follow [@runtensorgrid](https://x.com/runtensorgrid) for news. Changes are in the [changelog](CHANGELOG.md).
 
 ## Security
 

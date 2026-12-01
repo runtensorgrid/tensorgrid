@@ -2,6 +2,32 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.0] - 2026-12-01
+
+### Security
+- Runs are paid with a signed payment (x402 `exact`, EIP-3009) or with prepaid credits. A plain USDG transfer `tx_hash` is no longer accepted as payment for a run on the hosted service (`transfer_proof_not_accepted`), because a transfer does not prove who is asking. Adding credits still verifies a transfer from the signed-in wallet. Any amount paid above a quote is added to the payer's credits.
+- The sign-in message names a host from a fixed list, never one taken from request headers.
+- The daily spend cap counts only payments that settled. `GET /api/v1/policy` shows today's spend only to that wallet's session or API key.
+- HTML pages send a Content-Security-Policy with hashes for their inline scripts. HSTS covers subdomains. `/.well-known/security.txt` is served.
+- Idempotency keys are scoped to the caller. Ledger CSV exports neutralise spreadsheet formulas.
+- Health output hides configuration details on live hosts.
+
+### Fixed
+- GPU rentals: capacity, the one-GPU-per-wallet limit and the hourly cap (our margin included) are checked before you pay. A paid GPU that never starts is refunded to credits in full, and one stopped early returns its unused time to credits.
+- Failed paid runs are refunded to credits automatically.
+- Public stats count only runs on Robinhood Chain.
+- Status checks retry once before a service counts as down, a single slow check no longer marks a service degraded, and outbound checks prefer IPv4 (the host has no IPv6 route).
+- Shared store lists read past the first 1,000 entries.
+
+### Added
+- MCP tool `keepalive_gpu_rental` (21 tools). `GET /mcp` from a browser returns a short setup page. `HEAD` works on pages and GET routes. Legacy `/api/*` routes send a `Deprecation` header.
+- App: wallet guidance on phones without a wallet, per-page link previews and canonical URLs, a theme choice shared across hosts, Skip to content links, and a sitemap that lists the app catalog and docs.
+
+### Changed
+- The website GPUs page shows our rate next to the cloud price. Known GPU types keep their page when their offers drop out.
+- Darker orange for buttons and links (WCAG AA contrast).
+- Image models priced per megapixel are shown per image, since every size offered is 1 megapixel or less.
+
 ## [0.11.1] - 2026-12-01
 
 ### Changed

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.11.1",
+    "version": "0.12.0",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -172,6 +172,9 @@
                     },
                     "source": {
                       "type": "object"
+                    },
+                    "summary": {
+                      "$ref": "#/components/schemas/GpuMarketSummary"
                     }
                   }
                 }
@@ -184,6 +187,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gpu/summary": {
+      "get": {
+        "tags": [
+          "GPU"
+        ],
+        "summary": "GPU counts in one place: GPU types tracked in the weekly market data, and GPU types with live offers (and how many are rentable under the price cap)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "market": {
+                      "$ref": "#/components/schemas/GpuMarketSummary"
+                    },
+                    "live": {
+                      "$ref": "#/components/schemas/GpuLiveSummary"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -246,6 +280,9 @@
                       "items": {
                         "$ref": "#/components/schemas/GpuOffer"
                       }
+                    },
+                    "summary": {
+                      "$ref": "#/components/schemas/GpuLiveSummary"
                     }
                   }
                 }
@@ -519,7 +556,7 @@
         "tags": [
           "GPU"
         ],
-        "summary": "Stop a rental early (prepaid time is not refunded)",
+        "summary": "Stop a rental early (unused paid time goes to the paying wallet's credits)",
         "parameters": [
           {
             "name": "job_id",
@@ -785,7 +822,7 @@
         "tags": [
           "Payments"
         ],
-        "summary": "Spend policy for a payer (read only, no cap effect)",
+        "summary": "Spend policy for a payer (read only, no cap effect). spent and remaining are shown only to that wallet (session or API key)",
         "parameters": [
           {
             "name": "payer",
@@ -1308,7 +1345,7 @@
         "tags": [
           "Jobs"
         ],
-        "summary": "Settle a committed quote (tx_hash, or authorization + signature) and run it",
+        "summary": "Settle a committed quote with a signed payment (authorization + signature) and run it. A plain transfer tx_hash is refused on the hosted service (400 transfer_proof_not_accepted)",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -3356,7 +3393,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Move a failed on-chain paid run (status failed_refund_due) of this wallet into credits. Once per job.",
+        "summary": "Failed paid runs move to credits automatically. This moves one still marked failed_refund_due into credits by hand. Once per job.",
         "security": [
           {
             "bearer": []
@@ -3918,7 +3955,7 @@
           "Account",
           "GPU"
         ],
-        "summary": "Rent a GPU from credits: needs at least 10 minutes of credit, holds up to max_minutes, bills per second, stops when the hold is used up, on Stop, or after idle_stop_minutes without a keep-alive. A GPU that fails to start is refunded in full.",
+        "summary": "Rent a GPU from credits: needs credit for the minimum time (accounts.gpu_min_minutes in /api/v1/config), holds up to max_minutes, bills per second, stops when the hold is used up, on Stop, or after idle_stop_minutes without a keep-alive. A GPU that fails to start is refunded in full.",
         "security": [
           {
             "bearer": []
@@ -4683,7 +4720,8 @@
               "properties": {
                 "scheme": {
                   "enum": [
-                    "usdg-transfer"
+                    "usdg-transfer",
+                    "exact"
                   ]
                 },
                 "network": {
@@ -4851,11 +4889,70 @@
           }
         }
       },
+      "GpuMarketSummary": {
+        "type": "object",
+        "description": "Weekly market price data: a fixed list of tracked GPU types; providers are counted per GPU",
+        "properties": {
+          "week": {
+            "type": "string"
+          },
+          "gpu_types_tracked": {
+            "type": "integer"
+          },
+          "providers_max": {
+            "type": "integer"
+          },
+          "providers_h100": {
+            "type": "integer",
+            "nullable": true
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "GpuLiveSummary": {
+        "type": "object",
+        "description": "Live cloud offers: counted over all offers, before any filter or page",
+        "properties": {
+          "offers": {
+            "type": "integer"
+          },
+          "gpu_types": {
+            "type": "integer"
+          },
+          "gpu_types_rentable": {
+            "type": "integer"
+          },
+          "offers_rentable": {
+            "type": "integer"
+          },
+          "clouds": {
+            "type": "integer"
+          },
+          "cap_usd_per_hour": {
+            "type": "number"
+          },
+          "fetched_at": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
       "GpuOffer": {
         "type": "object",
         "properties": {
           "gpu": {
             "type": "string"
+          },
+          "gpu_name": {
+            "type": "string",
+            "description": "Display name; GPU type counts group by this"
           },
           "num_gpus": {
             "type": "integer"
