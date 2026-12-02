@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.7] - 2026-12-02
+
+- Compute cashback now has three tiers by wallet balance, as credits on the net fee: Tier 1 gives 2% from 500K tokens, Tier 2 gives 5% from 2 million and Tier 3 gives 10% from 10 million. Below 500K there is no cashback. The minimum to qualify drops from 3 million to 500K. The holder check answer adds `tier`, `tier_name`, `next_tier` (with `tokens_needed`) and `tiers`, and `cashback_bps` is the rate for that wallet. Credits only, no USDG payout, and the fee split is unchanged.
+
 ## [0.12.6] - 2026-12-02
 
 - New MCP tool `check_token_holder` (22 tools): a read-only holder check for any wallet. It returns the balance, whether the wallet meets the minimum holding, the minimum and the cashback rate (5% of the net fee, credits only). skill.md and llms.txt describe the holder check and compute cashback in one line.

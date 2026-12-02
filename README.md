@@ -154,6 +154,7 @@ $TGRD is the TensorGrid token. It has zero emissions: nothing is minted to pay f
 | Fee ledger (net fee recorded for every paid job) | Live, internal for now |
 | On-chain receipts | Live |
 | x402 payments | Live |
+| Holder check and compute cashback in credits, by balance: 2% from 500K, 5% from 2 million, 10% from 10 million of the net fee (credits only) | Live |
 | Weekly buyback and burn (up to 10% of net fees) | Planned |
 | Holder tiers: Bronze 30 days 15% off, Silver 90 days 20% off, Gold 180 days 30% off | Planned |
 | USDG rewards share (up to 10% of net fees, for lockers, operators and builders) | Planned |
