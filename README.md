@@ -75,6 +75,8 @@ Claude Desktop and other clients that start a local server: see [`mcp/`](mcp/) a
 
 The MCP server has 21 tools, such as GPU prices, live GPU offers, the model catalog, quotes, spend checks, payments and prepaid credits. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
 
+It is listed in the official MCP Registry as `run.tensorgrid/mcp`. A skill file for agents is in [`skills/tensorgrid/SKILL.md`](skills/tensorgrid/SKILL.md), and the same text is served at [`api.tensorgrid.run/skill.md`](https://api.tensorgrid.run/skill.md).
+
 ## Examples
 
 ```bash
