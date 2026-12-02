@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.12] - 2026-12-02
+
+- No API or MCP change. The website header gets a Changelog link. Version aligned with the hosted service.
+
 ## [0.12.11] - 2026-12-02
 
 - No API or MCP change. The website's changelog page is now release notes only, and the Analytics page is removed (it redirects to the status page). The public stats API, `GET /api/v1/stats/public`, is unchanged.
