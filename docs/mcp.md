@@ -1,6 +1,6 @@
 # MCP guide
 
-TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **21 tools, 4 resources and 2 prompts**. It holds no wallet keys; six credit tools pay from prepaid credits with a TensorGrid API key.
+TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **22 tools, 4 resources and 2 prompts**. It holds no wallet keys; six credit tools pay from prepaid credits with a TensorGrid API key.
 
 - [Two ways to connect](#two-ways-to-connect)
 - [Client setup](#client-setup)
@@ -96,6 +96,7 @@ TENSORGRID_API_URL=https://api.tensorgrid.run node mcp/dist/index.js --help
 | `get_job` | Job status, steps and output of one of your runs | `job_id` (plus `exp`, `sig` from the run's signed `links.job_url` without an API key) | API key or signed link |
 | `get_receipt` | Receipt fields, recomputed keccak256 leaf, and anchor | `job_id` (plus `exp`, `sig` without an API key) | API key or signed link |
 | `list_receipts` | Your own receipts, newest first (receipts are private) | none | API key |
+| `check_token_holder` | Token balance and holder status of any wallet on Robinhood Chain (read only) | `address` | none |
 | `get_credit_balance` | Credit balance of the API key's account, with the token holder status of its wallet | API key | none |
 | `run_with_credits` | Run a model paid from prepaid credits | `model`, API key | credits |
 | `list_my_jobs` | Jobs paid by the key's wallet | API key | none |

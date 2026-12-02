@@ -4,7 +4,7 @@ MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices
 
 **This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. Six credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `stop_gpu_rental`) pay from prepaid credits with a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry.
 
-- 21 tools on the hosted server (`keepalive_gpu_rental` is hosted only for now; this package has the other 20), 4 resources, 2 prompts
+- 22 tools on the hosted server (`keepalive_gpu_rental` and `check_token_holder` are hosted only for now; this package has the other 20), 4 resources, 2 prompts
 - stdio transport, a thin client of the TensorGrid HTTP API
 - Node.js 20 or newer, MIT licensed
 
