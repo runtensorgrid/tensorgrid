@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.12.7",
+    "version": "0.12.8",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -5042,6 +5042,10 @@
             "type": "string",
             "description": "Exact balance in base units (18 decimals)"
           },
+          "balance_compact": {
+            "type": "string",
+            "description": "Short display balance such as 730.2K or 16.25M, for tight spots. balance stays exact"
+          },
           "holder": {
             "type": "boolean",
             "description": "True from the first cashback tier"
@@ -5088,6 +5092,15 @@
               },
               "tokens_needed": {
                 "type": "string"
+              },
+              "tokens_needed_compact": {
+                "type": "string"
+              },
+              "progress_pct": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Share of the way from your tier minimum to this tier"
               }
             }
           },

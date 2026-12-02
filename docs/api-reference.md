@@ -468,7 +468,7 @@ Signs the current session out.
 
 ### `GET /api/v1/token/holder`
 
-Read-only token balance and cashback tier for a wallet on Robinhood Chain. Query `address=0x...`. No sign-in, no payment, no gas. The response has `balance` (commas, at most two decimals), `balance_units` (exact, 18 decimals), `holder` (true from Tier 1), `tier` (0 to 3) and `tier_name`, `cashback_bps` for this wallet (200, 500 or 1000: 2%, 5% or 10% of the net fee, paid as credits only), `min_balance` (the Tier 1 minimum, 500K), `next_tier` (with `tokens_needed`, or `null` at the top), `tiers` (the full list) and `available` (false when the chain read failed). Tier 1 is from 500K tokens, Tier 2 from 2 million, Tier 3 from 10 million; the highest tier the balance reaches applies. `400 bad_address` for a bad address. This does not move money.
+Read-only token balance and cashback tier for a wallet on Robinhood Chain. Query `address=0x...`. No sign-in, no payment, no gas. The response has `balance` (commas, at most two decimals), `balance_units` (exact, 18 decimals), `holder` (true from Tier 1), `tier` (0 to 3) and `tier_name`, `cashback_bps` for this wallet (200, 500 or 1000: 2%, 5% or 10% of the net fee, paid as credits only), `min_balance` (the Tier 1 minimum, 500K), `balance_compact` (for example `16.25M` or `730.2K`, for tight spots; `balance` stays exact), `next_tier` (with `tokens_needed`, `tokens_needed_compact`, `progress_pct` from your tier minimum to the next one, or `null` at the top), `tiers` (the full list) and `available` (false when the chain read failed). Tier 1 is from 500K tokens, Tier 2 from 2 million, Tier 3 from 10 million; the highest tier the balance reaches applies. `400 bad_address` for a bad address. This does not move money.
 
 ### `GET /api/v1/account`
 

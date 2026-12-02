@@ -2,6 +2,12 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.8] - 2026-12-02
+
+- Holder tiers are live everywhere and no longer marked planned: Tier 1, 2 and 3 by wallet balance give 2%, 5% and 10% compute cashback in credits, from 500K, 2 million and 10 million tokens.
+- Roadmap: Holder Tiers is now Phase 4 and the current phase. The phase that was Phase 4 moved to Phase 5. Other phases keep their numbers. The lock idea stays as a planned item called Holding-time boosts.
+- The holder answer (`GET /api/v1/token/holder`, MCP `check_token_holder`, `holder` in the account) adds `balance_compact` (such as `16.25M` or `730.2K`), `next_tier.tokens_needed_compact` and `next_tier.progress_pct`. `balance` and `tokens_needed` stay exact.
+
 ## [0.12.7] - 2026-12-02
 
 - Compute cashback now has three tiers by wallet balance, as credits on the net fee: Tier 1 gives 2% from 500K tokens, Tier 2 gives 5% from 2 million and Tier 3 gives 10% from 10 million. Below 500K there is no cashback. The minimum to qualify drops from 3 million to 500K. The holder check answer adds `tier`, `tier_name`, `next_tier` (with `tokens_needed`) and `tiers`, and `cashback_bps` is the rate for that wallet. Credits only, no USDG payout, and the fee split is unchanged.
