@@ -8,7 +8,7 @@
     "url": "https://github.com/runtensorgrid/tensorgrid",
     "source": "github"
   },
-  "version": "0.12.14",
+  "version": "0.12.15",
   "remotes": [
     {
       "type": "streamable-http",
