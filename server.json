@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "run.tensorgrid/mcp",
   "title": "TensorGrid",
-  "description": "GPU prices and pay-per-output AI in USDG over x402 on Robinhood Chain, plus a token holder tier check.",
+  "description": "GPU prices and pay-per-output AI in USDG over x402 on Robinhood Chain, plus a token holder check.",
   "websiteUrl": "https://tensorgrid.run",
   "repository": {
     "url": "https://github.com/runtensorgrid/tensorgrid",
