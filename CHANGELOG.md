@@ -2,6 +2,14 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.10] - 2026-12-02
+
+- Fix: `balance_compact` in the holder answer no longer rounds up to a tier minimum. A balance just under 500K, 2 million or 10 million tokens shows `499.9K`, `1.99M` or `9.99M`; `next_tier.tokens_needed_compact` rounds up. `balance` and `balance_units` are unchanged, and tier boundaries were already exact.
+
+## [0.12.9] - 2026-12-02
+
+- No API or MCP change. Version aligned with the hosted service.
+
 ## [0.12.8] - 2026-12-02
 
 - Holder tiers are live everywhere and no longer marked planned: Tier 1, 2 and 3 by wallet balance give 2%, 5% and 10% compute cashback in credits, from 500K, 2 million and 10 million tokens.
