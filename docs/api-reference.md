@@ -468,7 +468,7 @@ Signs the current session out.
 
 ### `GET /api/v1/token/holder`
 
-Read-only token balance for a wallet on Robinhood Chain. Query `address=0x...`. No sign-in, no payment, no gas. The response has `balance`, `holder` (whether it meets the cashback minimum), `min_balance` and `available`. This does not move money.
+Read-only token balance for a wallet on Robinhood Chain. Query `address=0x...`. No sign-in, no payment, no gas. The response has `balance` (commas, at most two decimals), `balance_units` (exact, 18 decimals), `holder` (whether it meets the cashback minimum), `min_balance`, `cashback_bps` (500 is 5% of the net fee, paid as credits) and `available` (false when the chain read failed). `400 bad_address` for a bad address. This does not move money.
 
 ### `GET /api/v1/account`
 
