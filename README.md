@@ -111,7 +111,7 @@ Details: [Accounts and credits](docs/api-reference.md#accounts-and-credits).
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.12.13:
+`GET /api/v1/status` always shows the current state. As of version 0.12.14:
 
 | Part | State |
 |---|---|
@@ -155,10 +155,10 @@ $TGRD is the TensorGrid token. It has zero emissions: nothing is minted to pay f
 | On-chain receipts | Live |
 | x402 payments | Live |
 | Holder tiers: Tier 1 from 500K gives 2% compute cashback in credits, Tier 2 from 2 million gives 5%, Tier 3 from 10 million gives 10% (share of the net fee, credits only), plus the holder check | Live |
-| Weekly buyback and burn (up to 10% of net fees) | Planned |
+| Public burn log, each burn linked to its transaction (capped, only from real fees) | Planned |
 | Holding-time boosts: lock for 30, 90 or 180 days for a bigger discount and reward weight | Planned |
 | USDG rewards share (up to 10% of net fees, for lockers, operators and builders) | Planned |
-| Compute Cashback, claimable as USDG or as compute credits at 1.2x | Planned |
+| Weekly USDG claim, or take it as compute credits at 1.2x | Planned |
 | Operator bond for GPU operators | Planned |
 
 The flywheel is capped: at most 20% of net fees (what users pay minus the provider cost) goes to the token side. Holder tiers (Phase 4) are live. The other token features are planned, not live. No dates promised. Nothing here is a promise of returns or price.
@@ -169,16 +169,17 @@ Eleven phases. The live roadmap, with each phase switched on only when it runs, 
 
 | Phase | Name | Status |
 | --- | --- | --- |
-| 1 to 2 | Ignition: price index, exact USDG quotes, public API, hosted MCP with 22 tools, x402 discovery | Live |
-| 3 | Settlement: gasless x402 USDG payments, payment guard, GPU rentals from credits | Live |
-| 4 | Holder Tiers: Tier 1, 2 and 3 by balance (live), holding-time boosts | In progress |
-| 5 | The Burn: public receipts list, live fee dashboard, weekly buyback and burn, each burn linked on chain | Planned |
-| 6 | Compute Cashback: weekly USDG share, claim as USDG or 1.2x compute credits, via an on-chain contract | Planned |
-| 7 | The Open Grid: anyone with a GPU joins and puts up $TGRD as a bond | Planned |
-| 8 | Proof of Compute: on-chain proof of model, GPU and price per job | Planned |
-| 9 | The GPU Oracle: the price index on chain, aiming to be a price feed for AI compute | Planned |
-| 10 | Compute Credits: reserve GPU hours at today's price as tokenized credits | Planned |
-| 11 | The Agent Economy: agents with wallets find work, rent GPUs, run jobs, pay and get paid in USDG | Planned |
+| 1 | Signal: Price Index and Public API | Live |
+| 2 | Handshake: Hosted MCP and x402 Discovery | Live |
+| 3 | Meter: Settlement | Live |
+| 4 | Keystone: Holder Tiers, Open Models and Referrals (tiers and cashback live; open models with fewer filters and a credits referral next) | In progress |
+| 5 | Beacon: Growth and Distribution | Planned |
+| 6 | Glass: Fees on Chain | Planned |
+| 7 | Circuit: USDG Rewards Share | Planned |
+| 8 | Mesh: The Open Grid | Planned |
+| 9 | Anchor: Holding-time Boosts | Planned |
+| 10 | Notary: Proof of Compute and the GPU Price Oracle | Planned |
+| 11 | Autonomy: The Agent Economy and Business Use | Planned |
 
 Phase 4 is in progress and later phases are planned. No dates promised. Follow [@runtensorgrid](https://x.com/runtensorgrid) for news. Changes are in the [changelog](CHANGELOG.md).
 

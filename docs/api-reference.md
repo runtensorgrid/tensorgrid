@@ -412,7 +412,7 @@ Fields: `payer`, `agent_id`, `guard` (provider and mode), `rules` (plain sentenc
 
 ### `GET /api/v1/milestones`
 
-Roadmap phases and the features inside them. Each item has `id`, `kind` (`phase` or `feature`), `title`, `status` (`done`, `in_progress` or `planned`), `completed_at` and `proof_url`. `summary` counts what is done.
+Roadmap phases and the features inside them. Each item has `id`, `kind` (`phase` or `feature`), `title`, `status` (`done`, `in_progress` or `planned`), `completed_at` and `proof_url`. Each phase also has `goal`, `items` with a parallel `item_states` list (`live`, `next` or `planned`), `unlocks` and `finish_line`. `summary` counts what is done.
 
 ```bash
 curl -s $B/api/v1/milestones | jq '{summary, phases: [.milestones[] | select(.kind == "phase") | {id, title, status}]}'
