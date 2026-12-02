@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.16] - 2026-12-03
+
+- The hosted roadmap page no longer shows a Finish line on each phase. The Unlocks line stays. The milestones API no longer returns `finish_line`. No other API or MCP change. Version aligned with the hosted service.
+
 ## [0.12.15] - 2026-12-02
 
 - The hosted roadmap page no longer has a Not planned list. No API or MCP change. Version aligned with the hosted service.
