@@ -111,7 +111,7 @@ Details: [Accounts and credits](docs/api-reference.md#accounts-and-credits).
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.12.12:
+`GET /api/v1/status` always shows the current state. As of version 0.12.13:
 
 | Part | State |
 |---|---|
@@ -171,7 +171,7 @@ Eleven phases. The live roadmap, with each phase switched on only when it runs, 
 | --- | --- | --- |
 | 1 to 2 | Ignition: price index, exact USDG quotes, public API, hosted MCP with 22 tools, x402 discovery | Live |
 | 3 | Settlement: gasless x402 USDG payments, payment guard, GPU rentals from credits | Live |
-| 4 | Holder Tiers: Tier 1, 2 and 3 by balance (live), holding-time boosts, pay with tokenized stocks | In progress |
+| 4 | Holder Tiers: Tier 1, 2 and 3 by balance (live), holding-time boosts | In progress |
 | 5 | The Burn: public receipts list, live fee dashboard, weekly buyback and burn, each burn linked on chain | Planned |
 | 6 | Compute Cashback: weekly USDG share, claim as USDG or 1.2x compute credits, via an on-chain contract | Planned |
 | 7 | The Open Grid: anyone with a GPU joins and puts up $TGRD as a bond | Planned |
