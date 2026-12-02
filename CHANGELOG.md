@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.13] - 2026-12-02
+
+- Roadmap: Phase 4, Holder Tiers, now lists the live holder tiers and the planned Holding-time boosts only. No API or MCP change.
+
 ## [0.12.12] - 2026-12-02
 
 - No API or MCP change. The website header gets a Changelog link. Version aligned with the hosted service.
