@@ -45,5 +45,6 @@ TensorGrid gives you multi-cloud GPU prices and pay-per-output AI. Payment is US
 - Always show the USDG amount and get a yes before step 2.
 - Check `GET /api/v1/policy?payer=0x...` (MCP: `check_spend_policy`) if the user asks about limits. Anyone sees the cap; only the wallet itself (signed in, or with its API key) sees what it spent today.
 - If a paid run or GPU fails, the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Say so plainly. Credits can be used for runs and GPUs, or withdrawn to the same wallet on request.
+- `GET /api/v1/token/holder?address=0x...` (MCP: `check_token_holder`) reads the token balance of any wallet, read only, no payment. A wallet that holds at least 3 million of the token gets 5% of the net fee back as credits after a paid run or GPU rental. Credits only, no USDG payout.
 - Errors are `{error, message, request_id}`. Show `message` to the user.
 - Asset is USDG `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` (6 decimals). Network `eip155:4663`.

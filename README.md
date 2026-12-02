@@ -73,7 +73,7 @@ claude mcp add --transport http tensorgrid https://mcp.tensorgrid.run/mcp
 
 Claude Desktop and other clients that start a local server: see [`mcp/`](mcp/) and [`examples/mcp-config/`](examples/mcp-config/). VS Code and more are in the [MCP guide](docs/mcp.md).
 
-The MCP server has 21 tools, such as GPU prices, live GPU offers, the model catalog, quotes, spend checks, payments and prepaid credits. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
+The MCP server has 22 tools, such as GPU prices, live GPU offers, the model catalog, quotes, spend checks, payments and prepaid credits. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
 
 It is listed in the official MCP Registry as `run.tensorgrid/mcp`. A skill file for agents is in [`skills/tensorgrid/SKILL.md`](skills/tensorgrid/SKILL.md), and the same text is served at [`api.tensorgrid.run/skill.md`](https://api.tensorgrid.run/skill.md).
 
@@ -120,7 +120,7 @@ Details: [Accounts and credits](docs/api-reference.md#accounts-and-credits).
 | Model catalog, price previews and quotes | Operational |
 | Spend cap checked before any payment | Operational |
 | x402 payment requirements and EIP-3009 signature check | Operational |
-| Hosted MCP server, 21 tools | Operational |
+| Hosted MCP server, 22 tools | Operational |
 | Paid AI runs (images, video, speech, text), paid with `exact` or prepaid credits | Operational |
 | `exact` (EIP-3009) settlement, our relayer pays the gas | Operational while the relayer holds gas |
 | 2-of-3 policy checks before payment | Operational |
@@ -168,7 +168,7 @@ Eleven phases. The live roadmap, with each phase switched on only when it runs, 
 
 | Phase | Name | Status |
 | --- | --- | --- |
-| 1 to 2 | Ignition: price index, exact USDG quotes, public API, hosted MCP with 21 tools, x402 discovery | Live |
+| 1 to 2 | Ignition: price index, exact USDG quotes, public API, hosted MCP with 22 tools, x402 discovery | Live |
 | 3 | Settlement: gasless x402 USDG payments, payment guard, GPU rentals from credits | Live |
 | 4 | The Burn: public receipts list, live fee dashboard, weekly buyback and burn, each burn linked on chain | Planned |
 | 5 | Holder Tiers: Bronze, Silver and Gold locks, up to 30% off compute, pay with tokenized stocks | Planned |
