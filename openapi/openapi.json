@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.12.4",
+    "version": "0.12.5",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -4217,6 +4217,9 @@
                     "chain": {
                       "type": "string"
                     },
+                    "chain_id": {
+                      "type": "integer"
+                    },
                     "contract": {
                       "type": "string"
                     },
@@ -4224,16 +4227,33 @@
                       "type": "string"
                     },
                     "balance": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Display balance, commas, at most 2 decimals"
+                    },
+                    "balance_units": {
+                      "type": "string",
+                      "description": "Exact balance in base units (18 decimals)"
                     },
                     "holder": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True when the balance meets min_balance"
                     },
                     "min_balance": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Minimum holding for compute cashback"
+                    },
+                    "cashback_bps": {
+                      "type": "integer",
+                      "description": "Cashback in basis points of the net fee (500 = 5%), paid as credits"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
                     },
                     "available": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "False when the chain read failed"
                     }
                   }
                 }
@@ -4241,7 +4261,7 @@
             }
           },
           "400": {
-            "description": "OK",
+            "description": "bad_address",
             "content": {
               "application/json": {
                 "schema": {
@@ -4309,6 +4329,9 @@
               },
               "chain": {
                 "type": "string"
+              },
+              "chain_id": {
+                "type": "integer"
               },
               "contract": {
                 "type": "string"

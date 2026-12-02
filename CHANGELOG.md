@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.5] - 2026-12-02
+
+- The holder check answer lists every field in OpenAPI (`chain_id`, `balance_units`, `cashback_bps`, `updated_at`). `balance` is shown with commas and at most two decimals; `balance_units` has the exact figure. The credit balance MCP tool says it includes the holder status. The docs ledger table has the `cashback` entry.
+
 ## [0.12.4] - 2026-12-02
 
 - The minimum holding for compute cashback is now 3 million tokens, so a qualifying wallet holds a meaningful amount. The cashback rate (5% of the net fee) is unchanged.
