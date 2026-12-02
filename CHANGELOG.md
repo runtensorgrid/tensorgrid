@@ -2,6 +2,11 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.3] - 2026-12-02
+
+- Signed-in accounts can see the token balance of the linked wallet on the billing page. The token page has a read-only wallet check. Neither call spends or sends a transaction.
+- After a paid model run or GPU rental, qualifying holders receive compute cashback as credits (5% of the net fee, with a configurable minimum holding). Cashback is recorded once per job on the credit ledger and does not change the 10/10 fee split or send a USDG payout.
+
 ## [0.12.2] - 2026-12-02
 
 - The /token page hero now matches other site pages: Buy and Chart buttons in the standard hero, with the contract address and a Copy button.

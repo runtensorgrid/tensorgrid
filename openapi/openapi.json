@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.12.2",
+    "version": "0.12.3",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -4186,6 +4186,72 @@
           }
         }
       }
+    },
+    "/api/v1/token/holder": {
+      "get": {
+        "tags": [
+          "Token"
+        ],
+        "summary": "Read-only token balance for a wallet on Robinhood Chain",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "chain": {
+                      "type": "string"
+                    },
+                    "contract": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "balance": {
+                      "type": "string"
+                    },
+                    "holder": {
+                      "type": "boolean"
+                    },
+                    "min_balance": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4234,6 +4300,41 @@
           },
           "deposit": {
             "type": "object"
+          },
+          "holder": {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string"
+              },
+              "chain": {
+                "type": "string"
+              },
+              "contract": {
+                "type": "string"
+              },
+              "balance": {
+                "type": "string"
+              },
+              "balance_units": {
+                "type": "string"
+              },
+              "holder": {
+                "type": "boolean"
+              },
+              "min_balance": {
+                "type": "string"
+              },
+              "cashback_bps": {
+                "type": "integer"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "available": {
+                "type": "boolean"
+              }
+            }
           }
         }
       },
@@ -4256,7 +4357,9 @@
               "spend",
               "release",
               "refund",
-              "withdraw"
+              "withdraw",
+              "cashback",
+              "sample"
             ]
           },
           "amount": {

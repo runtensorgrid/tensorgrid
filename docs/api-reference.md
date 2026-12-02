@@ -466,7 +466,12 @@ Body `{"nonce":"...","signature":"0x..."}` where the signature is `personal_sign
 
 Signs the current session out.
 
+### `GET /api/v1/token/holder`
+
+Read-only token balance for a wallet on Robinhood Chain. Query `address=0x...`. No sign-in, no payment, no gas. The response has `balance`, `holder` (whether it meets the cashback minimum), `min_balance` and `available`. This does not move money.
+
 ### `GET /api/v1/account`
+
 
 ```json
 {
@@ -481,7 +486,7 @@ Signs the current session out.
 
 ### `GET /api/v1/account/ledger`
 
-Append-only entries, newest first, 100 per page. `?page=` goes back. Each entry has `id`, `seq`, `at`, `type` (`deposit`, `hold`, `spend`, `release`, `refund`, `withdraw`, `sample`), `amount`, `amount_usdc`, `available_after`, `held_after`, `ref` and type-specific fields such as `tx_hash` or `model`. `GET /api/v1/account/ledger.csv` returns every entry as CSV. `GET /api/v1/account/invoices/{entry_id}` returns an HTML invoice (`?format=json` for the entry).
+Append-only entries, newest first, 100 per page. `?page=` goes back. Each entry has `id`, `seq`, `at`, `type` (`deposit`, `hold`, `spend`, `release`, `refund`, `cashback`, `withdraw`, `sample`), `amount`, `amount_usdc`, `available_after`, `held_after`, `ref` and type-specific fields such as `tx_hash` or `model`. `GET /api/v1/account/ledger.csv` returns every entry as CSV. `GET /api/v1/account/invoices/{entry_id}` returns an HTML invoice (`?format=json` for the entry).
 
 ### `DELETE /api/v1/account` (session)
 
