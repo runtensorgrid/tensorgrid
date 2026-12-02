@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "run.tensorgrid/mcp",
+  "title": "TensorGrid",
+  "description": "Compare GPU cloud prices, rent GPUs and pay per AI output in USDG over x402 on Robinhood Chain.",
+  "websiteUrl": "https://tensorgrid.run",
+  "repository": {
+    "url": "https://github.com/runtensorgrid/tensorgrid",
+    "source": "github"
+  },
+  "version": "0.12.4",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.tensorgrid.run/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Optional TensorGrid API key as a Bearer token (tgk_...), for credits, receipts and GPU rentals. Read tools work without it.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
