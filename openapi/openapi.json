@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.12.13",
+    "version": "0.12.14",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -2120,7 +2120,7 @@
         "tags": [
           "Project"
         ],
-        "summary": "Roadmap phases and shippable features with status (done | in_progress | planned), completed_at and proof_url",
+        "summary": "Roadmap phases and shippable features with status (done | in_progress | planned), goal, items with item_states (live | next | planned), unlocks, finish_line, completed_at and proof_url",
         "responses": {
           "200": {
             "description": "OK",

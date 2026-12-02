@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.14] - 2026-12-02
+
+- Roadmap: all eleven phases are rewritten with a codename, a goal, items tagged Live, Next or Planned, what each phase unlocks and a finish line. Phase 4 adds open models with fewer filters and a credits referral as next items. The milestones API adds `goal`, `item_states`, `unlocks` and `finish_line` to each phase. No other API or MCP change.
+
 ## [0.12.13] - 2026-12-02
 
 - Roadmap: Phase 4, Holder Tiers, now lists the live holder tiers and the planned Holding-time boosts only. No API or MCP change.
