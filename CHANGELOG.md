@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.12.4] - 2026-12-02
+
+- The minimum holding for compute cashback is now 3 million tokens, so a qualifying wallet holds a meaningful amount. The cashback rate (5% of the net fee) is unchanged.
+
 ## [0.12.3] - 2026-12-02
 
 - Signed-in accounts can see the token balance of the linked wallet on the billing page. The token page has a read-only wallet check. Neither call spends or sends a transaction.
