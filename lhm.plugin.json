@@ -503,7 +503,7 @@
             "type": "string"
           },
           "quote_token": {
-            "description": "from get_quote; lets any server instance find the quote",
+            "description": "from get_quote; lets any API host find the quote",
             "type": "string"
           }
         },
@@ -531,7 +531,7 @@
             "type": "string"
           },
           "quote_token": {
-            "description": "from get_quote; lets any server instance accept the quote",
+            "description": "from get_quote; lets any API host accept the quote",
             "type": "string"
           }
         },
@@ -1071,5 +1071,5 @@
       }
     }
   ],
-  "version": "0.13.2"
+  "version": "0.13.3"
 }

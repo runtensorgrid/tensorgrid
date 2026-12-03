@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.13.2",
+    "version": "0.13.3",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -1968,7 +1968,7 @@
             "name": "X-Quote-Token",
             "in": "header",
             "required": false,
-            "description": "quote_token from POST /api/v1/quote. Send it so any server instance can return the quote.",
+            "description": "quote_token from POST /api/v1/quote. Send it so any API host can return the quote.",
             "schema": {
               "type": "string"
             }
