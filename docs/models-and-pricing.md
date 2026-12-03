@@ -38,7 +38,7 @@ The table below shows list prices. What you pay is the list price plus the margi
 | `ace-step-music` | ACE-Step | ACE Studio | Music | `prompt` | 0.0002 per second | 0.012 for 60 s |
 | `elevenlabs-scribe-v2` | ElevenLabs Scribe v2 | ElevenLabs | Speech to text | `audio_url` | 0.008 per minute of audio | 0.008 for up to 60 s |
 | `trellis-image-to-3d` | TRELLIS | Microsoft | Image to 3D | `image_url` | 0.02 per generation | 0.02 for 1 mesh |
-| `amazon-ergo-1-0` | Amazon Ergo 1.0 | Amazon | Text generation | `prompt` | 0.016384 per job at the default 4,096 token output cap (fixed price, see Text models) | 0.016384 for a default job |
+| `amazon-ergo-1-0` | Amazon Ergo 1.0 | Amazon | Text generation | `prompt` | 0.016384 per job at the default 4,096 token output cap (fixed price, see Text models) | 0.016384 for a default job (0.018023 USDG with our margin) |
 
 Model names and trademarks belong to their owners. Categories for `GET /api/v1/models?category=`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`.
 
@@ -48,7 +48,7 @@ Model names and trademarks belong to their owners. Categories for `GET /api/v1/m
 
 - Input is priced at a 4,096 token cap (prompts are limited to 3,000 characters), at $1 per million tokens.
 - Output is priced at your `max_output_tokens` cap (4,096 to 8,192, default 4,096), at $3 per million tokens. This model reasons before answering, so the cap starts at 4,096. Reasoning tokens count toward the cap. Requests below 4,096 are rejected.
-- Then the usual margin is added. Example at list price: 4,096 in plus 4,096 out is 0.016384. With 8,192 out it is 0.028672.
+- Then the usual margin is added. Example at list price: 4,096 in plus 4,096 out is 0.016384, which is **0.018023 USDG** with our 10% margin. With 8,192 out it is 0.028672 at list price, which is **0.03154 USDG** with the margin.
 - The quote is the exact total. It does not change with what the model really uses. The real token counts (`prompt_tokens`, `completion_tokens`, `reasoning_tokens`) are written on the job and committed to the receipt hash (the `usage` field).
 - Reasoning effort defaults to `low` (`low`, `medium` or `high`). Web search is off and cannot be turned on.
 - If the model returns no answer (for example, reasoning used the whole cap), the job fails and is refunded like any other failed job.
