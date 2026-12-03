@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.12.16",
+    "version": "0.13.0",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -618,7 +618,8 @@
                 "video",
                 "audio",
                 "speech-to-text",
-                "3d"
+                "3d",
+                "text"
               ]
             }
           }
@@ -702,7 +703,8 @@
                 "elevenlabs-sound-effects-v2",
                 "ace-step-music",
                 "elevenlabs-scribe-v2",
-                "trellis-image-to-3d"
+                "trellis-image-to-3d",
+                "amazon-ergo-1-0"
               ]
             }
           }
@@ -783,7 +785,8 @@
                 "elevenlabs-sound-effects-v2",
                 "ace-step-music",
                 "elevenlabs-scribe-v2",
-                "trellis-image-to-3d"
+                "trellis-image-to-3d",
+                "amazon-ergo-1-0"
               ]
             }
           }
@@ -902,7 +905,8 @@
                       "elevenlabs-sound-effects-v2",
                       "ace-step-music",
                       "elevenlabs-scribe-v2",
-                      "trellis-image-to-3d"
+                      "trellis-image-to-3d",
+                      "amazon-ergo-1-0"
                     ]
                   }
                 },
@@ -1175,7 +1179,8 @@
                 "elevenlabs-sound-effects-v2",
                 "ace-step-music",
                 "elevenlabs-scribe-v2",
-                "trellis-image-to-3d"
+                "trellis-image-to-3d",
+                "amazon-ergo-1-0"
               ],
               "example": "flux-schnell"
             }
@@ -2848,6 +2853,46 @@
         }
       }
     },
+    "/api/v1/token/holder": {
+      "get": {
+        "tags": [
+          "Token"
+        ],
+        "summary": "Read-only token balance and cashback tier for a wallet on Robinhood Chain",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Holder"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/account": {
       "get": {
         "tags": [
@@ -4186,46 +4231,6 @@
           }
         }
       }
-    },
-    "/api/v1/token/holder": {
-      "get": {
-        "tags": [
-          "Token"
-        ],
-        "summary": "Read-only token balance and cashback tier for a wallet on Robinhood Chain",
-        "parameters": [
-          {
-            "name": "address",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/Address"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Holder"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "bad_address",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -4277,6 +4282,126 @@
           },
           "holder": {
             "$ref": "#/components/schemas/Holder"
+          }
+        }
+      },
+      "Holder": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "chain_id": {
+            "type": "integer"
+          },
+          "contract": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "string",
+            "description": "Display balance, commas, at most 2 decimals"
+          },
+          "balance_units": {
+            "type": "string",
+            "description": "Exact balance in base units (18 decimals)"
+          },
+          "balance_compact": {
+            "type": "string",
+            "description": "Short display balance such as 730.2K or 16.25M, for tight spots. balance stays exact"
+          },
+          "holder": {
+            "type": "boolean",
+            "description": "True from the first cashback tier"
+          },
+          "tier": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "Cashback tier by balance, 0 when under the first minimum"
+          },
+          "tier_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tier 1, Tier 2 or Tier 3"
+          },
+          "cashback_bps": {
+            "type": "integer",
+            "description": "Cashback for this wallet in basis points of the net fee (200, 500 or 1000), paid as credits only"
+          },
+          "min_balance": {
+            "type": "string",
+            "description": "Minimum holding for Tier 1"
+          },
+          "next_tier": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The next tier up, null at the top",
+            "properties": {
+              "tier": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "min_balance": {
+                "type": "string"
+              },
+              "cashback_bps": {
+                "type": "integer"
+              },
+              "tokens_needed": {
+                "type": "string"
+              },
+              "tokens_needed_compact": {
+                "type": "string"
+              },
+              "progress_pct": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Share of the way from your tier minimum to this tier"
+              }
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "description": "Every tier",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tier": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "min_balance": {
+                  "type": "string"
+                },
+                "cashback_bps": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "available": {
+            "type": "boolean",
+            "description": "False when the chain read failed"
           }
         }
       },
@@ -4393,6 +4518,21 @@
       "Receipt": {
         "type": "object",
         "properties": {
+          "usage": {
+            "type": "object",
+            "description": "Text jobs only: real token counts, committed to the receipt hash",
+            "properties": {
+              "prompt_tokens": {
+                "type": "integer"
+              },
+              "completion_tokens": {
+                "type": "integer"
+              },
+              "reasoning_tokens": {
+                "type": "integer"
+              }
+            }
+          },
           "job_id": {
             "type": "string"
           },
@@ -4482,7 +4622,8 @@
               "elevenlabs-sound-effects-v2",
               "ace-step-music",
               "elevenlabs-scribe-v2",
-              "trellis-image-to-3d"
+              "trellis-image-to-3d",
+              "amazon-ergo-1-0"
             ],
             "default": "flux-schnell",
             "description": "Not needed on /api/v1/x402/{model}"
@@ -4492,8 +4633,24 @@
           },
           "prompt": {
             "type": "string",
-            "maxLength": 2000,
-            "description": "Image, video, music and sound models"
+            "maxLength": 3000,
+            "description": "Image, video, music, sound and text models. Text models take up to 3,000 characters, the others up to 2,000"
+          },
+          "max_output_tokens": {
+            "type": "integer",
+            "minimum": 512,
+            "maximum": 8192,
+            "default": 4096,
+            "description": "Text models (amazon-ergo-1-0): output cap in tokens, reasoning included. The price is fixed at this cap"
+          },
+          "reasoning_effort": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "default": "low",
+            "description": "Text models"
           },
           "text": {
             "type": "string",
@@ -4580,7 +4737,8 @@
               "video",
               "audio",
               "speech-to-text",
-              "3d"
+              "3d",
+              "text"
             ]
           },
           "task": {
@@ -4667,6 +4825,27 @@
                   "string",
                   "null"
                 ]
+              },
+              "token_pricing": {
+                "type": "object",
+                "description": "Text models only: fixed price worked out at the caps",
+                "properties": {
+                  "input_cap_tokens": {
+                    "type": "integer"
+                  },
+                  "input_per_million_usd": {
+                    "type": "number"
+                  },
+                  "output_per_million_usd": {
+                    "type": "number"
+                  },
+                  "default_max_output_tokens": {
+                    "type": "integer"
+                  },
+                  "how": {
+                    "type": "string"
+                  }
+                }
               }
             }
           },
@@ -5013,126 +5192,6 @@
           },
           "hourly_usd": {
             "type": "number"
-          }
-        }
-      },
-      "Holder": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string"
-          },
-          "chain": {
-            "type": "string"
-          },
-          "chain_id": {
-            "type": "integer"
-          },
-          "contract": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string"
-          },
-          "balance": {
-            "type": "string",
-            "description": "Display balance, commas, at most 2 decimals"
-          },
-          "balance_units": {
-            "type": "string",
-            "description": "Exact balance in base units (18 decimals)"
-          },
-          "balance_compact": {
-            "type": "string",
-            "description": "Short display balance such as 730.2K or 16.25M, for tight spots. balance stays exact"
-          },
-          "holder": {
-            "type": "boolean",
-            "description": "True from the first cashback tier"
-          },
-          "tier": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 3,
-            "description": "Cashback tier by balance, 0 when under the first minimum"
-          },
-          "tier_name": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Tier 1, Tier 2 or Tier 3"
-          },
-          "cashback_bps": {
-            "type": "integer",
-            "description": "Cashback for this wallet in basis points of the net fee (200, 500 or 1000), paid as credits only"
-          },
-          "min_balance": {
-            "type": "string",
-            "description": "Minimum holding for Tier 1"
-          },
-          "next_tier": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "description": "The next tier up, null at the top",
-            "properties": {
-              "tier": {
-                "type": "integer"
-              },
-              "name": {
-                "type": "string"
-              },
-              "min_balance": {
-                "type": "string"
-              },
-              "cashback_bps": {
-                "type": "integer"
-              },
-              "tokens_needed": {
-                "type": "string"
-              },
-              "tokens_needed_compact": {
-                "type": "string"
-              },
-              "progress_pct": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 100,
-                "description": "Share of the way from your tier minimum to this tier"
-              }
-            }
-          },
-          "tiers": {
-            "type": "array",
-            "description": "Every tier",
-            "items": {
-              "type": "object",
-              "properties": {
-                "tier": {
-                  "type": "integer"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "min_balance": {
-                  "type": "string"
-                },
-                "cashback_bps": {
-                  "type": "integer"
-                }
-              }
-            }
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "available": {
-            "type": "boolean",
-            "description": "False when the chain read failed"
           }
         }
       }

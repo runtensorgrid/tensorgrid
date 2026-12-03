@@ -25,13 +25,15 @@ const qs = (o: Args): string => { const p = new URLSearchParams(); for (const [k
 const b64 = (o: unknown): string => Buffer.from(JSON.stringify(o)).toString("base64");
 // Model inputs (send the ones the chosen model lists in list_models; others are ignored).
 const INPUTS = {
-  prompt: z.string().min(1).max(2000).optional().describe("image, video, music and sound models"),
+  prompt: z.string().min(1).max(3000).optional().describe("image, video, music, sound and text models (text models take up to 3,000 characters, others up to 2,000)"),
   text: z.string().min(1).max(5000).optional().describe("text to speech"),
   image_url: z.string().url().optional().describe("https URL: image edit, upscale, background removal, image to video, image to 3D"),
   audio_url: z.string().url().optional().describe("https URL: speech to text"),
   audio_seconds: z.number().int().min(1).max(7200).optional().describe("speech to text: optional estimate; the server measures the real file length (billed per started minute)"),
   size: z.string().optional().describe("megapixel image models, e.g. square_hd"), num_images: z.number().int().min(1).max(4).optional(),
   aspect_ratio: z.string().optional(), duration: z.union([z.string(), z.number()]).optional().describe("video '5' or '10'; sound 1-22; music 5-240 seconds"),
+  max_output_tokens: z.number().int().min(512).max(8192).optional().describe("text models (amazon-ergo-1-0): output cap in tokens, reasoning included. The price is fixed at this cap. Default 4096"),
+  reasoning_effort: z.enum(["low", "medium", "high"]).optional().describe("text models: default low"),
   voice: z.string().optional(), scale: z.enum(["2", "4"]).optional(), instrumental: z.enum(["with vocals", "instrumental"]).optional(),
 };
 const pickInputs = (a: Args): Args => Object.fromEntries(Object.keys(INPUTS).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
@@ -64,8 +66,8 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("list_models", {
     title: "Output models and prices", annotations: ro,
-    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D) with their inputs, USDG price per output unit and an example request. Filter with category.",
-    inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d"]).optional() },
+    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, and text generation with amazon-ergo-1-0) with their inputs, USDG price per output unit and an example request. Filter with category.",
+    inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d", "text"]).optional() },
   }, async (a) => out(await api("GET", "/api/v1/models" + qs({ category: a.category }))));
 
   server.registerTool("get_quote", {

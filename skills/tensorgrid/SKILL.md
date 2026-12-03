@@ -1,6 +1,6 @@
 ---
 name: tensorgrid
-description: Compare GPU cloud prices and buy AI outputs (images, video, speech, music, transcripts, 3D) paid in USDG on Robinhood Chain (chain 4663) over x402, with spend checks before every payment. Use when a user wants GPU price comparisons, live GPU offers, or a pay-per-output AI result paid from their own wallet.
+description: Compare GPU cloud prices and buy AI outputs (text, images, video, speech, music, transcripts, 3D) paid in USDG on Robinhood Chain (chain 4663) over x402, with spend checks before every payment. Use when a user wants GPU price comparisons, live GPU offers, or a pay-per-output AI result paid from their own wallet.
 ---
 
 # TensorGrid skill
@@ -20,7 +20,7 @@ TensorGrid gives you multi-cloud GPU prices and pay-per-output AI. Payment is US
 
 ## Pick a model
 
-- `GET /api/v1/models` (MCP: `list_models`, optional `category`: image, image-edit, image-tools, video, audio, speech-to-text, 3d). Each model lists its `inputs` (name, type, required, limits, default) and its price per unit.
+- `GET /api/v1/models` (MCP: `list_models`, optional `category`: image, image-edit, image-tools, video, audio, speech-to-text, 3d, text). Each model lists its `inputs` (name, type, required, limits, default) and its price per unit.
 - `GET /api/v1/models/{id}/stats` gives measured success rate and timing once a model has at least 5 runs (`enough_data`). Do not quote timing when it is null.
 - `GET /api/v1/models/{id}` gives one model with an `example_request`. Send inputs as top-level fields next to `model` and `payer`, e.g. `prompt`, `text`, `image_url`, `audio_url` + `audio_seconds`, `size`, `num_images`, `aspect_ratio`, `duration`, `voice`.
 - Bad inputs return 400 with `error` (e.g. `missing_input`, `bad_url`) and the `field`. URLs must be public https links.
