@@ -4,7 +4,7 @@ MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices
 
 **This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. Six credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `stop_gpu_rental`) pay from prepaid credits with a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry.
 
-- 22 tools on the hosted server (`keepalive_gpu_rental` and `check_token_holder` are hosted only for now; this package has the other 20), 4 resources, 2 prompts
+- 24 tools on the hosted server (`keepalive_gpu_rental` and `check_token_holder` are hosted only for now; this package has the other 22, including the QGrid tools `list_quantum_presets` and `run_quantum_circuit`), 4 resources, 2 prompts
 - stdio transport, a thin client of the TensorGrid HTTP API
 - Node.js 20 or newer, MIT licensed
 
@@ -54,7 +54,7 @@ From npm, once the package is published (scheduled):
 | `get_service_status` | The state of each part right now. Call it first | none |
 | `list_gpu_prices` | GPU price ranges across clouds (weekly market price data, CC BY 4.0), paged | none |
 | `list_gpu_offers` | Live on-demand GPU offers, filter by GPU and max price, paged, with our rate | none |
-| `list_models` | Model catalog (21 models, optional category filter, including `text`) with inputs and USDG prices | none |
+| `list_models` | Model catalog (24 models, optional category filter, including `text` and `quantum`) with inputs and USDG prices | none |
 | `get_quote` | Price and policy check for one output. Pass the model's inputs (prompt, text, image_url, ...) | none, no cap effect |
 | `get_quote_status` | One quote's status and checks | none |
 | `check_spend_policy` | Payer's spend rules, and whether an amount fits where known | none |
@@ -65,6 +65,8 @@ From npm, once the package is published (scheduled):
 | `get_job` | Job status, steps and output | none |
 | `get_receipt` | Receipt fields, keccak256 leaf (recomputed) and anchor | none |
 | `list_receipts` | Your own receipts, newest first (receipts are private) | API key |
+| `list_quantum_presets` | QGrid tools and presets (QFlip first) with prices and limits. Quantum simulator · real hardware next | none |
+| `run_quantum_circuit` | Run a QGrid preset or OpenQASM 2 circuit, or preview it for free with `dry_run` | the user's wallet (x402) or API key |
 
 Resources: `tensorgrid://status`, `tensorgrid://models`, `tensorgrid://openapi`, `tensorgrid://x402`.
 

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.13.3",
+    "version": "0.14.0",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -619,7 +619,8 @@
                 "audio",
                 "speech-to-text",
                 "3d",
-                "text"
+                "text",
+                "quantum"
               ]
             }
           }
@@ -704,7 +705,10 @@
                 "ace-step-music",
                 "elevenlabs-scribe-v2",
                 "trellis-image-to-3d",
-                "amazon-ergo-1-0"
+                "amazon-ergo-1-0",
+                "qflip",
+                "qgrid-sim",
+                "qgrid-qasm"
               ]
             }
           }
@@ -786,7 +790,10 @@
                 "ace-step-music",
                 "elevenlabs-scribe-v2",
                 "trellis-image-to-3d",
-                "amazon-ergo-1-0"
+                "amazon-ergo-1-0",
+                "qflip",
+                "qgrid-sim",
+                "qgrid-qasm"
               ]
             }
           }
@@ -906,7 +913,10 @@
                       "ace-step-music",
                       "elevenlabs-scribe-v2",
                       "trellis-image-to-3d",
-                      "amazon-ergo-1-0"
+                      "amazon-ergo-1-0",
+                      "qflip",
+                      "qgrid-sim",
+                      "qgrid-qasm"
                     ]
                   }
                 },
@@ -1180,7 +1190,10 @@
                 "ace-step-music",
                 "elevenlabs-scribe-v2",
                 "trellis-image-to-3d",
-                "amazon-ergo-1-0"
+                "amazon-ergo-1-0",
+                "qflip",
+                "qgrid-sim",
+                "qgrid-qasm"
               ],
               "example": "flux-schnell"
             }
@@ -2079,6 +2092,139 @@
         }
       }
     },
+    "/api/v1/quantum/presets": {
+      "get": {
+        "tags": [
+          "Outputs"
+        ],
+        "summary": "QGrid, the quantum layer of TensorGrid (quantum simulator · real hardware next): its tools and presets, QFlip first, with use case, parameters, model id and USDG price per job, plus limits and the gate list.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quantum/preview": {
+      "post": {
+        "tags": [
+          "Outputs"
+        ],
+        "summary": "Free circuit preview for a quantum model: canonical circuit, qubits, gate count and circuit_hash. Nothing is run, stored or paid. Bad OpenQASM is refused with the line.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "model"
+                ],
+                "properties": {
+                  "model": {
+                    "enum": [
+                      "qflip",
+                      "qgrid-sim",
+                      "qgrid-qasm"
+                    ]
+                  }
+                },
+                "additionalProperties": true,
+                "description": "model plus the same inputs as a quote (preset, marked, qasm, ...)"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receipts/recompute": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Recompute a receipt leaf from its canonical fields (keccak256 of the JSON, keys in the given order). Pure math: reads nothing.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fields"
+                ],
+                "properties": {
+                  "fields": {
+                    "type": "object"
+                  },
+                  "leaf": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "leaf": {
+                      "type": "string"
+                    },
+                    "matches": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/receipts/verify/{leaf}": {
       "get": {
         "tags": [
@@ -2120,6 +2266,231 @@
         }
       }
     },
+    "/api/v1/admin/guard-resets": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Guard allows that need a manual budget reset (owner only)",
+        "parameters": [
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": true,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, 1 to 500",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "next_cursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "pending_payment | expired_unpaid | paid_but_failed | consumed",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No X-Owner-Token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong owner token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/usage": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Usage records: totals by UTC day and all time, real users and internal apart, with explorer links (stats token or owner token only)",
+        "parameters": [
+          {
+            "name": "X-Stats-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": false,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad day range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Latest audit events, newest first (owner only, secrets redacted, prompts hashed)",
+        "parameters": [
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": true,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, 1 to 500",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No X-Owner-Token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong owner token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/milestones": {
       "get": {
         "tags": [
@@ -2133,6 +2504,352 @@
               "application/json": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/gpu/kill": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "GPU kill switch: {on:true} stops new rentals and deletes running ones; {on:false} reopens (owner only)",
+        "parameters": [
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": true,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/receipts/{job_id}/anchor": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Anchor an older receipt that was made before anchoring was on (owner only)",
+        "parameters": [
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": true,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/check": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Check an owner token (owner only)",
+        "parameters": [
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": true,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No X-Owner-Token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong owner token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/milestones": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Flip milestone switches (owner only). Body: { id, status, proof_url, note } or { updates: [...] }. Moving to done stamps completed_at.",
+        "parameters": [
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": true,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No X-Owner-Token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong owner token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/milestones/{id}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Flip one milestone switch (owner only). Body: { status, proof_url, note }.",
+        "parameters": [
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": true,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No X-Owner-Token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong owner token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -2559,6 +3276,57 @@
               "application/json": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/model-status": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Model key check, free call (owner only)",
+        "parameters": [
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": true,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No X-Owner-Token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Wrong owner token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -4192,6 +4960,156 @@
         }
       }
     },
+    "/api/v1/admin/withdrawals": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Withdrawal queue (owner)",
+        "parameters": [
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": true,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "pending, paid, cancelled or rejected",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/withdrawals/{id}/paid": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Mark a withdrawal paid with the on-chain tx from pay_to (verified on chain)",
+        "parameters": [
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": true,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "tx_hash"
+                ],
+                "properties": {
+                  "tx_hash": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/withdrawals/{id}/reject": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Decline a withdrawal (releases the hold back to the account)",
+        "parameters": [
+          {
+            "name": "X-Owner-Token",
+            "in": "header",
+            "required": true,
+            "description": "Owner token (the server stores only its sha256)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/.well-known/x402": {
       "get": {
         "tags": [
@@ -4518,6 +5436,25 @@
       "Receipt": {
         "type": "object",
         "properties": {
+          "backend": {
+            "type": "string",
+            "description": "Quantum jobs only (qflip, qgrid-sim, qgrid-qasm): \"simulator\". Committed to the receipt hash with qubits, shots, circuit_hash and result"
+          },
+          "qubits": {
+            "type": "integer",
+            "description": "Quantum jobs only: qubits in the circuit"
+          },
+          "shots": {
+            "type": "integer"
+          },
+          "circuit_hash": {
+            "type": "string",
+            "description": "sha256 of the canonical circuit string"
+          },
+          "result": {
+            "type": "object",
+            "description": "Quantum jobs only. qflip: flip, answer (the decision) and counts. qgrid-sim and qgrid-qasm: preset, answer and counts. Counts go on the receipt as [bits, count] pairs sorted by bits"
+          },
           "usage": {
             "type": "object",
             "description": "Text jobs only: real token counts, committed to the receipt hash",
@@ -4623,7 +5560,10 @@
               "ace-step-music",
               "elevenlabs-scribe-v2",
               "trellis-image-to-3d",
-              "amazon-ergo-1-0"
+              "amazon-ergo-1-0",
+              "qflip",
+              "qgrid-sim",
+              "qgrid-qasm"
             ],
             "default": "flux-schnell",
             "description": "Not needed on /api/v1/x402/{model}"
@@ -4651,6 +5591,95 @@
             ],
             "default": "low",
             "description": "Text models"
+          },
+          "shots": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024,
+            "description": "Quantum models (quantum simulator · real hardware next): how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256"
+          },
+          "option_a": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "qflip: name of the 00 outcome (send both options or neither)"
+          },
+          "option_b": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "qflip: name of the 11 outcome"
+          },
+          "preset": {
+            "enum": [
+              "ghz",
+              "grover",
+              "qrandom",
+              "teleport"
+            ],
+            "description": "qgrid-sim: ghz (multi-party agreement), grover (quantum search), qrandom (fair pick), teleport (state transfer demo)"
+          },
+          "qubits": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 5,
+            "description": "qgrid-sim ghz"
+          },
+          "marked": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "qgrid-sim grover: hidden item"
+          },
+          "range_min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000,
+            "description": "qgrid-sim qrandom"
+          },
+          "range_max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "qgrid-sim qrandom (at most 65,536 numbers)"
+          },
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "maxLength": 48
+                }
+              }
+            ],
+            "description": "qgrid-sim qrandom: 2 to 16 items, as a JSON array or one per line (or comma separated)"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "qgrid-sim qrandom: distinct picks"
+          },
+          "state": {
+            "enum": [
+              "0",
+              "1",
+              "+",
+              "-",
+              "+i",
+              "-i"
+            ],
+            "description": "qgrid-sim teleport"
+          },
+          "qasm": {
+            "type": "string",
+            "maxLength": 4000,
+            "description": "qgrid-qasm: OpenQASM 2, one qreg up to 8 qubits, up to 64 gates (h x y z s sdg t tdg rx ry rz cx cz swap ccx), measure last"
           },
           "text": {
             "type": "string",
@@ -4738,7 +5767,8 @@
               "audio",
               "speech-to-text",
               "3d",
-              "text"
+              "text",
+              "quantum"
             ]
           },
           "task": {
@@ -4756,7 +5786,8 @@
                   "video",
                   "audio",
                   "text",
-                  "model3d"
+                  "model3d",
+                  "quantum"
                 ]
               },
               "description": {

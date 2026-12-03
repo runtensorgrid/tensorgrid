@@ -25,6 +25,8 @@ TensorGrid compares GPU prices across clouds and sells AI outputs (images, video
 
 Amazon Ergo 1.0 is available on TensorGrid. It is a text model (`amazon-ergo-1-0`) with a fixed price per job: 0.018023 USDG at the 4,096 token output cap and 0.03154 USDG at 8,192. Prompts can be up to 3,000 characters, an empty answer is refunded, and the real token use is written on the receipt. It is one of 21 models in 8 categories (Text, Image generation, Image editing, Upscale and cutout, Video, Speech, music and sound, Speech to text, 3D). See [Models and pricing](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/models-and-pricing.md#text-models).
 
+QGrid (category `quantum`) is the quantum layer of TensorGrid: quantum compute for AI agents. Paid per job. Receipt onchain. Every job runs on our exact statevector simulator. Quantum simulator · real hardware next. The first QGrid tool is QFlip (`qflip`, 0.0011 USDG per draw), an entangled decision: a fair draw between two options for raffles, giveaways, matchups and agent yes/no or A/B choices. More QGrid tools: `qgrid-sim` presets (multi-party agreement, quantum search, fair pick from a list, state transfer demo; 0.0022 USDG per job) and `qgrid-qasm` for your own OpenQASM 2 circuit (0.0055 USDG per job). The receipt hash commits to backend, qubits, shots, circuit hash and result, so anyone can recompute it.
+
 This repository has what you need to use TensorGrid from your code or your AI agent: the MCP server, examples, docs and the OpenAPI spec.
 
 **$TGRD** contract (Robinhood Chain): [`0x9aa68a205954083361669187e79809b459658c14`](https://robinhoodchain.blockscout.com/token/0x9aa68a205954083361669187e79809b459658c14)
@@ -75,7 +77,7 @@ claude mcp add --transport http tensorgrid https://mcp.tensorgrid.run/mcp
 
 Claude Desktop and other clients that start a local server: see [`mcp/`](https://github.com/runtensorgrid/tensorgrid/blob/main/mcp/) and [`examples/mcp-config/`](https://github.com/runtensorgrid/tensorgrid/blob/main/examples/mcp-config/). VS Code and more are in the [MCP guide](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/mcp.md).
 
-The MCP server has 22 tools, such as GPU prices, live GPU offers, the model catalog, quotes, spend checks, payments and prepaid credits. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
+The MCP server has 24 tools, such as GPU prices, live GPU offers, the model catalog, quotes, spend checks, payments and prepaid credits. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
 
 It is listed in the official MCP Registry as `run.tensorgrid/mcp`. A skill file for agents is in [`skills/tensorgrid/SKILL.md`](skills/tensorgrid/SKILL.md), and the same text is served at [`api.tensorgrid.run/skill.md`](https://api.tensorgrid.run/skill.md).
 
@@ -122,7 +124,7 @@ Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob
 | Model catalog, price previews and quotes | Operational |
 | Spend cap checked before any payment | Operational |
 | x402 payment requirements and EIP-3009 signature check | Operational |
-| Hosted MCP server, 22 tools | Operational |
+| Hosted MCP server, 24 tools | Operational |
 | Paid AI runs (images, video, speech, text), paid with `exact` or prepaid credits | Operational |
 | `exact` (EIP-3009) settlement, our relayer pays the gas | Operational while the relayer holds gas |
 | 2-of-3 policy checks before payment | Operational |

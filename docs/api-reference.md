@@ -29,7 +29,7 @@ TensorGrid exposes one versioned REST API under `/api/v1`. This page documents e
 | Format | JSON in and out, `content-type: application/json` |
 | Auth | None. You pay per output with your own wallet. Owner routes use a token header |
 | Chain | Robinhood Chain, chain id `4663`, network id `eip155:4663` |
-| Asset | USDG `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168`, 6 decimals, EIP-712 domain name `USDG`, version `1` |
+| Asset | USDG `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168`, 6 decimals, EIP-712 domain name `Global Dollar`, version `1` |
 | Amounts | Strings in base units. `"3000"` is 0.003 USDG |
 | Request size | Bodies up to 64 KB |
 
@@ -166,7 +166,7 @@ Each offer has `gpu`, `num_gpus`, `vram_gb`, `cloud`, `regions`, `hourly_usd`, `
 
 ### `GET /api/v1/models`
 
-The model catalog: inputs, output type, unit price in USD and USDG, and an example request. Filter with `category`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`.
+The model catalog: inputs, output type, unit price in USD and USDG, and an example request. Filter with `category`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`, `quantum`.
 
 ```bash
 curl -s "$B/api/v1/models?category=image"
@@ -180,7 +180,7 @@ One model, with its full input schema and an example request.
 curl -s $B/api/v1/models/flux-schnell
 ```
 
-All 21 models and how each one is billed: [models-and-pricing.md](models-and-pricing.md).
+All 24 models and how each one is billed: [models-and-pricing.md](models-and-pricing.md).
 
 Each model carries a `maker` object (`id`, `name`, `logo_url`). `logo_url` is the maker's own published logo, or `null` where the maker's brand rules need permission; then show the name as text. Sources and dates are in `/assets/makers/makers.json`.
 
@@ -394,7 +394,7 @@ The receipt fields, the stored leaf, a recomputed leaf and whether they match, a
 }
 ```
 
-The leaf is `keccak256` over the UTF-8 bytes of a JSON object with exactly these keys in this order: `v, job_id, quote_id, model, amount, asset, chain_id, payment_tx, payee, guard_attestation, model_request_id, completed_at`. Text jobs add one more key at the end, `usage` (`prompt_tokens, completion_tokens, reasoning_tokens`), so the real token counts are part of the hash. Anyone can recompute it from the fields. `guard_attestation` is a TensorGrid id (`tg-guard-` + 32 hex characters) for the spend check that allowed the payment.
+The leaf is `keccak256` over the UTF-8 bytes of a JSON object with exactly these keys in this order: `v, job_id, quote_id, model, amount, asset, chain_id, payment_tx, payee, guard_attestation, model_request_id, completed_at`. Text jobs add one more key at the end, `usage` (`prompt_tokens, completion_tokens, reasoning_tokens`), so the real token counts are part of the hash. QFlip jobs add `backend`, `shots`, `circuit_hash` and `result` after that (`result` is `flip` and `counts` as `[bits, count]` pairs sorted by bits, for example `[["00",1],["11",1]]`), only when present, so receipts made without those fields keep the same leaf. Anyone can recompute it from the fields. `guard_attestation` is a TensorGrid id (`tg-guard-` + 32 hex characters) for the spend check that allowed the payment.
 
 ## Spend policy
 

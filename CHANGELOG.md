@@ -2,6 +2,16 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.14.0] - 2026-12-03
+
+- QGrid, the quantum layer of TensorGrid: quantum compute for AI agents. Paid per job. Receipt onchain. Every job runs on our exact statevector simulator (up to 8 qubits, 64 gates and 1,024 shots). Quantum simulator · real hardware next. Category `quantum`.
+- QFlip (`qflip`), the first QGrid tool: an entangled decision, a fair draw between two options from a Bell pair, for raffles, giveaways, game outcomes, matchups and agent yes/no or A/B choices. Optional `option_a` and `option_b`, 0.0011 USDG per draw.
+- More QGrid tools: `qgrid-sim` presets at 0.0022 USDG per job (multi-party agreement, quantum search, fair pick from a list, state transfer demo, Bell pair) and `qgrid-qasm` for your own OpenQASM 2 circuit at 0.0055 USDG per job.
+- The receipt hash also commits to `backend`, `qubits`, `shots`, `circuit_hash` and `result` for quantum jobs, added only when present, so earlier receipts still verify.
+- New endpoints `GET /api/v1/quantum/presets`, `POST /api/v1/quantum/preview` and `POST /api/v1/receipts/recompute`. New MCP tools `list_quantum_presets` and `run_quantum_circuit` (24 tools hosted, 22 in this package).
+- 24 models in 9 categories.
+- Docs fix: the EIP-712 domain name is `Global Dollar` (version `1`), not `USDG`.
+
 ## [0.13.3] - 2026-12-03
 
 - The Text category is labelled Text on every surface (models page, app, landing, docs, llms.txt, README). The weekly GPU provider count is no longer hard-coded: static copy points at GET /api/v1/gpu/summary (providers_max and providers_h100), which change each week. The models page, landing maker strip, playground and app now show the official Google G and the Microsoft four-square mark next to those makers' models. Amazon Ergo 1.0 still has no Amazon logo: the name is shown as text.

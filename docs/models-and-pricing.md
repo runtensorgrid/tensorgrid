@@ -38,9 +38,12 @@ The table below shows list prices. What you pay is the list price plus the margi
 | `ace-step-music` | ACE-Step | ACE Studio | Music | `prompt` | 0.0002 per second | 0.012 for 60 s |
 | `elevenlabs-scribe-v2` | ElevenLabs Scribe v2 | ElevenLabs | Speech to text | `audio_url` | 0.008 per minute of audio | 0.008 for up to 60 s |
 | `trellis-image-to-3d` | TRELLIS | Microsoft | Image to 3D | `image_url` | 0.02 per generation | 0.02 for 1 mesh |
+| `qflip` | QFlip: entangled decision (simulator) | TensorGrid | Fair draw between two options | `option_a`, `option_b`, `shots` (all optional) | 0.001 per draw (one flat price whatever the shots) | 0.001 for 1 draw |
+| `qgrid-sim` | QGrid Lab presets (simulator) | TensorGrid | Quantum circuit presets | `preset` and its inputs, `shots` (optional) | 0.002 per circuit job | 0.002 for 1 job |
+| `qgrid-qasm` | QGrid custom circuit (OpenQASM 2, simulator) | TensorGrid | Run your own quantum circuit | `qasm`, `shots` (optional) | 0.005 per circuit job | 0.005 for 1 job |
 | `amazon-ergo-1-0` | Amazon Ergo 1.0 | Amazon | Text generation | `prompt` | 0.016384 per job at the default 4,096 token output cap (fixed price, see Text models) | 0.016384 for a default job (0.018023 USDG with our margin) |
 
-Model names and trademarks belong to their owners. Categories for `GET /api/v1/models?category=`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`.
+Model names and trademarks belong to their owners. Categories for `GET /api/v1/models?category=`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`, `quantum`.
 
 ## Text models
 
@@ -85,3 +88,26 @@ GPU prices in `/api/v1/gpus` are **market data**, not TensorGrid prices: weekly 
 ## Wrong price or missing model
 
 [Open an issue](https://github.com/runtensorgrid/tensorgrid/issues/new/choose) with the provider's current price page linked.
+
+## Quantum: QGrid
+
+QGrid is the quantum layer of TensorGrid: quantum compute for AI agents. Paid per job. Receipt onchain. First 2 QGrid runs free per wallet, then paid. Its first tool is QFlip (`qflip`), and the presets and custom circuits are further QGrid tools. Pick a circuit, pay per job in USDG, get counts, a plain answer and a receipt anyone can recompute. Every job runs on our exact statevector simulator. Quantum simulator · real hardware next. All three models are in the `quantum` category.
+
+| Model | What it is for | Inputs | Price with our 10% margin |
+|---|---|---|---|
+| `qflip` | Entangled decision: a fair draw between two options for raffles, giveaways, game outcomes, matchups and agent yes/no or A/B choices | `option_a`, `option_b` (send both or neither, default Yes and No), `shots` | 0.0011 USDG per draw |
+| `qgrid-sim` | Presets: `bell`, `ghz` (multi-party agreement), `grover` (quantum search), `qrandom` (fair pick from a list), `teleport` (state transfer demo) | `preset` plus its inputs, `shots` | 0.0022 USDG per circuit job |
+| `qgrid-qasm` | Your own OpenQASM 2 circuit | `qasm`, `shots` | 0.0055 USDG per circuit job |
+
+- QFlip, entangled decision (`qflip`, the first QGrid tool): H on qubit 0, CX from qubit 0 to qubit 1, measure both. Every shot reads 00 or 11, never a mix. The first shot decides: 00 picks option A, 11 picks option B. Circuit hash of `qubits=2;h(0);cx(0,1);measure(0,1)` is fixed, so a receipt shows exactly what ran.
+- Multi-party agreement (`preset: "ghz"`, `qubits` 3 to 5): every qubit reads the same value in every shot. The answer reports the agreement rate.
+- Quantum search (`preset: "grover"`, `marked` 0 to 3): one Grover iteration on 2 qubits finds the marked item with probability 1 on the simulator, up from 25% for a blind guess. The answer reports the success rate and the amplification.
+- Fair pick from a list (`preset: "qrandom"`): `items` (2 to 16 names, up to 48 characters each) or `range_min` and `range_max` (up to 65,536 numbers), plus `count` (1 to 10 distinct winners). Each draw uses the fewest qubits that cover the list (up to 8). Out-of-range draws are redrawn (rejection sampling), so every entry has the same chance.
+- State transfer demo (`preset: "teleport"`, `state` 0, 1, +, -, +i or -i): the state moves from qubit 0 to qubit 2 using entanglement and two classical bits. The corrections are applied as controlled gates, then the preparation is undone on qubit 2, so a perfect transfer reads 0 on the check bit. The answer reports the fidelity.
+- Your own circuit (`qgrid-qasm`): `OPENQASM 2.0;`, `include "qelib1.inc";`, one `qreg` and one `creg`, gates `h x y z s sdg t tdg rx ry rz cx cz swap ccx`, `barrier`, and `measure`. Angles can use numbers, `pi`, `+ - * /` and parentheses. Custom gate definitions, `if`, `reset` and gates after a measure are rejected with a 400 and the line number.
+- Caps for every job: 8 qubits, 64 gates, 1,024 shots. Shots default to 1 for `qflip`, 256 for presets and custom circuits. Bits read c[n-1] ... c[0], the same order as Qiskit.
+- Sampling: exact probabilities from the statevector, each shot drawn with a cryptographic random integer.
+- Output: `answer`, `counts`, `qubits`, `shots`, `backend` (`simulator`), `circuit_hash` (sha256 of the canonical circuit string), the label "Quantum simulator · real hardware next", and preset stats such as `success_rate`, `agreement_rate` or `fidelity`.
+- Receipt: `backend`, `qubits`, `shots`, `circuit_hash` and `result` (`preset`, `answer` and `counts` as `[bits, count]` pairs) are committed to the receipt hash, added only when present, so earlier receipts still verify the same way. `POST /api/v1/receipts/recompute` recomputes a leaf from its fields, and `GET /api/v1/receipts/verify/{leaf}` shows what ran.
+- Free before you pay: `GET /api/v1/quantum/presets` lists presets, prices and limits; `POST /api/v1/quantum/preview` parses a preset or a QASM circuit and returns the canonical circuit and its hash without running it.
+- Same flow as every model: `POST /api/v1/quote`, then x402 `exact` or credits, then run, then `GET /api/v1/receipts/{job_id}`. A job that fails is refunded like any other. MCP: `list_quantum_presets` and `run_quantum_circuit`.
