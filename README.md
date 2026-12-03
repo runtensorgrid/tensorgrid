@@ -23,6 +23,8 @@
 
 TensorGrid compares GPU prices across clouds and sells AI outputs (images, video, speech, text) priced per output. You pay in USDG, the dollar stablecoin, on Robinhood Chain (chain 4663), over the [x402](https://x402.org) HTTP payment protocol. There is no account and no API key: ask for a price, your own wallet pays, and the output comes back with a receipt.
 
+Amazon Ergo 1.0 is available on TensorGrid. It is a text model (`amazon-ergo-1-0`) with a fixed price per job: 0.018023 USDG at the 4,096 token output cap and 0.03154 USDG at 8,192. Prompts can be up to 3,000 characters, an empty answer is refunded, and the real token use is written on the receipt. It is one of 21 models in 8 categories (text, image, image editing, upscale and cutout, video, audio, speech to text, 3D). See [Models and pricing](docs/models-and-pricing.md#text-models).
+
 This repository has what you need to use TensorGrid from your code or your AI agent: the MCP server, examples, docs and the OpenAPI spec.
 
 **$TGRD** contract (Robinhood Chain): [`0x9aa68a205954083361669187e79809b459658c14`](https://robinhoodchain.blockscout.com/token/0x9aa68a205954083361669187e79809b459658c14)
@@ -111,7 +113,7 @@ Details: [Accounts and credits](docs/api-reference.md#accounts-and-credits).
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.13.1:
+`GET /api/v1/status` always shows the current state. As of version 0.13.2:
 
 | Part | State |
 |---|---|

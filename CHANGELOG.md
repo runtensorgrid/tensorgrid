@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.13.2] - 2026-12-03
+
+- Amazon Ergo 1.0 is now shown on every surface: a New highlight on the landing page, a Text models section in the docs (model id, 0.018023 USDG at 4,096 output tokens, 0.03154 USDG at 8,192, 3,000 character prompts, refund on an empty answer, credits, x402 and MCP examples), and the Text category in llms.txt, the skill file, the README, the API reference and the app copy. Model counts now read 21 everywhere.
+
 ## [0.13.1] - 2026-12-03
 
 - Amazon Ergo 1.0: the minimum `max_output_tokens` is now 4,096 (default 4,096, maximum 8,192). This model reasons before answering, and a lower cap could use the whole allowance on reasoning and return no answer. Requests below 4,096 are rejected.
