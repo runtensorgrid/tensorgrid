@@ -111,7 +111,7 @@ Details: [Accounts and credits](docs/api-reference.md#accounts-and-credits).
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.13.0:
+`GET /api/v1/status` always shows the current state. As of version 0.13.1:
 
 | Part | State |
 |---|---|

@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.13.1] - 2026-12-03
+
+- Amazon Ergo 1.0: the minimum `max_output_tokens` is now 4,096 (default 4,096, maximum 8,192). This model reasons before answering, and a lower cap could use the whole allowance on reasoning and return no answer. Requests below 4,096 are rejected.
+
 ## [0.13.0] - 2026-12-03
 
 - New text model: Amazon Ergo 1.0 (`amazon-ergo-1-0`), in a new `text` category. An open-weights reasoning model for agents and coding.

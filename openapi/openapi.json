@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -4638,10 +4638,10 @@
           },
           "max_output_tokens": {
             "type": "integer",
-            "minimum": 512,
+            "minimum": 4096,
             "maximum": 8192,
             "default": 4096,
-            "description": "Text models (amazon-ergo-1-0): output cap in tokens, reasoning included. The price is fixed at this cap"
+            "description": "Text models (amazon-ergo-1-0): output cap in tokens, including reasoning. This model reasons before answering, so the cap starts at 4,096. The price is fixed at this cap"
           },
           "reasoning_effort": {
             "enum": [
