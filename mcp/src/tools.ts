@@ -32,7 +32,7 @@ const INPUTS = {
   audio_seconds: z.number().int().min(1).max(7200).optional().describe("speech to text: optional estimate; the server measures the real file length (billed per started minute)"),
   size: z.string().optional().describe("megapixel image models, e.g. square_hd"), num_images: z.number().int().min(1).max(4).optional(),
   aspect_ratio: z.string().optional(), duration: z.union([z.string(), z.number()]).optional().describe("video '5' or '10'; sound 1-22; music 5-240 seconds"),
-  max_output_tokens: z.number().int().min(512).max(8192).optional().describe("text models (amazon-ergo-1-0): output cap in tokens, reasoning included. The price is fixed at this cap. Default 4096"),
+  max_output_tokens: z.number().int().min(4096).max(8192).optional().describe("text models (amazon-ergo-1-0): output cap in tokens, including reasoning. This model reasons before answering, so the cap starts at 4,096. The price is fixed at this cap. Default 4096"),
   reasoning_effort: z.enum(["low", "medium", "high"]).optional().describe("text models: default low"),
   voice: z.string().optional(), scale: z.enum(["2", "4"]).optional(), instrumental: z.enum(["with vocals", "instrumental"]).optional(),
 };

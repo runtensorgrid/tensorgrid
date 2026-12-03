@@ -47,7 +47,7 @@ Model names and trademarks belong to their owners. Categories for `GET /api/v1/m
 `amazon-ergo-1-0` (Amazon Ergo 1.0) is an open-weights reasoning model for agents and coding. It is billed per job at a fixed price, worked out at the caps before you pay:
 
 - Input is priced at a 4,096 token cap (prompts are limited to 3,000 characters), at $1 per million tokens.
-- Output is priced at your `max_output_tokens` cap (512 to 8,192, default 4,096), at $3 per million tokens. Reasoning tokens count toward the cap.
+- Output is priced at your `max_output_tokens` cap (4,096 to 8,192, default 4,096), at $3 per million tokens. This model reasons before answering, so the cap starts at 4,096. Reasoning tokens count toward the cap. Requests below 4,096 are rejected.
 - Then the usual margin is added. Example at list price: 4,096 in plus 4,096 out is 0.016384. With 8,192 out it is 0.028672.
 - The quote is the exact total. It does not change with what the model really uses. The real token counts (`prompt_tokens`, `completion_tokens`, `reasoning_tokens`) are written on the job and committed to the receipt hash (the `usage` field).
 - Reasoning effort defaults to `low` (`low`, `medium` or `high`). Web search is off and cannot be turned on.
