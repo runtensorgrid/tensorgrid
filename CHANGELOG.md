@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.13.3] - 2026-12-03
+
+- The Text category is labelled Text on every surface (models page, app, landing, docs, llms.txt, README). The weekly GPU provider count is no longer hard-coded: static copy points at GET /api/v1/gpu/summary (providers_max and providers_h100), which change each week. The models page, landing maker strip, playground and app now show the official Google G and the Microsoft four-square mark next to those makers' models. Amazon Ergo 1.0 still has no Amazon logo: the name is shown as text.
+
 ## [0.13.2] - 2026-12-03
 
 - Amazon Ergo 1.0 is now shown on every surface: a New highlight on the landing page, a Text models section in the docs (model id, 0.018023 USDG at 4,096 output tokens, 0.03154 USDG at 8,192, 3,000 character prompts, refund on an empty answer, credits, x402 and MCP examples), and the Text category in llms.txt, the skill file, the README, the API reference and the app copy. Model counts now read 21 everywhere.

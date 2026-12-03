@@ -138,13 +138,13 @@ curl -s "$B/api/v1/gpus?q=h100&limit=1"
   "source": { "name": "weekly GPU rental price history", "license": "CC BY 4.0", "url": "https://getdeploying.com/dataset/gpu-prices" },
   "gpus": [
     { "label": "H100", "gpu": "Nvidia H100", "billing": "on-demand", "unit": "USD per GPU per hour",
-      "week": "2026-11-23", "min": 1.8, "median": 4.09, "max": 12.29, "providers": 46 }
+      "week": "2026-11-30", "min": 1.8, "median": 4.1, "max": 12.29, "providers": 47 }
   ],
   "next_cursor": null
 }
 ```
 
-Values change every week. The numbers above are an example from one call.
+Values change every week. The numbers above are an example from one call, not a figure to quote. For this week, call the endpoint or `GET /api/v1/gpu/summary` (`providers_max` is the highest provider count on any GPU type; `providers_h100` is the providers pricing H100 in that week).
 
 ### `GET /api/v1/gpu/offers`
 
