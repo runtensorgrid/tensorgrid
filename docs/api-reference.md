@@ -166,7 +166,7 @@ Each offer has `gpu`, `num_gpus`, `vram_gb`, `cloud`, `regions`, `hourly_usd`, `
 
 ### `GET /api/v1/models`
 
-The model catalog: inputs, output type, unit price in USD and USDG, and an example request. Filter with `category`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`.
+The model catalog: inputs, output type, unit price in USD and USDG, and an example request. Filter with `category`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`.
 
 ```bash
 curl -s "$B/api/v1/models?category=image"
@@ -180,7 +180,7 @@ One model, with its full input schema and an example request.
 curl -s $B/api/v1/models/flux-schnell
 ```
 
-All 20 models and how each one is billed: [models-and-pricing.md](models-and-pricing.md).
+All 21 models and how each one is billed: [models-and-pricing.md](models-and-pricing.md).
 
 Each model carries a `maker` object (`id`, `name`, `logo_url`). `logo_url` is the maker's own published logo, or `null` where the maker's brand rules need permission; then show the name as text. Sources and dates are in `/assets/makers/makers.json`.
 
@@ -394,7 +394,7 @@ The receipt fields, the stored leaf, a recomputed leaf and whether they match, a
 }
 ```
 
-The leaf is `keccak256` over the UTF-8 bytes of a JSON object with exactly these keys in this order: `v, job_id, quote_id, model, amount, asset, chain_id, payment_tx, payee, guard_attestation, model_request_id, completed_at`. Anyone can recompute it from the fields. `guard_attestation` is a TensorGrid id (`tg-guard-` + 32 hex characters) for the spend check that allowed the payment.
+The leaf is `keccak256` over the UTF-8 bytes of a JSON object with exactly these keys in this order: `v, job_id, quote_id, model, amount, asset, chain_id, payment_tx, payee, guard_attestation, model_request_id, completed_at`. Text jobs add one more key at the end, `usage` (`prompt_tokens, completion_tokens, reasoning_tokens`), so the real token counts are part of the hash. Anyone can recompute it from the fields. `guard_attestation` is a TensorGrid id (`tg-guard-` + 32 hex characters) for the spend check that allowed the payment.
 
 ## Spend policy
 

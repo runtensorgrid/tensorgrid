@@ -6,7 +6,7 @@ The live catalog is served at `GET /api/v1/models`. Prices were checked on **27 
 
 ## How billing works
 
-- **Unit prices.** Each model has a billing unit: an image, a megapixel, a second of video or audio, 1,000 characters, a minute of input audio, or a generation.
+- **Unit prices.** Each model has a billing unit: an image, a megapixel, a second of video or audio, 1,000 characters, a minute of input audio, a generation, or a text job (see Text models below).
 - **Round up.** Usage is rounded up to whole units, the same way the provider bills. A 1024 x 1024 FLUX image is 1 megapixel. A 46 character text to speech request is billed as 1,000 characters.
 - **Measured, not declared.** Speech to text is priced on the real length of the audio file, which TensorGrid downloads and measures before quoting (mp3, wav, m4a, ogg, flac or webm, up to 60 MB).
 - **Optional extras are off.** Where a provider charges more for an optional feature (a background removal prompt, key terms in transcription, web search in image generation), TensorGrid does not send it, so the base price applies.
@@ -38,8 +38,20 @@ The table below shows list prices. What you pay is the list price plus the margi
 | `ace-step-music` | ACE-Step | ACE Studio | Music | `prompt` | 0.0002 per second | 0.012 for 60 s |
 | `elevenlabs-scribe-v2` | ElevenLabs Scribe v2 | ElevenLabs | Speech to text | `audio_url` | 0.008 per minute of audio | 0.008 for up to 60 s |
 | `trellis-image-to-3d` | TRELLIS | Microsoft | Image to 3D | `image_url` | 0.02 per generation | 0.02 for 1 mesh |
+| `amazon-ergo-1-0` | Amazon Ergo 1.0 | Amazon | Text generation | `prompt` | 0.016384 per job at the default 4,096 token output cap (fixed price, see Text models) | 0.016384 for a default job |
 
-Model names and trademarks belong to their owners. Categories for `GET /api/v1/models?category=`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`.
+Model names and trademarks belong to their owners. Categories for `GET /api/v1/models?category=`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`.
+
+## Text models
+
+`amazon-ergo-1-0` (Amazon Ergo 1.0) is an open-weights reasoning model for agents and coding. It is billed per job at a fixed price, worked out at the caps before you pay:
+
+- Input is priced at a 4,096 token cap (prompts are limited to 3,000 characters), at $1 per million tokens.
+- Output is priced at your `max_output_tokens` cap (512 to 8,192, default 4,096), at $3 per million tokens. Reasoning tokens count toward the cap.
+- Then the usual margin is added. Example at list price: 4,096 in plus 4,096 out is 0.016384. With 8,192 out it is 0.028672.
+- The quote is the exact total. It does not change with what the model really uses. The real token counts (`prompt_tokens`, `completion_tokens`, `reasoning_tokens`) are written on the job and committed to the receipt hash (the `usage` field).
+- Reasoning effort defaults to `low` (`low`, `medium` or `high`). Web search is off and cannot be turned on.
+- If the model returns no answer (for example, reasoning used the whole cap), the job fails and is refunded like any other failed job.
 
 ## Get a price
 

@@ -2,6 +2,13 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.13.0] - 2026-12-03
+
+- New text model: Amazon Ergo 1.0 (`amazon-ergo-1-0`), in a new `text` category. An open-weights reasoning model for agents and coding.
+- Fixed price per job, shown in the quote before you pay: 4,096 input tokens at $1 per million plus your `max_output_tokens` cap (512 to 8,192, default 4,096) at $3 per million, plus the usual margin. The price does not change with real token use.
+- Real token counts (`prompt_tokens`, `completion_tokens`, `reasoning_tokens`) are written on the job and committed to the receipt hash as a `usage` key. Receipts for earlier jobs keep the same leaf. Reasoning effort defaults to low and web search is off. A job that returns no answer is failed and refunded.
+- MCP: `run_with_credits`, `pay_and_run` and `get_quote` accept `max_output_tokens` and `reasoning_effort`; `list_models` accepts the `text` category.
+
 ## [0.12.16] - 2026-12-03
 
 - The hosted roadmap page no longer shows a Finish line on each phase. The Unlocks line stays. The milestones API no longer returns `finish_line`. No other API or MCP change. Version aligned with the hosted service.
