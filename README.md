@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
-    <img alt="TensorGrid: GPU prices across clouds. AI outputs, paid per call." src=".github/assets/banner-light.png" width="720">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/runtensorgrid/tensorgrid/main/.github/assets/banner-dark.png">
+    <img alt="TensorGrid: GPU prices across clouds. AI outputs, paid per call." src="https://raw.githubusercontent.com/runtensorgrid/tensorgrid/main/.github/assets/banner-light.png" width="720">
   </picture>
 </p>
 
@@ -23,7 +23,7 @@
 
 TensorGrid compares GPU prices across clouds and sells AI outputs (images, video, speech, text) priced per output. You pay in USDG, the dollar stablecoin, on Robinhood Chain (chain 4663), over the [x402](https://x402.org) HTTP payment protocol. There is no account and no API key: ask for a price, your own wallet pays, and the output comes back with a receipt.
 
-Amazon Ergo 1.0 is available on TensorGrid. It is a text model (`amazon-ergo-1-0`) with a fixed price per job: 0.018023 USDG at the 4,096 token output cap and 0.03154 USDG at 8,192. Prompts can be up to 3,000 characters, an empty answer is refunded, and the real token use is written on the receipt. It is one of 21 models in 8 categories (Text, Image generation, Image editing, Upscale and cutout, Video, Speech, music and sound, Speech to text, 3D). See [Models and pricing](docs/models-and-pricing.md#text-models).
+Amazon Ergo 1.0 is available on TensorGrid. It is a text model (`amazon-ergo-1-0`) with a fixed price per job: 0.018023 USDG at the 4,096 token output cap and 0.03154 USDG at 8,192. Prompts can be up to 3,000 characters, an empty answer is refunded, and the real token use is written on the receipt. It is one of 21 models in 8 categories (Text, Image generation, Image editing, Upscale and cutout, Video, Speech, music and sound, Speech to text, 3D). See [Models and pricing](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/models-and-pricing.md#text-models).
 
 This repository has what you need to use TensorGrid from your code or your AI agent: the MCP server, examples, docs and the OpenAPI spec.
 
@@ -73,7 +73,7 @@ Claude Code:
 claude mcp add --transport http tensorgrid https://mcp.tensorgrid.run/mcp
 ```
 
-Claude Desktop and other clients that start a local server: see [`mcp/`](mcp/) and [`examples/mcp-config/`](examples/mcp-config/). VS Code and more are in the [MCP guide](docs/mcp.md).
+Claude Desktop and other clients that start a local server: see [`mcp/`](https://github.com/runtensorgrid/tensorgrid/blob/main/mcp/) and [`examples/mcp-config/`](https://github.com/runtensorgrid/tensorgrid/blob/main/examples/mcp-config/). VS Code and more are in the [MCP guide](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/mcp.md).
 
 The MCP server has 22 tools, such as GPU prices, live GPU offers, the model catalog, quotes, spend checks, payments and prepaid credits. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
 
@@ -88,7 +88,7 @@ npm run example:quickstart    # status, GPU prices, models, a price and a quote
 npm run example:mcp-tools     # list the hosted MCP tools and call one
 ```
 
-Every example in TypeScript, curl and Python is listed in [`examples/`](examples/README.md), including payment clients for both x402 schemes.
+Every example in TypeScript, curl and Python is listed in [`examples/`](https://github.com/runtensorgrid/tensorgrid/blob/main/examples/README.md), including payment clients for both x402 schemes.
 
 ## How paying works
 
@@ -96,7 +96,7 @@ Every example in TypeScript, curl and Python is listed in [`examples/`](examples
 2. Your wallet signs an EIP-3009 authorization (`exact`) and our relayer pays the gas, or you pay from prepaid credits with an API key. A plain USDG transfer tx hash is not accepted as payment for a run (`transfer_proof_not_accepted`); transfers are used only to add credits.
 3. Send the same request again with the `X-PAYMENT` header. TensorGrid checks the payment on chain, runs the job once and returns the output with a receipt.
 
-The payment examples read **your own wallet key** from the `PRIVATE_KEY` environment variable. It stays on your machine, is used only to sign, and is never printed or sent to TensorGrid. Use a wallet that holds only what you want to spend. The full flow is in the [x402 guide](docs/x402.md).
+The payment examples read **your own wallet key** from the `PRIVATE_KEY` environment variable. It stays on your machine, is used only to sign, and is never printed or sent to TensorGrid. Use a wallet that holds only what you want to spend. The full flow is in the [x402 guide](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/x402.md).
 
 ## Prepaid credits and API keys
 
@@ -109,7 +109,7 @@ curl https://api.tensorgrid.run/api/v1/account/runs \
   -d '{"model":"flux-schnell","prompt":"a red cube on a white table"}'
 ```
 
-Details: [Accounts and credits](docs/api-reference.md#accounts-and-credits).
+Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/api-reference.md#accounts-and-credits).
 
 ## Status
 
@@ -140,11 +140,11 @@ The spend cap is checked before any payment is asked for. Output files are serve
 
 | Guide | Read it for |
 |---|---|
-| [API reference](docs/api-reference.md) | Every endpoint, errors, rate limits, idempotency, pagination |
-| [x402 payments](docs/x402.md) | How a wallet pays (signed `exact`), retries |
-| [MCP guide](docs/mcp.md) | Cursor, Claude, VS Code and other MCP clients |
-| [Models and pricing](docs/models-and-pricing.md) | The model catalog and how prices are set |
-| [FAQ](docs/faq.md) | Short answers |
+| [API reference](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/api-reference.md) | Every endpoint, errors, rate limits, idempotency, pagination |
+| [x402 payments](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/x402.md) | How a wallet pays (signed `exact`), retries |
+| [MCP guide](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/mcp.md) | Cursor, Claude, VS Code and other MCP clients |
+| [Models and pricing](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/models-and-pricing.md) | The model catalog and how prices are set |
+| [FAQ](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/faq.md) | Short answers |
 | [OpenAPI spec](openapi/openapi.json) | The machine-readable API |
 
 ## Token
