@@ -34,13 +34,39 @@ const INPUTS = {
   aspect_ratio: z.string().optional(), duration: z.union([z.string(), z.number()]).optional().describe("video '5' or '10'; sound 1-22; music 5-240 seconds"),
   max_output_tokens: z.number().int().min(4096).max(8192).optional().describe("text models (amazon-ergo-1-0): output cap in tokens, including reasoning. This model reasons before answering, so the cap starts at 4,096. The price is fixed at this cap. Default 4096"),
   reasoning_effort: z.enum(["low", "medium", "high"]).optional().describe("text models: default low"),
+  shots: z.number().int().min(1).max(1024).optional().describe("QGrid quantum models (simulator): how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256"),
+  option_a: z.string().max(40).optional().describe("qflip: name of the 00 outcome, e.g. 'yes' or 'Team Red' (send both options or neither)"), option_b: z.string().max(40).optional().describe("qflip: name of the 11 outcome"),
+  preset: z.enum(["ghz", "grover", "qrandom", "teleport"]).optional().describe("qgrid-sim: ghz (multi-party agreement), grover (quantum search), qrandom (fair pick), teleport (state transfer demo)"),
+  qubits: z.number().int().min(3).max(5).optional().describe("qgrid-sim ghz: 3 to 5 qubits"), marked: z.number().int().min(0).max(3).optional().describe("qgrid-sim grover: hidden item 0 to 3"),
+  range_min: z.number().int().min(0).max(1000000).optional().describe("qgrid-sim qrandom: lowest number"), range_max: z.number().int().min(1).max(1000000).optional().describe("qgrid-sim qrandom: highest number (at most 65,536 numbers)"),
+  items: z.union([z.string().max(1000), z.array(z.string().min(1).max(48)).min(2).max(16)]).optional().describe("qgrid-sim qrandom: 2 to 16 items, as a list or one per line"), count: z.number().int().min(1).max(10).optional().describe("qgrid-sim qrandom: distinct picks, 1 to 10"),
+  state: z.enum(["0", "1", "+", "-", "+i", "-i"]).optional().describe("qgrid-sim teleport: state to send"),
+  qasm: z.string().max(4000).optional().describe("qgrid-qasm: OpenQASM 2 circuit, up to 8 qubits and 64 gates"),
   voice: z.string().optional(), scale: z.enum(["2", "4"]).optional(), instrumental: z.enum(["with vocals", "instrumental"]).optional(),
 };
 const pickInputs = (a: Args): Args => Object.fromEntries(Object.keys(INPUTS).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
 
-export const TOOL_NAMES: readonly string[] = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "stop_gpu_rental"];
+export const TOOL_NAMES: readonly string[] = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "stop_gpu_rental", "list_quantum_presets", "run_quantum_circuit"];
 export const RESOURCE_URIS: readonly string[] = ["tensorgrid://status", "tensorgrid://models", "tensorgrid://openapi", "tensorgrid://x402"];
 export const PROMPT_NAMES: readonly string[] = ["generate_image_paid", "compare_gpu_prices"];
+
+// x402 in two calls, shared by pay_and_run and run_quantum_circuit.
+const QUANTUM_MODELS = ["qflip", "qgrid-sim", "qgrid-qasm"];
+async function payAndRun(api: Api, a: Args): Promise<ReturnType<typeof out>> {
+    const path = `/api/v1/x402/${encodeURIComponent(a.model || "flux-schnell")}`;
+  if (!a.payment) {
+    // QGrid models need no input (every input has a default), so a payer alone is a valid step 1.
+    if (!a.payer || (!Object.keys(pickInputs(a)).length && !QUANTUM_MODELS.includes(a.model))) return out({ status: 400, body: { error: "payer_and_inputs_required_for_step_1", message: "Step 1 needs payer plus the model's inputs (see list_models). qflip needs only payer." } });
+    const r = await api("POST", path, { body: { payer: a.payer, ...pickInputs(a) } });
+    if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), or send the USDG transfer, then call pay_and_run again with quote_token and payment." } });
+    return out(r);
+  }
+  const p = a.payment;
+  const scheme = p.scheme || (p.authorization ? "exact" : "usdg-transfer");
+  const payload = scheme === "exact" ? { signature: p.signature, authorization: p.authorization, ...(p.permit2612 ? { permit2612: p.permit2612, permit2612_signature: p.permit2612_signature } : {}) } : { tx_hash: p.tx_hash };
+  const hdr = b64({ x402Version: 1, scheme, network: "eip155:4663", payload: { ...payload, quote_id: a.quote_id, quote_token: a.quote_token } });
+  return out(await api("POST", path, { headers: { "x-payment": hdr, ...(a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {}) } }));
+}
 
 export function registerTools(server: McpServer, api: Api): void {
   const ro = { readOnlyHint: true, openWorldHint: true };
@@ -66,8 +92,8 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("list_models", {
     title: "Output models and prices", annotations: ro,
-    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, and text generation with amazon-ergo-1-0) with their inputs, USDG price per output unit and an example request. Filter with category.",
-    inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d", "text"]).optional() },
+    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer, on a quantum simulator · real hardware next: qflip (QFlip, the first QGrid tool, an entangled decision), qgrid-sim presets, qgrid-qasm custom circuits) with their inputs, USDG price per output unit and an example request. Filter with category.",
+    inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d", "text", "quantum"]).optional() },
   }, async (a) => out(await api("GET", "/api/v1/models" + qs({ category: a.category }))));
 
   server.registerTool("get_quote", {
@@ -98,20 +124,7 @@ export function registerTools(server: McpServer, api: Api): void {
         permit2612_signature: z.string().optional().describe("exact: signature of permit2612"),
       }).optional(),
     },
-  }, async (a) => {
-    const path = `/api/v1/x402/${encodeURIComponent(a.model || "flux-schnell")}`;
-    if (!a.payment) {
-      if (!a.payer || !Object.keys(pickInputs(a)).length) return out({ status: 400, body: { error: "payer_and_inputs_required_for_step_1", message: "Step 1 needs payer plus the model's inputs (see list_models)." } });
-      const r = await api("POST", path, { body: { payer: a.payer, ...pickInputs(a) } });
-      if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), or send the USDG transfer, then call pay_and_run again with quote_token and payment." } });
-      return out(r);
-    }
-    const p = a.payment;
-    const scheme = p.scheme || (p.authorization ? "exact" : "usdg-transfer");
-    const payload = scheme === "exact" ? { signature: p.signature, authorization: p.authorization, ...(p.permit2612 ? { permit2612: p.permit2612, permit2612_signature: p.permit2612_signature } : {}) } : { tx_hash: p.tx_hash };
-    const hdr = b64({ x402Version: 1, scheme, network: "eip155:4663", payload: { ...payload, quote_id: a.quote_id, quote_token: a.quote_token } });
-    return out(await api("POST", path, { headers: { "x-payment": hdr, ...(a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {}) } }));
-  });
+  }, async (a) => payAndRun(api, a));
 
   server.registerTool("get_quote_status", {
     title: "Quote status", annotations: ro,
@@ -241,4 +254,38 @@ function registerCreditTools(server: McpServer, api: Api): void {
     description: "Stop a credit rental now. The used seconds are charged and the rest of the hold goes back to the balance." + keyNote,
     inputSchema: { job_id: z.string() },
   }, async (a: Args) => out(await api("DELETE", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
+
+  registerQuantumTools(server, api);
+}
+
+// QGrid, the quantum layer of TensorGrid: circuits on an exact statevector simulator (quantum simulator · real hardware next),
+// paid per job, receipt onchain. QFlip (qflip) is the first QGrid tool.
+function registerQuantumTools(server: McpServer, api: Api): void {
+  server.registerTool("list_quantum_presets", {
+    title: "QGrid tools and presets", annotations: { readOnlyHint: true, openWorldHint: true },
+    description: "QGrid, the quantum layer of TensorGrid (quantum simulator · real hardware next): its tools and presets. bell is QFlip, the first QGrid tool (entangled decision, a fair A/B or yes/no draw), ghz (multi-party agreement), grover (quantum search), qrandom (fair pick from a range or list), teleport (state transfer demo) and custom (your own OpenQASM 2). Each with its use case, parameters, model id and USDG price per job, plus limits (8 qubits, 64 gates, 1,024 shots).",
+    inputSchema: {},
+  }, async () => out(await api("GET", "/api/v1/quantum/presets")));
+
+  server.registerTool("run_quantum_circuit", {
+    title: "Run a QGrid circuit (simulator)", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    description: "Run one QGrid circuit on TensorGrid's exact statevector simulator (quantum simulator · real hardware next) and get counts, a plain-words answer and a receipt anyone can recompute. Pick preset bell (QFlip, the first QGrid tool: an entangled decision between option_a and option_b), ghz (qubits 3-5), grover (marked 0-3), qrandom (range_min/range_max or items, count), teleport (state) or custom (qasm). dry_run: true previews the circuit for free. Pays like pay_and_run: with payer and no payment you get the 402 to sign, then call again with payment. pay_with credits uses the API key. Always tell the user it ran on a simulator.",
+    inputSchema: {
+      preset: z.enum(["bell", "ghz", "grover", "qrandom", "teleport", "custom"]).describe("bell = qflip, custom = qgrid-qasm, the rest = qgrid-sim"),
+      option_a: INPUTS.option_a, option_b: INPUTS.option_b, qubits: INPUTS.qubits, marked: INPUTS.marked, range_min: INPUTS.range_min, range_max: INPUTS.range_max, items: INPUTS.items, count: INPUTS.count, state: INPUTS.state, qasm: INPUTS.qasm, shots: INPUTS.shots,
+      dry_run: z.boolean().optional().describe("true: free preview of the canonical circuit and circuit_hash, nothing is run or paid"),
+      pay_with: z.enum(["x402", "credits"]).optional().describe("x402 (default when payer is set) or credits (API key)"),
+      payer: addr.optional(), quote_id: z.string().optional(), quote_token: z.string().optional(),
+      idempotency_key: z.string().max(255).optional(),
+      payment: z.object({ scheme: z.enum(["exact"]).optional(), signature: z.string().optional(), authorization: AUTH.optional(), permit2612: PERMIT2612.optional(), permit2612_signature: z.string().optional() }).optional(),
+    },
+  }, async (a: Args) => {
+    const model = a.preset === "bell" ? "qflip" : a.preset === "custom" ? "qgrid-qasm" : "qgrid-sim";
+    if (model === "qgrid-qasm" && !a.qasm && !a.payment) return out({ status: 400, body: { error: "missing_input", field: "qasm", message: "preset custom needs qasm (OpenQASM 2)." } });
+    const { preset, dry_run, pay_with, payer, quote_id, quote_token, idempotency_key, payment, ...rest } = a;
+    const inputs = { ...pickInputs(rest), ...(model === "qgrid-sim" ? { preset } : {}) };
+    if (dry_run) return out(await api("POST", "/api/v1/quantum/preview", { body: { model, ...inputs } }));
+    if (pay_with === "credits" || (!payer && !payment)) return out(await api("POST", "/api/v1/account/runs", { body: { model, ...inputs }, headers: idempotency_key ? { "idempotency-key": idempotency_key } : {} }));
+    return payAndRun(api, { model, payer, quote_id, quote_token, idempotency_key, payment, ...inputs });
+  });
 }

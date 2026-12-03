@@ -20,7 +20,12 @@ TensorGrid gives you multi-cloud GPU prices and pay-per-output AI. Payment is US
 
 ## Pick a model
 
-- `GET /api/v1/models` (MCP: `list_models`, optional `category`: image, image-edit, image-tools, video, audio, speech-to-text, 3d, text). Each model lists its `inputs` (name, type, required, limits, default) and its price per unit.
+- `GET /api/v1/models` (MCP: `list_models`, optional `category`: image, image-edit, image-tools, video, audio, speech-to-text, 3d, text, quantum). Each model lists its `inputs` (name, type, required, limits, default) and its price per unit.
+- QGrid (category `quantum`) is the quantum layer of TensorGrid: quantum compute for AI agents, paid per job, receipt onchain. It runs circuits on our exact statevector quantum simulator, with real hardware next. Always tell the user it ran on a quantum simulator.
+  - `qflip` (QFlip, the first QGrid tool): entangled decision, a fair draw between two options (Bell pair). Needs only `payer`; optional `option_a` and `option_b` (send both or neither, default Yes and No) and `shots` (1 to 1,024, default 1). The first shot decides: 00 picks option A, 11 picks option B. Use it for raffles, giveaways, matchups and yes/no or A/B choices.
+  - `qgrid-sim`: presets via `preset`: `ghz` (multi-party agreement, `qubits` 3 to 5), `grover` (quantum search, `marked` 0 to 3), `qrandom` (fair pick from a list: `items` as a list of 2 to 16 names, or `range_min`/`range_max`, plus `count` 1 to 10), `teleport` (state transfer demo, `state` 0, 1, +, -, +i or -i), `bell`. Optional `shots`.
+  - `qgrid-qasm`: your own OpenQASM 2 circuit in `qasm` (qelib1 gates h x y z s sdg t tdg rx ry rz cx cz swap ccx, one qreg and one creg, up to 8 qubits and 64 gates). Optional `shots`.
+  - MCP: `list_quantum_presets`, then `run_quantum_circuit` (`dry_run: true` previews the circuit for free). Answers include `answer`, `counts`, `qubits`, `shots`, `backend: "simulator"` and `circuit_hash`, all committed to the receipt.
 - `GET /api/v1/models/{id}/stats` gives measured success rate and timing once a model has at least 5 runs (`enough_data`). Do not quote timing when it is null.
 - `GET /api/v1/models/{id}` gives one model with an `example_request`. Send inputs as top-level fields next to `model` and `payer`, e.g. `prompt`, `text`, `image_url`, `audio_url` + `audio_seconds`, `size`, `num_images`, `aspect_ratio`, `duration`, `voice`.
 - Bad inputs return 400 with `error` (e.g. `missing_input`, `bad_url`) and the `field`. URLs must be public https links.

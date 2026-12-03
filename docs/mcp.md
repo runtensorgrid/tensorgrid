@@ -1,6 +1,6 @@
 # MCP guide
 
-TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **22 tools, 4 resources and 2 prompts**. It holds no wallet keys; six credit tools pay from prepaid credits with a TensorGrid API key.
+TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **24 tools, 4 resources and 2 prompts**. It holds no wallet keys; six credit tools pay from prepaid credits with a TensorGrid API key.
 
 - [Two ways to connect](#two-ways-to-connect)
 - [Client setup](#client-setup)
