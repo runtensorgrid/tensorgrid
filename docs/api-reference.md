@@ -339,7 +339,7 @@ Output URLs in the answer carry the same `?exp=&sig=`. Signed links expire after
 
 ### `GET /api/v1/jobs/{job_id}`
 
-One job with its `status`, `steps` (each check, the payment, the run and the receipt), `output` and `receipt`.
+One job with its `status`, `steps` (each check, the payment, the run and the receipt, each with its time in `at`), `output` and `receipt`. Hardware jobs also get a `qpu` step each time IBM reports a new status (`queued`, `running`); the Lab job tracker shows these steps as they are.
 
 IBM Quantum hardware jobs (`qflip-hw`, `qgrid-qpu` and the other `-hw` models) start as `queued`, then `running`, then `completed` or a failed status (the held credits go back on failure or after 30 minutes). Poll this route (MCP: `get_job`). While queued the job shows `backend`, `provider_job_id` and sometimes `queue_position`; once finished it also shows `qpu.qpu_seconds`, the QPU time IBM billed.
 
@@ -347,7 +347,7 @@ Needs the payer's session or API key, or `?exp=&sig=` from a signed link. Output
 
 ### `GET /api/v1/outputs/{job_id}/{n}`
 
-Streams output file `n` (0-based, in the order the URLs appear in `output`) of a finished job. Files come only from the model provider's known output hosts, with a content-type check (images, video, audio, 3D meshes) and a size limit. Needs a signed link (`?exp=&sig=`) or the payer's session or API key. Add `download=1` to send `Content-Disposition: attachment` with the filename `tensorgrid-{model}-{job_id}.{ext}`. Errors: `404 not_found` (no such job or file, or no valid link or auth), `410 output_expired` (the file is no longer held upstream), `502 output_unavailable` / `output_too_large`.
+Streams output file `n` (0-based, in the order the URLs appear in `output`) of a finished job. Files come only from the model provider's known output hosts, with a content-type check (images, video, audio, 3D meshes) and a size limit. Needs a signed link (`?exp=&sig=`) or the payer's session or API key. Add `download=1` or `dl=1` to send `Content-Disposition: attachment` with the filename `tensorgrid-{job_id}-{n}.{ext}`. Without it the file is served inline. Errors: `404 not_found` (no such job or file, or no valid link or auth), `410 output_expired` (the file is no longer held upstream), `502 output_unavailable` / `output_too_large`.
 
 ```bash
 curl -s -o out.png "$B/api/v1/outputs/job_gv4ut1Z8IciI/0?exp=1765432100&sig=Xk2..."

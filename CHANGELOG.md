@@ -2,6 +2,14 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.16.0] - 2026-12-04
+
+- QGrid Lab in the Playground is live while you build. A free preview runs in your browser (not hardware; it costs nothing and does not use the free runs): step through the circuit with play, pause, back, next and speed while the current gate column lights up, with a Bloch sphere per qubit (entangled qubits show their reduced state and purity), probabilities before and after measurement, and a plain-words line for each step.
+- Your own circuit has templates (Bell pair, GHZ 3, coin flip, superposition) and click-to-add gates on the wires, with undo and clear, kept in sync with the OpenQASM box.
+- Hardware runs show a job tracker with the real times the job API records (checks, payment, sent to IBM Quantum, running, results, receipt anchored), and a finished run shows ideal vs real bars so the hardware noise is visible.
+- `GET /api/v1/jobs/{job_id}` (MCP `get_job`): IBM Quantum hardware jobs now add a timestamped `qpu` step each time IBM reports a new status (`queued`, `running`). OpenAPI 0.16.0. Prices, caps and models are unchanged.
+- Fix: in the Playground on phones and small tablets, a finished run no longer stops before showing its receipt line and the Lab view update.
+
 ## [0.15.6] - 2026-12-04
 
 - The playground Download button now saves the file on one tap, including iOS Safari. It no longer opens the image in a new tab. `GET /api/v1/outputs/{job_id}/{n}?download=1` (or `dl=1`) returns `Content-Disposition: attachment; filename="tensorgrid-{job_id}-{n}.{ext}"`. Inline view, signatures and payer auth are unchanged. Video, audio, text and JSON outputs can be downloaded the same way.
