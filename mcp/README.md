@@ -65,8 +65,8 @@ From npm, once the package is published (scheduled):
 | `get_job` | Job status, steps and output | none |
 | `get_receipt` | Receipt fields, keccak256 leaf (recomputed) and anchor | none |
 | `list_receipts` | Your own receipts, newest first (receipts are private) | API key |
-| `list_quantum_presets` | QGrid tools and presets (QFlip first) with prices and limits. Quantum simulator · real hardware next | none |
-| `run_quantum_circuit` | Run a QGrid preset or OpenQASM 2 circuit on the simulator, or on IBM Quantum with `target: hardware` (queued job, poll `get_job`; no free trial on hardware), or preview it for free with `dry_run` | the user's wallet (x402) or API key |
+| `list_quantum_presets` | QGrid tools and presets with prices and limits, for IBM Quantum hardware | none |
+| `run_quantum_circuit` | Run a QGrid preset or OpenQASM 2 circuit on IBM Quantum hardware (queued job, poll `get_job`; no free trial on hardware), or preview it for free with `dry_run` | the user's wallet (x402) or API key |
 
 Resources: `tensorgrid://status`, `tensorgrid://models`, `tensorgrid://openapi`, `tensorgrid://x402`.
 

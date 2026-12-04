@@ -267,7 +267,7 @@ function registerCreditTools(server: McpServer, api: Api): void {
 }
 
 // QGrid, the quantum layer of TensorGrid: circuits on IBM Quantum hardware,
-// paid per job, receipt onchain. QFlip (qflip) is the first QGrid tool.
+// paid per job, receipt onchain. QFlip (qflip-hw) is the Bell-pair decision tool.
 function registerQuantumTools(server: McpServer, api: Api): void {
   server.registerTool("list_quantum_presets", {
     title: "QGrid tools and presets", annotations: { readOnlyHint: true, openWorldHint: true },
@@ -277,10 +277,10 @@ function registerQuantumTools(server: McpServer, api: Api): void {
 
   server.registerTool("run_quantum_circuit", {
     title: "Run a QGrid circuit", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    description: "Run one QGrid circuit on IBM Quantum hardware and get counts, a plain-words answer and a receipt anyone can recompute. Default target is hardware via the matching catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback to a simulator: if hardware is not configured the call returns 503 and a paid job is refunded. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. Pays like pay_and_run. Show the price from list_quantum_presets (hardware_price_usdc) and get the user's OK first.",
+    description: "Run one QGrid circuit on IBM Quantum hardware and get counts, a plain-words answer and a receipt anyone can recompute. Default target is hardware via the matching catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback: if hardware is not configured the call returns 503 and a paid job is refunded. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. Pays like pay_and_run. Show the price from list_quantum_presets (hardware_price_usdc) and get the user's OK first.",
     inputSchema: {
       preset: z.enum(["bell", "ghz", "grover", "qrandom", "teleport", "bv", "dj", "qdraw", "optimize", "energy", "entangle", "custom"]).describe("bell = qflip / qflip-hw, custom = qgrid-qasm or qgrid-qpu, application presets can use their own hardware model"),
-      target: z.enum(["simulator", "hardware"]).optional().default("hardware").describe("hardware (default, IBM Quantum) or simulator (unlisted). Hardware prices are estimates. No silent simulator fallback."),
+      target: z.enum(["simulator", "hardware"]).optional().default("hardware").describe("hardware (default, IBM Quantum) or unlisted target. Hardware prices are estimates. No silent fallback."),
       option_a: INPUTS.option_a, option_b: INPUTS.option_b, qubits: INPUTS.qubits, marked: INPUTS.marked, range_min: INPUTS.range_min, range_max: INPUTS.range_max, items: INPUTS.items, count: INPUTS.count, state: INPUTS.state, qasm: INPUTS.qasm, shots: INPUTS.shots, secret: INPUTS.secret, oracle: INPUTS.oracle, bits: INPUTS.bits, nodes: INPUTS.nodes, gamma: INPUTS.gamma, beta: INPUTS.beta, theta: INPUTS.theta, phi: INPUTS.phi,
       dry_run: z.boolean().optional().describe("true: free preview of the canonical circuit and circuit_hash, nothing is run or paid"),
       pay_with: z.enum(["x402", "credits"]).optional().describe("x402 (default when payer is set) or credits (API key)"),
