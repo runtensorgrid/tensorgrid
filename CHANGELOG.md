@@ -2,6 +2,13 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.15.2] - 2026-12-04
+
+- Playground model-picker hover and selected rows keep full text contrast in both themes.
+- QGrid Lab columns are equal height; the left circuits list scrolls inside its rail.
+- Public copy on live surfaces no longer says "simulator". The Bell preset tag is "Bell pair decision".
+- The qflip-hw model page shows a real hardware example from live job job_LpVxqmXZU6hd (ibm_fez, answer Yes).
+
 ## [0.15.1] - 2026-12-04
 
 - The public QGrid catalog is IBM Quantum hardware only: qflip-hw, qgrid-qpu, qgrid-qdraw-hw, qgrid-optimize-hw, qgrid-energy-hw and qgrid-entangle-hw, all at an estimated 4.158 USDG per job. The Lab and MCP run_quantum_circuit default to hardware. There is no silent fallback to a simulator.

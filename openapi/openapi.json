@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.15.1",
+    "version": "0.15.2",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -2121,7 +2121,7 @@
         "tags": [
           "Outputs"
         ],
-        "summary": "QGrid, the quantum layer of TensorGrid (Quantum simulator · real hardware next): its tools and presets, QFlip first, with use case, parameters, model id and USDG price per job, plus limits and the gate list.",
+        "summary": "QGrid, the quantum layer of TensorGrid, on IBM Quantum hardware: its tools and presets, with use case, parameters, model id and USDG price per job, plus limits and the gate list.",
         "responses": {
           "200": {
             "description": "OK",
@@ -5576,7 +5576,7 @@
         "properties": {
           "backend": {
             "type": "string",
-            "description": "Quantum jobs only: \"simulator\" for qflip, qgrid-sim and qgrid-qasm, or the IBM device name (for example ibm_fez) for the hardware models (qflip-hw, qgrid-qpu, qgrid-qdraw-hw, qgrid-optimize-hw, qgrid-energy-hw, qgrid-entangle-hw). Committed to the receipt hash with qubits, shots, circuit_hash and result"
+            "description": "Quantum jobs only: the IBM device name (for example ibm_fez) for hardware models. Committed to the receipt hash with qubits, shots, circuit_hash and result"
           },
           "provider_job_id": {
             "type": "string",
@@ -5599,7 +5599,7 @@
           },
           "result": {
             "type": "object",
-            "description": "Quantum jobs only. qflip: flip, answer (the decision) and counts. qgrid-sim and qgrid-qasm: preset, answer and counts. Counts go on the receipt as [bits, count] pairs sorted by bits"
+            "description": "Quantum jobs only. flip or answer (the decision), preset and counts. Counts go on the receipt as [bits, count] pairs sorted by bits"
           },
           "usage": {
             "type": "object",
@@ -5748,7 +5748,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1024,
-            "description": "Quantum models (Quantum simulator · real hardware next): how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256. Hardware models (IBM Quantum): see the model's inputs for the default, up to 1,024"
+            "description": "Quantum models: how many times the circuit is measured. Hardware models (IBM Quantum): see the model's inputs for the default, up to 1,024"
           },
           "option_a": {
             "type": "string",
@@ -5775,31 +5775,31 @@
               "entangle",
               "custom"
             ],
-            "description": "qgrid-sim and qgrid-qpu (IBM Quantum hardware): bell, ghz (multi-party agreement), grover (quantum search), qrandom (fair pick), teleport (state transfer demo), bv, dj, qdraw, optimize, energy, entangle, custom (your own qasm). The application hardware models (qgrid-qdraw-hw, qgrid-optimize-hw, qgrid-energy-hw, qgrid-entangle-hw) fix their own preset"
+            "description": "qgrid-qpu (IBM Quantum hardware): bell, ghz (multi-party agreement), grover (quantum search), qrandom (fair pick), teleport (state transfer demo), bv, dj, qdraw, optimize, energy, entangle, custom (your own qasm). The application hardware models (qgrid-qdraw-hw, qgrid-optimize-hw, qgrid-energy-hw, qgrid-entangle-hw) fix their own preset"
           },
           "qubits": {
             "type": "integer",
             "minimum": 3,
             "maximum": 5,
-            "description": "qgrid-sim ghz"
+            "description": "ghz preset"
           },
           "marked": {
             "type": "integer",
             "minimum": 0,
             "maximum": 3,
-            "description": "qgrid-sim grover: hidden item"
+            "description": "grover: hidden item"
           },
           "range_min": {
             "type": "integer",
             "minimum": 0,
             "maximum": 1000000,
-            "description": "qgrid-sim qrandom"
+            "description": "qrandom"
           },
           "range_max": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1000000,
-            "description": "qgrid-sim qrandom (at most 65,536 numbers)"
+            "description": "qrandom (at most 65,536 numbers)"
           },
           "items": {
             "oneOf": [
@@ -5817,13 +5817,13 @@
                 }
               }
             ],
-            "description": "qgrid-sim qrandom: 2 to 16 items, as a JSON array or one per line (or comma separated)"
+            "description": "qrandom: 2 to 16 items, as a JSON array or one per line (or comma separated)"
           },
           "count": {
             "type": "integer",
             "minimum": 1,
             "maximum": 10,
-            "description": "qgrid-sim qrandom: distinct picks"
+            "description": "qrandom: distinct picks"
           },
           "state": {
             "enum": [
@@ -5834,12 +5834,12 @@
               "+i",
               "-i"
             ],
-            "description": "qgrid-sim teleport"
+            "description": "teleport"
           },
           "qasm": {
             "type": "string",
             "maxLength": 4000,
-            "description": "qgrid-qasm (simulator) or qgrid-qpu (IBM Quantum hardware; sent without a preset it runs as custom): OpenQASM 2, one qreg up to 8 qubits, up to 64 gates (h x y z s sdg t tdg rx ry rz cx cz swap ccx), measure last"
+            "description": "qgrid-qpu (IBM Quantum hardware; sent without a preset it runs as custom): OpenQASM 2, one qreg up to 8 qubits, up to 64 gates (h x y z s sdg t tdg rx ry rz cx cz swap ccx), measure last"
           },
           "secret": {
             "oneOf": [
@@ -6262,7 +6262,7 @@
           },
           "backend": {
             "type": "string",
-            "description": "Quantum jobs: simulator, or the IBM device name"
+            "description": "Quantum jobs: the IBM device name"
           },
           "provider_job_id": {
             "type": "string",

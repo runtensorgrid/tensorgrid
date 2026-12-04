@@ -488,7 +488,7 @@ Body `{"prompt":"..."}`. Runs one `flux-schnell` image at `square_hd`, paid by T
 
 ### `GET /api/v1/account/qgrid-trial`
 
-Status of the unlisted simulator-model trial. Works without sign-in (then `eligible` is `false`). These routes do not apply to the public IBM Quantum catalog. First 2 simulator runs free per wallet, then paid.
+Status of the unlisted-model trial. Works without sign-in (then `eligible` is `false`). These routes do not apply to the public IBM Quantum catalog.
 
 ```json
 { "enabled": true, "models": ["qflip", "qgrid-sim", "qgrid-qasm"], "max": 2, "used": 0, "left": 2, "used_at": null, "job_ids": [], "available_today": true, "eligible": true, "message": "First 2 QGrid runs free per wallet, then paid.", "rules": "First 2 QGrid runs free per wallet, then paid. Also limited to 2 per network per day, while the daily budget lasts. Paid by TensorGrid. The counter is kept on the server and cannot be reset from the client." }
