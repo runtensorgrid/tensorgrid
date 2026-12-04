@@ -2,11 +2,11 @@
 
 TensorGrid sells AI outputs at the model provider's list price, converted 1:1 to USDG, plus a 10% margin (`TENSORGRID_MARGIN_BPS`, 1000 on the public host). Every displayed price, quote and charge includes the margin. You always see the exact amount before you pay, and the amount you pay is the amount quoted.
 
-The live catalog is served at `GET /api/v1/models`. Prices were checked on **27 Nov 2026** against each model's public price page.
+The catalog is defined in [`config/models.json`](../config/models.json) and served at `GET /api/v1/models`. Prices were checked on **27 Nov 2026** against each model's public price and the provider's pricing page.
 
 ## How billing works
 
-- **Unit prices.** Each model has a billing unit: an image, a megapixel, a second of video or audio, 1,000 characters, a minute of input audio, a generation, or a text job (see Text models below).
+- **Unit prices.** Each model has a billing unit: an image, a megapixel, a second of video or audio, 1,000 characters, a minute of input audio, a generation, a text job (see Text models below), or a quantum flip (see Quantum below).
 - **Round up.** Usage is rounded up to whole units, the same way the provider bills. A 1024 x 1024 FLUX image is 1 megapixel. A 46 character text to speech request is billed as 1,000 characters.
 - **Measured, not declared.** Speech to text is priced on the real length of the audio file, which TensorGrid downloads and measures before quoting (mp3, wav, m4a, ogg, flac or webm, up to 60 MB).
 - **Optional extras are off.** Where a provider charges more for an optional feature (a background removal prompt, key terms in transcription, web search in image generation), TensorGrid does not send it, so the base price applies.
@@ -18,8 +18,8 @@ The table below shows list prices. What you pay is the list price plus the margi
 
 | Model id | Name | Provider | Task | Required inputs | List price (USDG) | Example at list price |
 |---|---|---|---|---|---|---|
-| `flux-schnell` | FLUX.1 [schnell] | Black Forest Labs | Text to image | `prompt` | 0.003 per megapixel | 0.003 for 1 image, square_hd |
-| `z-image-turbo` | Z-Image Turbo | Tongyi-MAI | Text to image | `prompt` | 0.005 per megapixel | 0.005 for 1 image, square_hd |
+| `flux-schnell` | FLUX.1 [schnell] | Black Forest Labs | Text to image | `prompt` | 0.003 per megapixel (every size is 1 MP or less, so 0.003 per image) | 0.003 for 1 image, square_hd |
+| `z-image-turbo` | Z-Image Turbo | Tongyi-MAI | Text to image | `prompt` | 0.005 per megapixel (every size is 1 MP or less, so 0.005 per image) | 0.005 for 1 image, square_hd |
 | `nano-banana` | Nano Banana | Google | Text to image | `prompt` | 0.0398 per image | 0.0398 for 1 image |
 | `nano-banana-2` | Nano Banana 2 | Google | Text to image | `prompt` | 0.08 per image (1K) | 0.08 for 1 image |
 | `nano-banana-pro` | Nano Banana Pro | Google | Text to image | `prompt` | 0.15 per image (1K) | 0.15 for 1 image |
@@ -38,23 +38,15 @@ The table below shows list prices. What you pay is the list price plus the margi
 | `ace-step-music` | ACE-Step | ACE Studio | Music | `prompt` | 0.0002 per second | 0.012 for 60 s |
 | `elevenlabs-scribe-v2` | ElevenLabs Scribe v2 | ElevenLabs | Speech to text | `audio_url` | 0.008 per minute of audio | 0.008 for up to 60 s |
 | `trellis-image-to-3d` | TRELLIS | Microsoft | Image to 3D | `image_url` | 0.02 per generation | 0.02 for 1 mesh |
-| `qflip` | QFlip: entangled decision (simulator) | TensorGrid | Fair draw between two options | `option_a`, `option_b`, `shots` (all optional) | 0.001 per draw (one flat price whatever the shots) | 0.001 for 1 draw |
-| `qgrid-sim` | QGrid Lab presets (simulator) | TensorGrid | Quantum circuit presets | `preset` and its inputs, `shots` (optional) | 0.002 per circuit job | 0.002 for 1 job |
-| `qgrid-qasm` | QGrid custom circuit (OpenQASM 2, simulator) | TensorGrid | Run your own quantum circuit | `qasm`, `shots` (optional) | 0.005 per circuit job | 0.005 for 1 job |
+| `qflip-hw` | QFlip on IBM Quantum | IBM Quantum | Fair draw between two options, on a real QPU | `option_a`, `option_b`, `shots` (optional) | 3.78 per job (estimate) | 3.78 for 1 job |
+| `qgrid-qpu` | QGrid on real hardware | IBM Quantum | Run a Lab preset or OpenQASM 2 on a real QPU | preset or `qasm`, `shots` | 3.78 per job (estimate) | 3.78 for 1 job |
+| `qgrid-qdraw-hw` | Hardware random draw | IBM Quantum | Measurement draw of 1 to 8 bits | `bits`, `shots` | 3.78 per job (estimate) | 3.78 for 1 job |
+| `qgrid-optimize-hw` | Small MaxCut (QAOA-style demo) | IBM Quantum | 2 to 4 node cycle cut demo | `nodes`, `gamma`, `beta`, `shots` | 3.78 per job (estimate) | 3.78 for 1 job |
+| `qgrid-energy-hw` | 2-qubit energy estimate demo | IBM Quantum | Teaching energy estimate, not production chemistry | `theta`, `phi`, `shots` | 3.78 per job (estimate) | 3.78 for 1 job |
+| `qgrid-entangle-hw` | Entanglement check (CHSH-style) | IBM Quantum | Four settings in one job; S can land either side of 2 | `shots` | 3.78 per job (estimate) | 3.78 for 1 job |
 | `amazon-ergo-1-0` | Amazon Ergo 1.0 | Amazon | Text generation | `prompt` | 0.016384 per job at the default 4,096 token output cap (fixed price, see Text models) | 0.016384 for a default job (0.018023 USDG with our margin) |
 
 Model names and trademarks belong to their owners. Categories for `GET /api/v1/models?category=`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`, `quantum`.
-
-## Text models
-
-`amazon-ergo-1-0` (Amazon Ergo 1.0) is an open-weights reasoning model for agents and coding. It is billed per job at a fixed price, worked out at the caps before you pay:
-
-- Input is priced at a 4,096 token cap (prompts are limited to 3,000 characters), at $1 per million tokens.
-- Output is priced at your `max_output_tokens` cap (4,096 to 8,192, default 4,096), at $3 per million tokens. This model reasons before answering, so the cap starts at 4,096. Reasoning tokens count toward the cap. Requests below 4,096 are rejected.
-- Then the usual margin is added. Example at list price: 4,096 in plus 4,096 out is 0.016384, which is **0.018023 USDG** with our 10% margin. With 8,192 out it is 0.028672 at list price, which is **0.03154 USDG** with the margin.
-- The quote is the exact total. It does not change with what the model really uses. The real token counts (`prompt_tokens`, `completion_tokens`, `reasoning_tokens`) are written on the job and committed to the receipt hash (the `usage` field).
-- Reasoning effort defaults to `low` (`low`, `medium` or `high`). Web search is off and cannot be turned on.
-- If the model returns no answer (for example, reasoning used the whole cap), the job fails and is refunded like any other failed job.
 
 ## Get a price
 
@@ -79,44 +71,55 @@ curl -s $B/api/v1/models/kling-2.5-turbo-pro-t2v | jq '.model.inputs[] | {name, 
 ## When a run fails
 
 - **Before payment** (input error, refusal, paid runs not open): nothing is charged.
-- **After payment, the model fails:** if a run you paid for fails, the payment goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`), with no receipt written. Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that move could not be made, the API answers `502 failed_refund_due` and `POST /api/v1/account/refunds` moves it to credits.
+- **After payment, the model fails:** no receipt is written and the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Use the credits for runs and GPUs, or ask to withdraw them to the same wallet.
 
 ## GPU prices are different
 
-GPU prices in `/api/v1/gpus` are **market data**, not TensorGrid prices: weekly hourly rates across providers from the weekly market price data (CC BY 4.0). Providers set the final cost when you provision. Launching GPUs through TensorGrid is not enabled yet.
+GPU prices in `/api/v1/gpus` are **market data**, not TensorGrid prices: weekly hourly rates across providers from weekly market price data (CC BY 4.0). Renting a GPU through TensorGrid costs the cloud price plus our 10% margin, billed per second from the moment the machine is ready.
 
-## Wrong price or missing model
+## Adding or changing a model
 
-[Open an issue](https://github.com/runtensorgrid/tensorgrid/issues/new/choose) with the provider's current price page linked.
+See [CONTRIBUTING.md#adding-a-model](../CONTRIBUTING.md#adding-a-model). Every price change needs a link to the provider's current price page in the pull request.
+
+## Text models
+
+`amazon-ergo-1-0` (Amazon Ergo 1.0) is an open-weights reasoning model for agents and coding. It is billed per job at a fixed price, worked out at the caps before you pay:
+
+- Input is priced at a 4,096 token cap (prompts are limited to 3,000 characters), at $1 per million tokens.
+- Output is priced at your `max_output_tokens` cap (4,096 to 8,192, default 4,096), at $3 per million tokens. This model reasons before answering, so the cap starts at 4,096. Reasoning tokens count toward the cap. Requests below 4,096 are rejected.
+- Then the usual margin is added. Example at list price: 4,096 in plus 4,096 out is 0.016384, which is **0.018023 USDG** with our 10% margin. With 8,192 out it is 0.028672 at list price, which is **0.03154 USDG** with the margin.
+- The quote is the exact total. It does not change with what the model really uses. The real token counts (`prompt_tokens`, `completion_tokens`, `reasoning_tokens`) are written on the job and committed to the receipt hash (the `usage` field).
+- Reasoning effort defaults to `low` (`low`, `medium` or `high`). Web search is off and cannot be turned on.
+- If the model returns no answer (for example, reasoning used the whole cap), the job fails and is refunded like any other failed job.
 
 ## Quantum: QGrid
 
-QGrid is the quantum layer of TensorGrid: quantum compute for AI agents. Paid per job. Receipt onchain. First 2 QGrid runs free per wallet, then paid. Its first tool is QFlip (`qflip`), and the presets and custom circuits are further QGrid tools. Pick a circuit, pay per job in USDG, get counts, a plain answer and a receipt anyone can recompute. The three simulator models (`qflip`, `qgrid-sim`, `qgrid-qasm`) run on our exact statevector simulator (Quantum simulator · real hardware next). Six IBM Quantum hardware catalog models (`qflip-hw`, `qgrid-qpu`, `qgrid-qdraw-hw`, `qgrid-optimize-hw`, `qgrid-energy-hw`, `qgrid-entangle-hw`) sit beside them and run on a real IBM QPU instead; see Real hardware below. Hardware list prices are estimates from IBM's official quick usage formula at 1,024 shots (2 + 0.00035 * shots seconds, times $96 per minute, rounded up to $3.78), plus our 10% margin (4.158 USDG). They are marked as estimates, not IBM's final invoice. Sources: https://www.ibm.com/quantum/products and https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/estimate-job-run-time, checked 2026-12-04.
+QGrid is the quantum layer of TensorGrid: quantum compute for AI agents, on IBM Quantum hardware. Paid per job. Receipt onchain. Pick a circuit, pay per job in USDG, get counts, a plain answer and a receipt anyone can recompute. Six catalog models run on a real IBM QPU: `qflip-hw`, `qgrid-qpu`, `qgrid-qdraw-hw`, `qgrid-optimize-hw`, `qgrid-energy-hw` and `qgrid-entangle-hw`. Hardware list prices are estimates from IBM's official quick usage formula at 1,024 shots (2 + 0.00035 * shots seconds, times $96 per minute, rounded up to $3.78), plus our 10% margin (4.158 USDG). They are marked as estimates, not IBM's final invoice. Sources: https://www.ibm.com/quantum/products and https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/estimate-job-run-time, checked 2026-12-04.
 
 | Model | What it is for | Inputs | Price with our 10% margin |
 |---|---|---|---|
-| `qflip` | Entangled decision: a fair draw between two options for raffles, giveaways, game outcomes, matchups and agent yes/no or A/B choices | `option_a`, `option_b` (send both or neither, default Yes and No), `shots` | 0.0011 USDG per draw |
-| `qgrid-sim` | Presets: `bell`, `ghz` (multi-party agreement), `grover` (quantum search), `qrandom` (fair pick from a list), `teleport` (state transfer demo) | `preset` plus its inputs, `shots` | 0.0022 USDG per circuit job |
-| `qgrid-qasm` | Your own OpenQASM 2 circuit | `qasm`, `shots` | 0.0055 USDG per circuit job |
+| `qflip-hw` | Entangled decision: a fair draw between two options for raffles, giveaways, game outcomes, matchups and agent yes/no or A/B choices, on a real QPU | `option_a`, `option_b` (send both or neither, default Yes and No), `shots` | 4.158 USDG per job (estimate) |
+| `qgrid-qpu` | Lab presets or your own OpenQASM 2 circuit, on a real QPU | `preset` plus its inputs, or `qasm`, plus `shots` | 4.158 USDG per job (estimate) |
+| `qgrid-qdraw-hw` | Measurement draw of 1 to 8 bits | `bits`, `shots` | 4.158 USDG per job (estimate) |
+| `qgrid-optimize-hw` | Small 2 to 4 node MaxCut demo (one-round QAOA-style) | `nodes`, `gamma`, `beta`, `shots` | 4.158 USDG per job (estimate) |
+| `qgrid-energy-hw` | Teaching energy estimate on a documented 2-qubit Hamiltonian | `theta`, `phi`, `shots` | 4.158 USDG per job (estimate) |
+| `qgrid-entangle-hw` | Entanglement check (CHSH-style). S can land either side of 2 | `shots` | 4.158 USDG per job (estimate) |
 
-- QFlip, entangled decision (`qflip`, the first QGrid tool): H on qubit 0, CX from qubit 0 to qubit 1, measure both. Every shot reads 00 or 11, never a mix. The first shot decides: 00 picks option A, 11 picks option B. Circuit hash of `qubits=2;h(0);cx(0,1);measure(0,1)` is fixed, so a receipt shows exactly what ran.
-- Multi-party agreement (`preset: "ghz"`, `qubits` 3 to 5): every qubit reads the same value in every shot. The answer reports the agreement rate.
-- Quantum search (`preset: "grover"`, `marked` 0 to 3): one Grover iteration on 2 qubits finds the marked item with probability 1 on the simulator, up from 25% for a blind guess. The answer reports the success rate and the amplification.
+Hardware jobs use the IBM Quantum Runtime Sampler. TensorGrid picks the online IBM device with the shortest queue, converts your circuit to the device's native gates and qubit layout, and sends it. Submit returns `queued`. Poll `GET /api/v1/jobs/{id}` (MCP: `get_job`) until `completed` or `failed`; a job waits up to 30 minutes by default, then it is cancelled and refunded. A failed or timed-out job is refunded. There is no silent fallback: if hardware is not configured on the host, the call returns 503 `hardware_not_configured` and a paid job is refunded to credits. The receipt `backend` field is the real device name (for example `ibm_fez`); `provider_job_id` is the IBM job id and is committed to the receipt hash. `qpu_seconds`, the QPU time IBM billed for the job, is shown next to the receipt (not part of the hash). Hardware results are noisy: expect a few percent of counts outside the ideal outcomes.
+
+- QFlip (`qflip-hw`): H on qubit 0, CX from qubit 0 to qubit 1, measure both. On ideal hardware every shot would read 00 or 11. On a real QPU a few shots can disagree; the decision uses the first agreeing outcome when that happens. 00 picks option A, 11 picks option B. Circuit hash of `qubits=2;h(0);cx(0,1);measure(0,1)` is fixed, so a receipt shows exactly what ran.
+- Multi-party agreement (`preset: "ghz"` on `qgrid-qpu`, `qubits` 3 to 5): the circuit aims for every qubit to read the same value. The answer reports the agreement rate.
+- Quantum search (`preset: "grover"`, `marked` 0 to 3): one Grover iteration on 2 qubits lifts the marked item. On hardware, noise means the result is not always certain. The answer reports the success rate.
 - Fair pick from a list (`preset: "qrandom"`): `items` (2 to 16 names, up to 48 characters each) or `range_min` and `range_max` (up to 65,536 numbers), plus `count` (1 to 10 distinct winners). Each draw uses the fewest qubits that cover the list (up to 8). Out-of-range draws are redrawn (rejection sampling), so every entry has the same chance.
-- State transfer demo (`preset: "teleport"`, `state` 0, 1, +, -, +i or -i): the state moves from qubit 0 to qubit 2 using entanglement and two classical bits. The corrections are applied as controlled gates, then the preparation is undone on qubit 2, so a perfect transfer reads 0 on the check bit. The answer reports the fidelity.
-- Your own circuit (`qgrid-qasm`): `OPENQASM 2.0;`, `include "qelib1.inc";`, one `qreg` and one `creg`, gates `h x y z s sdg t tdg rx ry rz cx cz swap ccx`, `barrier`, and `measure`. Angles can use numbers, `pi`, `+ - * /` and parentheses. Custom gate definitions, `if`, `reset` and gates after a measure are rejected with a 400 and the line number.
+- State transfer demo (`preset: "teleport"`, `state` 0, 1, +, -, +i or -i): the state moves from qubit 0 to qubit 2 using entanglement and two classical bits. The answer reports the fidelity.
+- Your own circuit (`qgrid-qpu` with `qasm`, or the Lab custom preset): `OPENQASM 2.0;`, `include "qelib1.inc";`, one `qreg` and one `creg`, gates `h x y z s sdg t tdg rx ry rz cx cz swap ccx`, `barrier`, and `measure`. Angles can use numbers, `pi`, `+ - * /` and parentheses. Custom gate definitions, `if`, `reset` and gates after a measure are rejected with a 400 and the line number.
 
-### Real hardware (IBM Quantum)
-
-Hardware jobs use the IBM Quantum Runtime Sampler. TensorGrid picks the online IBM device with the shortest queue, converts your circuit to the device's native gates and qubit layout, and sends it. Submit returns `queued`. Poll `GET /api/v1/jobs/{id}` (MCP: `get_job`) until `completed` or `failed`; a job waits up to 30 minutes by default, then it is cancelled and refunded. A failed or timed-out job is refunded. Hardware models have no free trial. There is no silent fallback to the simulator: if `QGRID_QPU_API_KEY` and `QGRID_QPU_INSTANCE` are not set, the call returns 503 `hardware_not_configured` and a paid job is refunded to credits. The receipt `backend` field is the real device name (for example `ibm_fez`); `provider_job_id` is the IBM job id and is committed to the receipt hash. `qpu_seconds`, the QPU time IBM billed for the job, is shown next to the receipt (not part of the hash). Hardware results are noisy: expect a few percent of counts outside the ideal outcomes.
-
-Application models (`qflip-hw`, `qgrid-qdraw-hw`, `qgrid-optimize-hw`, `qgrid-energy-hw`, `qgrid-entangle-hw`) are first-class catalog models. Textbook algorithms (Bernstein-Vazirani, Deutsch-Jozsa, and the existing GHZ, Grover, fair pick and teleport presets) stay Lab presets and also run on hardware through `qgrid-qpu`. New presets can be tried on the simulator (`qgrid-sim`) at the usual 0.0022 USDG price. Free trials apply only to `qflip`, `qgrid-sim` and `qgrid-qasm`.
+Textbook algorithms (Bernstein-Vazirani, Deutsch-Jozsa, and GHZ, Grover, fair pick and teleport) stay Lab presets and run on hardware through `qgrid-qpu`. Application models (`qflip-hw`, `qgrid-qdraw-hw`, `qgrid-optimize-hw`, `qgrid-energy-hw`, `qgrid-entangle-hw`) are first-class catalog models with a fixed preset.
 
 Honest limits: the random draw is a measurement, not certified randomness. The MaxCut job is a small 1-round demo, not a general optimizer. The energy job is a teaching estimate on a documented 2-qubit Hamiltonian (the YY term is not measured). CHSH S can land either side of 2 on noisy hardware.
 
-- Caps for every job: 8 qubits, 64 gates, 1,024 shots. Shots default to 1 for `qflip`, 256 for presets and custom circuits. Bits read c[n-1] ... c[0], the same order as Qiskit.
-- Sampling: exact probabilities from the statevector, each shot drawn with a cryptographic random integer.
-- Output: `answer`, `counts`, `qubits`, `shots`, `backend` (`simulator`, or the IBM device name for hardware models), `circuit_hash` (sha256 of the canonical circuit string), the label "Quantum simulator · real hardware next", and preset stats such as `success_rate`, `agreement_rate` or `fidelity`.
-- Receipt: `backend`, `qubits`, `shots`, `circuit_hash` and `result` (`preset`, `answer` and `counts` as `[bits, count]` pairs) are committed to the receipt hash, added only when present, so earlier receipts still verify the same way. `POST /api/v1/receipts/recompute` recomputes a leaf from its fields, and `GET /api/v1/receipts/verify/{leaf}` shows what ran.
+- Caps for every job: 8 qubits, 64 gates, 1,024 shots. Shots default to 256 on hardware models (QFlip included). Bits read c[n-1] ... c[0], the same order as Qiskit.
+- Output: `answer`, `counts`, `qubits`, `shots`, `backend` (the IBM device name), `circuit_hash` (sha256 of the canonical circuit string), `provider_job_id`, and preset stats such as `success_rate`, `agreement_rate` or `fidelity`.
+- Receipt: `backend`, `qubits`, `shots`, `circuit_hash` and `result` (`preset`, `answer` and `counts` as `[bits, count]` pairs) are committed to the receipt hash, added only when present, so earlier receipts still verify the same way. `provider_job_id` is committed too. `POST /api/v1/receipts/recompute` recomputes a leaf from its fields, and `GET /api/v1/receipts/verify/{leaf}` shows what ran.
 - Free before you pay: `GET /api/v1/quantum/presets` lists presets, prices and limits; `POST /api/v1/quantum/preview` parses a preset or a QASM circuit and returns the canonical circuit and its hash without running it.
-- Same flow as every model: `POST /api/v1/quote`, then x402 `exact` or credits, then run, then `GET /api/v1/receipts/{job_id}`. A job that fails is refunded like any other. MCP: `list_quantum_presets` and `run_quantum_circuit`.
+- Same flow as every model: `POST /api/v1/quote`, then x402 `exact` or credits, then run, then `GET /api/v1/receipts/{job_id}`. A job that fails is refunded like any other. MCP: `list_quantum_presets` and `run_quantum_circuit` (default target is hardware).
