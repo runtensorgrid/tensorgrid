@@ -1,6 +1,6 @@
 # MCP guide
 
-TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **24 tools, 4 resources and 2 prompts**, and it holds no keys.
+TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **29 tools on the hosted server (27 in the stdio package), 4 resources and 2 prompts**, and it holds no keys.
 
 - [Two ways to connect](#two-ways-to-connect)
 - [Client setup](#client-setup)
@@ -99,6 +99,11 @@ TENSORGRID_API_URL=https://api.tensorgrid.run node index.js --help
 | `check_token_holder` | Token balance and cashback tier (0 to 3) of any wallet on Robinhood Chain (read only) | `address` | none |
 | `list_quantum_presets` | QGrid tools and presets, including IBM Quantum hardware prices (estimates), plus whether hardware is configured | none | none |
 | `run_quantum_circuit` | Run a QGrid preset (`bell`, `ghz`, `grover`, `qrandom`, `teleport`, `bv`, `dj`, `qdraw`, `optimize`, `energy`, `entangle`) or OpenQASM 2 (`custom`). Default `target` is hardware, which uses the matching IBM Quantum catalog model. `dry_run: true` previews for free. Hardware jobs return `queued`; poll `get_job`. No silent fallback | `preset` | the user's wallet (x402) or credits (API key). Default target is hardware |
+| `quote_random_draw` | Free price and request hash for a random draw (pick, shuffle, dice, coin) | `mode`, plus `items` or `min` and `max` | none |
+| `random_draw` | Run a random draw on IBM Quantum hardware (default) or the simulator. Hardware draws return `queued`; poll `get_job` | `mode`, plus `items` or `min` and `max` | wallet (x402) or API key |
+| `verify_random_draw` | Public verify view of a draw by its receipt hash: request, bits, mapping, outcome, checks | `leaf` | none |
+| `quote_route` | Auto-route: compare the targets that fit a job and your limits, with exact prices and reasons | `job` | none |
+| `route_job` | Auto-route, then run the chosen target | `job` | wallet (x402) or API key |
 
 Read-only tools carry the MCP `readOnlyHint` annotation, so clients can auto-approve them and ask the user before the others.
 

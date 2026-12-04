@@ -321,6 +321,10 @@ Body: `quote_id` (or `quote_token`) and `authorization` plus `signature` (EIP-30
 | `410` | `quote_expired` |
 | `502` | The model failed after payment. If a run or GPU you paid for fails, the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that could not be done, the job is `failed_refund_due` and `POST /api/v1/account/refunds` moves it |
 
+## Random draws and auto-route
+
+`POST /api/v1/random/quote`, `POST /api/v1/random/draw`, `GET /api/v1/random/draws/{leaf}`, `POST /api/v1/route/quote` and `POST /api/v1/route/run` are described with request and response examples in [random-draws-and-routing.md](random-draws-and-routing.md). Paid calls use the same x402 flow (402 first, then `X-PAYMENT`) or credits (API key) as every other run.
+
 ## Jobs and receipts
 
 **Runs are private.** A job, its receipt and its output files open only for the wallet that paid (its signed-in session or API key) or with a **signed link**. A bare or guessed job id answers `404 not_found`, for x402 and credit runs alike, over HTTP and MCP.

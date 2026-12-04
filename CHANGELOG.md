@@ -2,6 +2,18 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.17.0] - 2026-12-05
+
+- Quantum random draws for apps. `POST /api/v1/random/quote` is free and returns the normalized request, its `request_hash` and the exact price per backend. `POST /api/v1/random/draw` runs one draw: `pick` (count winners with no repeats from 2 to 100 items or a number range), `shuffle` (a full order, up to 1,000 entries), `dice` and `coin`. Optional `client_seed`, `list_hash` (for range draws over your own list) and `label`. Backends: IBM Quantum hardware (`qgrid-draw-hw`, 8 qubits, 1,024 shots by default, 4.158 USDG per draw, estimate) or the simulator for tests (`qgrid-draw`, 0.0022 USDG, labelled as software random numbers). Paid with x402 or credits through the existing flow; hardware draws are queued and refunded if they fail or time out.
+- Every measured shot is kept in order (IBM Sampler per-shot samples). The published mapping v1 ([tensorgrid.run/assets/qdraw.js](https://tensorgrid.run/assets/qdraw.js), shared by the server and the browser): seed = sha256("tensorgrid-draw-v1|" + request_hash + "|" + bits), 32-bit words from sha256(seed + "|" + k), rejection sampling for an equal chance per entry, Fisher-Yates for pick and shuffle.
+- The receipt leaf of a draw also commits to `draw` (`request_hash`, `bits_hash`, `seed`, `outcome`). The field is added only for draws, so every earlier leaf stays valid.
+- Public verify: `GET /api/v1/random/draws/{leaf}` and the page `tensorgrid.run/draw?leaf=0x...` show the request, every bit, the mapping, the outcome, the device and IBM job id, and the anchor transaction, and recompute everything in the browser. No wallet, no job id. Finished draw jobs carry `links.draw_verify_url`.
+- Auto-route. `POST /api/v1/route/quote` takes a job (`quantum`, `model` or `gpu`) and constraints (`max_price_usdg`, `need_real_hardware`, `max_wait_seconds`) and returns `chosen` with `reasons`, `alternatives` with exact prices and why each was not picked, and the calls to run it. Only targets that run today are compared; real hardware is picked only when asked for, configured, and allowed by the max wait. `POST /api/v1/route/run` runs the pick through x402 or credits (GPU rentals are not started by route/run). The QGrid Lab has an Auto pick button that shows the pick and the reasons.
+- MCP: `quote_random_draw`, `random_draw`, `verify_random_draw`, `quote_route`, `route_job` (29 tools hosted, 27 in this package). The MCP package is 0.17.0.
+- Docs: new Quantum random draws and Auto-route sections with curl, JavaScript and MCP examples; OpenAPI, llms.txt, skill.md, README and the developers page updated. [`examples/solidity`](examples/solidity/) has a consumer contract example (not deployed, not audited).
+- Fix: the three QGrid cards on the landing page showed "? USDG" since the simulator ids left the public catalog. They now show the IBM Quantum hardware price, 4.158 USDG per job (estimate).
+- Catalog prices, caps and the 27 listed models are unchanged. The two draw models are reached through `/api/v1/random` and stay out of the catalog list.
+
 ## [0.16.0] - 2026-12-04
 
 - QGrid Lab in the Playground is live while you build. A free preview runs in your browser (not hardware; it costs nothing and does not use the free runs): step through the circuit with play, pause, back, next and speed while the current gate column lights up, with a Bloch sphere per qubit (entangled qubits show their reduced state and purity), probabilities before and after measurement, and a plain-words line for each step.

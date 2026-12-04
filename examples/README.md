@@ -55,3 +55,9 @@ Paid runs are operational on the public host, so the `usdg-transfer` clients spe
 | [`mcp-config/claude_desktop_config.json`](mcp-config/claude_desktop_config.json) | Claude Desktop, local stdio from `mcp/dist/index.js` after `npm install` |
 
 Claude Code: `claude mcp add --transport http tensorgrid https://mcp.tensorgrid.run/mcp`.
+
+## Solidity
+
+| File | What it is |
+|---|---|
+| [`solidity/QuantumDrawConsumer.sol`](solidity/QuantumDrawConsumer.sol) | Onchain consumer for a quantum random draw: commit the request hash, post the result with the receipt hash. **Example only, not deployed, not audited** (compiles with solc 0.8.24). See [`solidity/README.md`](solidity/README.md) |

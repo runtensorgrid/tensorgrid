@@ -54,7 +54,7 @@ const INPUTS = {
 };
 const pickInputs = (a: Args): Args => Object.fromEntries(Object.keys(INPUTS).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
 
-export const TOOL_NAMES: readonly string[] = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "stop_gpu_rental", "list_quantum_presets", "run_quantum_circuit"];
+export const TOOL_NAMES: readonly string[] = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "stop_gpu_rental", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job"];
 export const RESOURCE_URIS: readonly string[] = ["tensorgrid://status", "tensorgrid://models", "tensorgrid://openapi", "tensorgrid://x402"];
 export const PROMPT_NAMES: readonly string[] = ["generate_image_paid", "compare_gpu_prices"];
 
@@ -264,6 +264,8 @@ function registerCreditTools(server: McpServer, api: Api): void {
   }, async (a: Args) => out(await api("DELETE", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
 
   registerQuantumTools(server, api);
+  registerDrawTools(server, api);
+  registerRouteTools(server, api);
 }
 
 // QGrid, the quantum layer of TensorGrid: circuits on IBM Quantum hardware,
@@ -301,5 +303,101 @@ function registerQuantumTools(server: McpServer, api: Api): void {
     if (dry_run) return out(await api("POST", "/api/v1/quantum/preview", { body: { model, ...inputs } }));
     if (pay_with === "credits" || (!payer && !payment)) return out(await api("POST", "/api/v1/account/runs", { body: { model, ...inputs }, headers: idempotency_key ? { "idempotency-key": idempotency_key } : {} }));
     return payAndRun(api, { model, payer, quote_id, quote_token, idempotency_key, payment, ...inputs });
+  });
+}
+
+// Quantum random draws for apps (raffles, giveaways, game outcomes, reveal orders). 0.17.0.
+const DRAW = {
+  backend: z.enum(["hardware", "simulator"]).optional().default("hardware").describe("hardware: 8 qubits measured on IBM Quantum (price is an estimate). simulator: the same mapping on our simulator, software random numbers, for testing"),
+  mode: z.enum(["pick", "shuffle", "dice", "coin"]).optional().default("pick").describe("pick: count winners from items or a range, no repeats. shuffle: a full order (reveal order). dice: count rolls from min to max (default 1 to 6). coin: count flips"),
+  items: z.union([z.array(z.string().min(1).max(64)).min(2).max(100), z.string().max(3000)]).optional().describe("pick or shuffle: 2 to 100 entries (up to 64 characters each, 3,000 in total), as a list or one per line"),
+  count: z.number().int().min(1).max(100).optional().describe("pick: winners; dice: rolls; coin: flips. Default 1"),
+  min: z.number().int().min(0).optional().describe("range start for pick, shuffle or dice"),
+  max: z.number().int().min(1).optional().describe("range end for pick, shuffle (up to 1,000 entries) or dice"),
+  client_seed: z.string().max(128).optional().describe("optional text you choose (for example a future block hash); it goes into request_hash"),
+  list_hash: z.string().max(66).optional().describe("optional sha256 of your own entry list when you draw from a range"),
+  label: z.string().max(80).optional().describe("optional name shown on the public verify page"),
+  shots: z.number().int().min(32).max(1024).optional().describe("measurements of the 8-qubit circuit, default 1,024"),
+};
+const drawBody = (a: Args): Args => Object.fromEntries(["mode", "items", "count", "min", "max", "client_seed", "list_hash", "label", "shots"].filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
+function registerDrawTools(server: McpServer, api: Api): void {
+  server.registerTool("quote_random_draw", {
+    title: "Quote a random draw", annotations: { readOnlyHint: true, openWorldHint: true },
+    description: "Free price check for a random draw (pick winners, shuffle a reveal order, roll dice, flip coins). Returns the normalized request, its request_hash (publish it before the draw), and the exact USDG price for IBM Quantum hardware (estimate) and for the simulator. Nothing is charged.",
+    inputSchema: { ...DRAW },
+  }, async (a: Args) => out(await api("POST", "/api/v1/random/quote", { body: drawBody(a) })));
+
+  server.registerTool("random_draw", {
+    title: "Run a random draw", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    description: "Run a random draw for a raffle, giveaway, game outcome or NFT reveal order. 8 qubits are measured (1,024 shots by default) and the published SHA-256 mapping turns every measured bit plus the request_hash into the outcome. The result has draw.outcome, the bits, and a public verify link anyone can open. Hardware jobs return status queued; poll get_job until completed. Pays like pay_and_run (x402, two steps) or from credits (pay_with credits and an API key). Spends real USDG: show the price from quote_random_draw and get the user's OK first. Not certified randomness: the verify page shows exactly what can be checked.",
+    inputSchema: {
+      ...DRAW,
+      pay_with: z.enum(["x402", "credits"]).optional().describe("x402 (default when payer is set) or credits (API key on the MCP connection)"),
+      payer: addr.optional(), quote_id: z.string().optional(), quote_token: z.string().optional(),
+      idempotency_key: z.string().max(255).optional(),
+      payment: z.object({ scheme: z.enum(["exact"]).optional(), signature: z.string().optional(), authorization: AUTH.optional(), permit2612: PERMIT2612.optional(), permit2612_signature: z.string().optional() }).optional(),
+    },
+  }, async (a: Args) => {
+    const model = a.backend === "simulator" ? "qgrid-draw" : "qgrid-draw-hw";
+    const body = drawBody(a);
+    if (a.pay_with === "credits" || (!a.payer && !a.payment)) return out(await api("POST", "/api/v1/account/runs", { body: { model, ...body }, headers: a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {} }));
+    const headers: Record<string, string> = a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {};
+    if (a.payment) {
+      const p = a.payment;
+      const hdr = b64({ x402Version: 1, scheme: p.scheme || "exact", network: "eip155:4663", payload: { signature: p.signature, authorization: p.authorization, ...(p.permit2612 ? { permit2612: p.permit2612, permit2612_signature: p.permit2612_signature } : {}), quote_id: a.quote_id, quote_token: a.quote_token } });
+      return out(await api("POST", "/api/v1/random/draw", { headers: { "x-payment": hdr, ...headers } }));
+    }
+    const r = await api("POST", "/api/v1/random/draw", { body: { backend: a.backend || "hardware", payer: a.payer, ...body }, headers });
+    if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), then call random_draw again with quote_token and payment { authorization, signature }." } });
+    return out(r);
+  });
+
+  server.registerTool("verify_random_draw", {
+    title: "Verify a random draw", annotations: { readOnlyHint: true, openWorldHint: true },
+    description: "Public check of a finished draw by its receipt hash (leaf): the request, every measured bit, the mapping, the outcome, our recomputation (request_hash_matches, bits_hash_matches, outcome_matches), the IBM device and job id, and the Robinhood Chain anchor. Shows no wallet. Free.",
+    inputSchema: { leaf: z.string().regex(/^0x[0-9a-fA-F]{64}$/).describe("receipt hash of the draw job") },
+  }, async (a: Args) => out(await api("GET", `/api/v1/random/draws/${a.leaf}`)));
+}
+
+// Auto-route: one job plus limits; TensorGrid compares simulator, IBM Quantum hardware, AI models or live GPU offers by exact price. 0.17.0.
+const ROUTE_JOB = z.object({
+  type: z.enum(["quantum", "model", "gpu"]).optional().describe("quantum (qasm or preset), model (category or models plus inputs) or gpu (gpu name, minutes)"),
+  qasm: z.string().max(4000).optional(), preset: z.enum(["bell", "ghz", "grover", "qrandom", "teleport", "bv", "dj", "qdraw", "optimize", "energy", "entangle", "custom"]).optional(),
+  shots: z.number().int().min(1).max(1024).optional(),
+  category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d", "text"]).optional(), models: z.array(z.string()).max(30).optional(),
+  prompt: z.string().max(3000).optional(), text: z.string().max(5000).optional(), image_url: z.string().url().optional(), audio_url: z.string().url().optional(),
+  gpu: z.string().max(40).optional(), min_vram_gb: z.number().int().min(1).max(2048).optional(), num_gpus: z.number().int().min(1).max(16).optional(), minutes: z.number().int().min(1).max(1440).optional(),
+}).passthrough();
+const ROUTE_LIMITS = z.object({
+  max_price_usdg: z.union([z.string(), z.number()]).optional().describe("highest price you accept, e.g. \"0.5\""),
+  need_real_hardware: z.boolean().optional().describe("true: only IBM Quantum hardware; false: the simulator is fine"),
+  max_wait_seconds: z.number().int().min(1).optional().describe("longest wait you accept; real hardware needs at least the 30 minute job timeout"),
+}).optional();
+function registerRouteTools(server: McpServer, api: Api): void {
+  server.registerTool("quote_route", {
+    title: "Pick the target for a job", annotations: { readOnlyHint: true, openWorldHint: true },
+    description: "Send one job and your limits; TensorGrid compares the targets that run today (QGrid simulator, IBM Quantum hardware, catalog AI models, live GPU offers) with the exact USDG price of each, picks one, and says why. Returns chosen (with reasons), alternatives (with prices and why each was not picked) and how to run it. Free; nothing is charged.",
+    inputSchema: { job: ROUTE_JOB, constraints: ROUTE_LIMITS },
+  }, async (a: Args) => out(await api("POST", "/api/v1/route/quote", { body: { job: a.job, constraints: a.constraints || {} } })));
+
+  server.registerTool("route_job", {
+    title: "Route and run a job", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    description: "Same choice as quote_route, then runs the chosen target through the normal paid flow: credits (API key) in one call, or x402 in two steps like pay_and_run. GPU rentals are not started here (they need an SSH key; use rent_gpu_with_credits with the offer quote_route picked). Spends real USDG: show the chosen price from quote_route and get the user's OK first.",
+    inputSchema: {
+      job: ROUTE_JOB, constraints: ROUTE_LIMITS,
+      pay_with: z.enum(["x402", "credits"]).optional(), payer: addr.optional(), quote_id: z.string().optional(), quote_token: z.string().optional(), idempotency_key: z.string().max(255).optional(),
+      payment: z.object({ scheme: z.enum(["exact"]).optional(), signature: z.string().optional(), authorization: AUTH.optional(), permit2612: PERMIT2612.optional(), permit2612_signature: z.string().optional() }).optional(),
+    },
+  }, async (a: Args) => {
+    const headers: Record<string, string> = a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {};
+    if (a.payment) {
+      const p = a.payment;
+      const hdr = b64({ x402Version: 1, scheme: p.scheme || "exact", network: "eip155:4663", payload: { signature: p.signature, authorization: p.authorization, ...(p.permit2612 ? { permit2612: p.permit2612, permit2612_signature: p.permit2612_signature } : {}), quote_id: a.quote_id, quote_token: a.quote_token } });
+      return out(await api("POST", "/api/v1/route/run", { headers: { "x-payment": hdr, ...headers } }));
+    }
+    const body = { job: a.job, constraints: a.constraints || {}, ...(a.pay_with !== "credits" && a.payer ? { payer: a.payer } : {}) };
+    const r = await api("POST", "/api/v1/route/run", { body, headers });
+    if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), then call route_job again with quote_token and payment { authorization, signature }." } });
+    return out(r);
   });
 }

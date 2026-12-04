@@ -7,6 +7,7 @@ The same guides are published at [docs.tensorgrid.run](https://docs.tensorgrid.r
 | Call the API from code | [API reference](api-reference.md) |
 | Pay for a run from an agent or wallet | [x402 payments guide](x402.md) |
 | Use TensorGrid from Claude, Cursor, VS Code or another MCP client | [MCP guide](mcp.md) |
+| Run checkable random draws or let TensorGrid pick where a job runs | [Random draws and auto-route](random-draws-and-routing.md) |
 | Know what each model costs and how billing units work | [Models and pricing](models-and-pricing.md) |
 | Copy a ready client | [Examples](../examples/README.md) |
 | Get a quick answer | [FAQ](faq.md) |
