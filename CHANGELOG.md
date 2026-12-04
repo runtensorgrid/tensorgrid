@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.15.6] - 2026-12-04
+
+- The playground Download button now saves the file on one tap, including iOS Safari. It no longer opens the image in a new tab. `GET /api/v1/outputs/{job_id}/{n}?download=1` (or `dl=1`) returns `Content-Disposition: attachment; filename="tensorgrid-{job_id}-{n}.{ext}"`. Inline view, signatures and payer auth are unchanged. Video, audio, text and JSON outputs can be downloaded the same way.
+
 ## [0.15.5] - 2026-12-04
 
 - QGrid Lab in the Playground has a mode switch again: IBM Quantum hardware (default) and Simulator. Simulator uses the existing unlisted ids (qflip, qgrid-sim, qgrid-qasm) at $0.0011 / $0.0022 / $0.0055, with the first 2 runs free per wallet, then paid. Mode, price line, output and receipt are labelled so a simulator run is not confused with hardware. These models stay unlisted; the public catalog is still 27 models (21 AI + 6 quantum hardware).
