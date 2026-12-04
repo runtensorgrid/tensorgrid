@@ -2,6 +2,11 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.15.1] - 2026-12-04
+
+- The public QGrid catalog is IBM Quantum hardware only: qflip-hw, qgrid-qpu, qgrid-qdraw-hw, qgrid-optimize-hw, qgrid-energy-hw and qgrid-entangle-hw, all at an estimated 4.158 USDG per job. The Lab and MCP run_quantum_circuit default to hardware. There is no silent fallback to a simulator.
+- The three simulator models (qflip, qgrid-sim, qgrid-qasm) stay in the API so existing receipts, job lookups and explicit model ids keep working, but they are no longer listed in the public catalog, landing, docs or MCP model list. 27 models in 9 categories. Hosted MCP still has 24 tools (22 in this package).
+
 ## [0.15.0] - 2026-12-04
 
 - QGrid real hardware: IBM Quantum is the first adapter. Open Plan has no minimum deposit (free 10 minutes of QPU time per 28-day rolling window). Jobs are submitted to the IBM Runtime Sampler, then polled. There is no silent fallback to the simulator. If the key or instance is missing, the API returns 503 hardware_not_configured and a paid job is refunded to credits.

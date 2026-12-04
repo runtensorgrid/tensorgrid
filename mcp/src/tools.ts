@@ -100,7 +100,7 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("list_models", {
     title: "Output models and prices", annotations: ro,
-    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer: three simulator models and six IBM Quantum hardware catalog models) with their inputs, USDG price per output unit and an example request. Filter with category. Hardware prices are estimates from IBM official usage formulas plus our margin.",
+    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer: six IBM Quantum hardware catalog models) with their inputs, USDG price per output unit and an example request. Filter with category. Hardware prices are estimates from IBM official usage formulas plus our margin.",
     inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d", "text", "quantum"]).optional() },
   }, async (a) => out(await api("GET", "/api/v1/models" + qs({ category: a.category }))));
 
@@ -266,21 +266,21 @@ function registerCreditTools(server: McpServer, api: Api): void {
   registerQuantumTools(server, api);
 }
 
-// QGrid, the quantum layer of TensorGrid: circuits on an exact statevector simulator (Quantum simulator · real hardware next),
+// QGrid, the quantum layer of TensorGrid: circuits on IBM Quantum hardware,
 // paid per job, receipt onchain. QFlip (qflip) is the first QGrid tool.
 function registerQuantumTools(server: McpServer, api: Api): void {
   server.registerTool("list_quantum_presets", {
     title: "QGrid tools and presets", annotations: { readOnlyHint: true, openWorldHint: true },
-    description: "QGrid, the quantum layer of TensorGrid: lab presets and first-class catalog models. Simulator prices and IBM Quantum hardware prices are both listed (hardware prices are official IBM estimates plus our margin). Presets: bell (QFlip), ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle and custom (OpenQASM 2). Also returns whether hardware is configured on this host. Limits: 8 qubits, 64 gates, 1,024 shots. Read-only, free.",
+    description: "QGrid, the quantum layer of TensorGrid: IBM Quantum hardware lab presets and catalog models. Hardware prices are official IBM estimates plus our margin. Presets: bell (QFlip), ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle and custom (OpenQASM 2). Also returns whether hardware is configured on this host. Limits: 8 qubits, 64 gates, 1,024 shots. Read-only, free.",
     inputSchema: {},
   }, async () => out(await api("GET", "/api/v1/quantum/presets")));
 
   server.registerTool("run_quantum_circuit", {
     title: "Run a QGrid circuit", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    description: "Run one QGrid circuit and get counts, a plain-words answer and a receipt anyone can recompute. Default target is the exact statevector simulator (free trials apply). Set target to hardware to run on IBM Quantum via the matching first-class catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback to the simulator: if hardware is not configured the call returns 503 and a paid job is refunded. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. Pays like pay_and_run. Show the price from list_quantum_presets (simulator or hardware_price_usdc) and get the user's OK first. Trial is simulator only.",
+    description: "Run one QGrid circuit on IBM Quantum hardware and get counts, a plain-words answer and a receipt anyone can recompute. Default target is hardware via the matching catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback to a simulator: if hardware is not configured the call returns 503 and a paid job is refunded. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. Pays like pay_and_run. Show the price from list_quantum_presets (hardware_price_usdc) and get the user's OK first.",
     inputSchema: {
       preset: z.enum(["bell", "ghz", "grover", "qrandom", "teleport", "bv", "dj", "qdraw", "optimize", "energy", "entangle", "custom"]).describe("bell = qflip / qflip-hw, custom = qgrid-qasm or qgrid-qpu, application presets can use their own hardware model"),
-      target: z.enum(["simulator", "hardware"]).optional().describe("simulator (default) or hardware (IBM Quantum). Hardware prices are estimates. No silent simulator fallback."),
+      target: z.enum(["simulator", "hardware"]).optional().default("hardware").describe("hardware (default, IBM Quantum) or simulator (unlisted). Hardware prices are estimates. No silent simulator fallback."),
       option_a: INPUTS.option_a, option_b: INPUTS.option_b, qubits: INPUTS.qubits, marked: INPUTS.marked, range_min: INPUTS.range_min, range_max: INPUTS.range_max, items: INPUTS.items, count: INPUTS.count, state: INPUTS.state, qasm: INPUTS.qasm, shots: INPUTS.shots, secret: INPUTS.secret, oracle: INPUTS.oracle, bits: INPUTS.bits, nodes: INPUTS.nodes, gamma: INPUTS.gamma, beta: INPUTS.beta, theta: INPUTS.theta, phi: INPUTS.phi,
       dry_run: z.boolean().optional().describe("true: free preview of the canonical circuit and circuit_hash, nothing is run or paid"),
       pay_with: z.enum(["x402", "credits"]).optional().describe("x402 (default when payer is set) or credits (API key)"),
@@ -289,7 +289,7 @@ function registerQuantumTools(server: McpServer, api: Api): void {
       payment: z.object({ scheme: z.enum(["exact"]).optional(), signature: z.string().optional(), authorization: AUTH.optional(), permit2612: PERMIT2612.optional(), permit2612_signature: z.string().optional() }).optional(),
     },
   }, async (a: Args) => {
-    const hw = a.target === "hardware";
+    const hw = a.target !== "simulator";
     const HW_APP: Record<string, string> = { qdraw: "qgrid-qdraw-hw", optimize: "qgrid-optimize-hw", energy: "qgrid-energy-hw", entangle: "qgrid-entangle-hw" };
     const model = hw
       ? (a.preset === "bell" ? "qflip-hw" : (HW_APP[a.preset] || "qgrid-qpu"))

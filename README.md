@@ -23,9 +23,9 @@
 
 TensorGrid compares GPU prices across clouds and sells AI outputs (images, video, speech, text) priced per output. You pay in USDG, the dollar stablecoin, on Robinhood Chain (chain 4663), over the [x402](https://x402.org) HTTP payment protocol. There is no account and no API key: ask for a price, your own wallet pays, and the output comes back with a receipt.
 
-Amazon Ergo 1.0 is available on TensorGrid. It is a text model (`amazon-ergo-1-0`) with a fixed price per job: 0.018023 USDG at the 4,096 token output cap and 0.03154 USDG at 8,192. Prompts can be up to 3,000 characters, an empty answer is refunded, and the real token use is written on the receipt. It is one of 30 models in 9 categories (Text, Image generation, Image editing, Upscale and cutout, Video, Speech, music and sound, Speech to text, 3D, and QGrid quantum). See [Models and pricing](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/models-and-pricing.md#text-models).
+Amazon Ergo 1.0 is available on TensorGrid. It is a text model (`amazon-ergo-1-0`) with a fixed price per job: 0.018023 USDG at the 4,096 token output cap and 0.03154 USDG at 8,192. Prompts can be up to 3,000 characters, an empty answer is refunded, and the real token use is written on the receipt. It is one of 27 models in 9 categories (Text, Image generation, Image editing, Upscale and cutout, Video, Speech, music and sound, Speech to text, 3D, and QGrid quantum). See [Models and pricing](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/models-and-pricing.md#text-models).
 
-QGrid (category `quantum`) is the quantum layer of TensorGrid: quantum compute for AI agents. Paid per job. Receipt onchain. The three simulator models run on our exact statevector simulator (Quantum simulator · real hardware next). Six IBM Quantum hardware models (`qflip-hw`, `qgrid-qpu`, `qgrid-qdraw-hw`, `qgrid-optimize-hw`, `qgrid-energy-hw`, `qgrid-entangle-hw`) run the same circuits on a real IBM QPU instead: jobs return `queued`, you poll `get_job`, and the receipt names the device, the IBM job id and the QPU seconds. 4.158 USDG per job, an estimate marked as such. No free trial on hardware, no silent simulator fallback, a failed or timed-out job is refunded. The first QGrid tool is QFlip (`qflip`, 0.0011 USDG per draw), an entangled decision: a fair draw between two options for raffles, giveaways, matchups and agent yes/no or A/B choices. More QGrid tools: `qgrid-sim` presets (multi-party agreement, quantum search, fair pick from a list, state transfer demo; 0.0022 USDG per job) and `qgrid-qasm` for your own OpenQASM 2 circuit (0.0055 USDG per job). The receipt hash commits to backend, qubits, shots, circuit hash and result, so anyone can recompute it.
+QGrid (category `quantum`) is the quantum layer of TensorGrid: quantum compute for AI agents, on IBM Quantum hardware. Paid per job. Receipt onchain. Six catalog models (`qflip-hw`, `qgrid-qpu`, `qgrid-qdraw-hw`, `qgrid-optimize-hw`, `qgrid-energy-hw`, `qgrid-entangle-hw`) run on a real IBM QPU: jobs return `queued`, you poll `get_job`, and the receipt names the device, the IBM job id and the QPU seconds. 4.158 USDG per job, an estimate marked as such. No silent fallback, a failed or timed-out job is refunded. The first QGrid tool is QFlip (`qflip-hw`), an entangled decision: a fair draw between two options for raffles, giveaways, matchups and agent yes/no or A/B choices. More tools run as Lab presets on `qgrid-qpu` (including your own OpenQASM 2 circuit, up to 8 qubits, 64 gates and 1,024 shots) and as application models. The receipt hash commits to backend, qubits, shots, circuit hash and result, so anyone can recompute it.
 
 This repository has what you need to use TensorGrid from your code or your AI agent: the MCP server, examples, docs and the OpenAPI spec.
 
@@ -115,7 +115,7 @@ Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.15.0:
+`GET /api/v1/status` always shows the current state. As of version 0.15.1:
 
 | Part | State |
 |---|---|

@@ -54,7 +54,7 @@ From npm, once the package is published (scheduled):
 | `get_service_status` | The state of each part right now. Call it first | none |
 | `list_gpu_prices` | GPU price ranges across clouds (weekly market price data, CC BY 4.0), paged | none |
 | `list_gpu_offers` | Live on-demand GPU offers, filter by GPU and max price, paged, with our rate | none |
-| `list_models` | Model catalog (30 models, optional category filter, including `text` and `quantum`) with inputs and USDG prices | none |
+| `list_models` | Model catalog (27 models, optional category filter, including `text` and `quantum`) with inputs and USDG prices | none |
 | `get_quote` | Price and policy check for one output. Pass the model's inputs (prompt, text, image_url, ...) | none, no cap effect |
 | `get_quote_status` | One quote's status and checks | none |
 | `check_spend_policy` | Payer's spend rules, and whether an amount fits where known | none |
