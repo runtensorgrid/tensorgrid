@@ -34,9 +34,17 @@ const INPUTS = {
   aspect_ratio: z.string().optional(), duration: z.union([z.string(), z.number()]).optional().describe("video '5' or '10'; sound 1-22; music 5-240 seconds"),
   max_output_tokens: z.number().int().min(4096).max(8192).optional().describe("text models (amazon-ergo-1-0): output cap in tokens, including reasoning. This model reasons before answering, so the cap starts at 4,096. The price is fixed at this cap. Default 4096"),
   reasoning_effort: z.enum(["low", "medium", "high"]).optional().describe("text models: default low"),
-  shots: z.number().int().min(1).max(1024).optional().describe("QGrid quantum models (simulator): how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256"),
+  shots: z.number().int().min(1).max(1024).optional().describe("quantum models: how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256, hardware models typically 256 or 1,024"),
   option_a: z.string().max(40).optional().describe("qflip: name of the 00 outcome, e.g. 'yes' or 'Team Red' (send both options or neither)"), option_b: z.string().max(40).optional().describe("qflip: name of the 11 outcome"),
-  preset: z.enum(["ghz", "grover", "qrandom", "teleport"]).optional().describe("qgrid-sim: ghz (multi-party agreement), grover (quantum search), qrandom (fair pick), teleport (state transfer demo)"),
+  preset: z.enum(["ghz", "grover", "qrandom", "teleport", "bv", "dj", "qdraw", "optimize", "energy", "entangle"]).optional().describe("qgrid-sim or qgrid-qpu: ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle"),
+  secret: z.union([z.string().max(8), z.number().int().min(1).max(127)]).optional().describe("bv: hidden bit string as bits (e.g. 101) or as an integer 1-127"),
+  oracle: z.enum(["constant", "balanced"]).optional().describe("dj: constant or balanced oracle"),
+  bits: z.number().int().min(1).max(8).optional().describe("qdraw: how many random bits to draw, 1 to 8"),
+  nodes: z.number().int().min(2).max(4).optional().describe("optimize: 2, 3 or 4 cycle nodes"),
+  gamma: z.union([z.string(), z.number()]).optional().describe("optimize: QAOA gamma angle"),
+  beta: z.union([z.string(), z.number()]).optional().describe("optimize: QAOA beta angle"),
+  theta: z.union([z.string(), z.number()]).optional().describe("energy: first ansatz angle"),
+  phi: z.union([z.string(), z.number()]).optional().describe("energy: second ansatz angle"),
   qubits: z.number().int().min(3).max(5).optional().describe("qgrid-sim ghz: 3 to 5 qubits"), marked: z.number().int().min(0).max(3).optional().describe("qgrid-sim grover: hidden item 0 to 3"),
   range_min: z.number().int().min(0).max(1000000).optional().describe("qgrid-sim qrandom: lowest number"), range_max: z.number().int().min(1).max(1000000).optional().describe("qgrid-sim qrandom: highest number (at most 65,536 numbers)"),
   items: z.union([z.string().max(1000), z.array(z.string().min(1).max(48)).min(2).max(16)]).optional().describe("qgrid-sim qrandom: 2 to 16 items, as a list or one per line"), count: z.number().int().min(1).max(10).optional().describe("qgrid-sim qrandom: distinct picks, 1 to 10"),
@@ -51,12 +59,12 @@ export const RESOURCE_URIS: readonly string[] = ["tensorgrid://status", "tensorg
 export const PROMPT_NAMES: readonly string[] = ["generate_image_paid", "compare_gpu_prices"];
 
 // x402 in two calls, shared by pay_and_run and run_quantum_circuit.
-const QUANTUM_MODELS = ["qflip", "qgrid-sim", "qgrid-qasm"];
+const QUANTUM_MODELS = ["qflip", "qgrid-sim", "qgrid-qasm", "qflip-hw", "qgrid-qpu", "qgrid-qdraw-hw", "qgrid-optimize-hw", "qgrid-energy-hw", "qgrid-entangle-hw"];
 async function payAndRun(api: Api, a: Args): Promise<ReturnType<typeof out>> {
     const path = `/api/v1/x402/${encodeURIComponent(a.model || "flux-schnell")}`;
   if (!a.payment) {
     // QGrid models need no input (every input has a default), so a payer alone is a valid step 1.
-    if (!a.payer || (!Object.keys(pickInputs(a)).length && !QUANTUM_MODELS.includes(a.model))) return out({ status: 400, body: { error: "payer_and_inputs_required_for_step_1", message: "Step 1 needs payer plus the model's inputs (see list_models). qflip needs only payer." } });
+    if (!a.payer || (!Object.keys(pickInputs(a)).length && !QUANTUM_MODELS.includes(a.model))) return out({ status: 400, body: { error: "payer_and_inputs_required_for_step_1", message: "Step 1 needs payer plus the model's inputs (see list_models). Quantum models need only payer." } });
     const r = await api("POST", path, { body: { payer: a.payer, ...pickInputs(a) } });
     if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), or send the USDG transfer, then call pay_and_run again with quote_token and payment." } });
     return out(r);
@@ -92,7 +100,7 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("list_models", {
     title: "Output models and prices", annotations: ro,
-    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer, on a Quantum simulator · real hardware next: qflip (QFlip, the first QGrid tool, an entangled decision), qgrid-sim presets, qgrid-qasm custom circuits) with their inputs, USDG price per output unit and an example request. Filter with category.",
+    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer: three simulator models and six IBM Quantum hardware catalog models) with their inputs, USDG price per output unit and an example request. Filter with category. Hardware prices are estimates from IBM official usage formulas plus our margin.",
     inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d", "text", "quantum"]).optional() },
   }, async (a) => out(await api("GET", "/api/v1/models" + qs({ category: a.category }))));
 
@@ -171,7 +179,7 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("get_job", {
     title: "Get job", annotations: ro,
-    description: "Status, steps (checks, payment, output) and output of one job.",
+    description: "Status, steps (checks, payment, output) and output of one job. For IBM Quantum jobs, poll this while status is queued or running; the receipt is written when the job completes.",
     inputSchema: { job_id: z.string() },
   }, async (a) => out(await api("GET", `/api/v1/jobs/${encodeURIComponent(a.job_id)}`)));
 
@@ -263,16 +271,17 @@ function registerCreditTools(server: McpServer, api: Api): void {
 function registerQuantumTools(server: McpServer, api: Api): void {
   server.registerTool("list_quantum_presets", {
     title: "QGrid tools and presets", annotations: { readOnlyHint: true, openWorldHint: true },
-    description: "QGrid, the quantum layer of TensorGrid (Quantum simulator · real hardware next): its tools and presets. bell is QFlip, the first QGrid tool (entangled decision, a fair A/B or yes/no draw), ghz (multi-party agreement), grover (quantum search), qrandom (fair pick from a range or list), teleport (state transfer demo) and custom (your own OpenQASM 2). Each with its use case, parameters, model id and USDG price per job, plus limits (8 qubits, 64 gates, 1,024 shots).",
+    description: "QGrid, the quantum layer of TensorGrid: lab presets and first-class catalog models. Simulator prices and IBM Quantum hardware prices are both listed (hardware prices are official IBM estimates plus our margin). Presets: bell (QFlip), ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle and custom (OpenQASM 2). Also returns whether hardware is configured on this host. Limits: 8 qubits, 64 gates, 1,024 shots. Read-only, free.",
     inputSchema: {},
   }, async () => out(await api("GET", "/api/v1/quantum/presets")));
 
   server.registerTool("run_quantum_circuit", {
-    title: "Run a QGrid circuit (simulator)", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    description: "Run one QGrid circuit on TensorGrid's exact statevector simulator (Quantum simulator · real hardware next) and get counts, a plain-words answer and a receipt anyone can recompute. Pick preset bell (QFlip, the first QGrid tool: an entangled decision between option_a and option_b), ghz (qubits 3-5), grover (marked 0-3), qrandom (range_min/range_max or items, count), teleport (state) or custom (qasm). dry_run: true previews the circuit for free. Pays like pay_and_run: with payer and no payment you get the 402 to sign, then call again with payment. pay_with credits uses the API key. Always tell the user it ran on a simulator.",
+    title: "Run a QGrid circuit", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    description: "Run one QGrid circuit and get counts, a plain-words answer and a receipt anyone can recompute. Default target is the exact statevector simulator (free trials apply). Set target to hardware to run on IBM Quantum via the matching first-class catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback to the simulator: if hardware is not configured the call returns 503 and a paid job is refunded. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. Pays like pay_and_run. Show the price from list_quantum_presets (simulator or hardware_price_usdc) and get the user's OK first. Trial is simulator only.",
     inputSchema: {
-      preset: z.enum(["bell", "ghz", "grover", "qrandom", "teleport", "custom"]).describe("bell = qflip, custom = qgrid-qasm, the rest = qgrid-sim"),
-      option_a: INPUTS.option_a, option_b: INPUTS.option_b, qubits: INPUTS.qubits, marked: INPUTS.marked, range_min: INPUTS.range_min, range_max: INPUTS.range_max, items: INPUTS.items, count: INPUTS.count, state: INPUTS.state, qasm: INPUTS.qasm, shots: INPUTS.shots,
+      preset: z.enum(["bell", "ghz", "grover", "qrandom", "teleport", "bv", "dj", "qdraw", "optimize", "energy", "entangle", "custom"]).describe("bell = qflip / qflip-hw, custom = qgrid-qasm or qgrid-qpu, application presets can use their own hardware model"),
+      target: z.enum(["simulator", "hardware"]).optional().describe("simulator (default) or hardware (IBM Quantum). Hardware prices are estimates. No silent simulator fallback."),
+      option_a: INPUTS.option_a, option_b: INPUTS.option_b, qubits: INPUTS.qubits, marked: INPUTS.marked, range_min: INPUTS.range_min, range_max: INPUTS.range_max, items: INPUTS.items, count: INPUTS.count, state: INPUTS.state, qasm: INPUTS.qasm, shots: INPUTS.shots, secret: INPUTS.secret, oracle: INPUTS.oracle, bits: INPUTS.bits, nodes: INPUTS.nodes, gamma: INPUTS.gamma, beta: INPUTS.beta, theta: INPUTS.theta, phi: INPUTS.phi,
       dry_run: z.boolean().optional().describe("true: free preview of the canonical circuit and circuit_hash, nothing is run or paid"),
       pay_with: z.enum(["x402", "credits"]).optional().describe("x402 (default when payer is set) or credits (API key)"),
       payer: addr.optional(), quote_id: z.string().optional(), quote_token: z.string().optional(),
@@ -280,10 +289,15 @@ function registerQuantumTools(server: McpServer, api: Api): void {
       payment: z.object({ scheme: z.enum(["exact"]).optional(), signature: z.string().optional(), authorization: AUTH.optional(), permit2612: PERMIT2612.optional(), permit2612_signature: z.string().optional() }).optional(),
     },
   }, async (a: Args) => {
-    const model = a.preset === "bell" ? "qflip" : a.preset === "custom" ? "qgrid-qasm" : "qgrid-sim";
-    if (model === "qgrid-qasm" && !a.qasm && !a.payment) return out({ status: 400, body: { error: "missing_input", field: "qasm", message: "preset custom needs qasm (OpenQASM 2)." } });
-    const { preset, dry_run, pay_with, payer, quote_id, quote_token, idempotency_key, payment, ...rest } = a;
-    const inputs = { ...pickInputs(rest), ...(model === "qgrid-sim" ? { preset } : {}) };
+    const hw = a.target === "hardware";
+    const HW_APP: Record<string, string> = { qdraw: "qgrid-qdraw-hw", optimize: "qgrid-optimize-hw", energy: "qgrid-energy-hw", entangle: "qgrid-entangle-hw" };
+    const model = hw
+      ? (a.preset === "bell" ? "qflip-hw" : (HW_APP[a.preset] || "qgrid-qpu"))
+      : (a.preset === "bell" ? "qflip" : a.preset === "custom" ? "qgrid-qasm" : "qgrid-sim");
+    if ((a.preset === "custom") && !a.qasm && !a.payment && !a.dry_run) return out({ status: 400, body: { error: "missing_input", field: "qasm", message: "preset custom needs qasm (OpenQASM 2)." } });
+    const { preset, dry_run, pay_with, payer, quote_id, quote_token, idempotency_key, payment, target, ...rest } = a;
+    const usesPreset = model === "qgrid-sim" || model === "qgrid-qpu";
+    const inputs = { ...pickInputs(rest), ...(usesPreset && (preset !== "custom" || model === "qgrid-qpu") ? { preset } : {}) };
     if (dry_run) return out(await api("POST", "/api/v1/quantum/preview", { body: { model, ...inputs } }));
     if (pay_with === "credits" || (!payer && !payment)) return out(await api("POST", "/api/v1/account/runs", { body: { model, ...inputs }, headers: idempotency_key ? { "idempotency-key": idempotency_key } : {} }));
     return payAndRun(api, { model, payer, quote_id, quote_token, idempotency_key, payment, ...inputs });
