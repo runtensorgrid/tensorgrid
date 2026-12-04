@@ -2097,7 +2097,7 @@
         "tags": [
           "Outputs"
         ],
-        "summary": "QGrid, the quantum layer of TensorGrid (quantum simulator · real hardware next): its tools and presets, QFlip first, with use case, parameters, model id and USDG price per job, plus limits and the gate list.",
+        "summary": "QGrid, the quantum layer of TensorGrid (Quantum simulator · real hardware next): its tools and presets, QFlip first, with use case, parameters, model id and USDG price per job, plus limits and the gate list.",
         "responses": {
           "200": {
             "description": "OK",
@@ -5596,7 +5596,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1024,
-            "description": "Quantum models (quantum simulator · real hardware next): how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256"
+            "description": "Quantum models (Quantum simulator · real hardware next): how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256"
           },
           "option_a": {
             "type": "string",

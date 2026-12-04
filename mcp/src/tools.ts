@@ -92,7 +92,7 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("list_models", {
     title: "Output models and prices", annotations: ro,
-    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer, on a quantum simulator · real hardware next: qflip (QFlip, the first QGrid tool, an entangled decision), qgrid-sim presets, qgrid-qasm custom circuits) with their inputs, USDG price per output unit and an example request. Filter with category.",
+    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer, on a Quantum simulator · real hardware next: qflip (QFlip, the first QGrid tool, an entangled decision), qgrid-sim presets, qgrid-qasm custom circuits) with their inputs, USDG price per output unit and an example request. Filter with category.",
     inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d", "text", "quantum"]).optional() },
   }, async (a) => out(await api("GET", "/api/v1/models" + qs({ category: a.category }))));
 
@@ -258,18 +258,18 @@ function registerCreditTools(server: McpServer, api: Api): void {
   registerQuantumTools(server, api);
 }
 
-// QGrid, the quantum layer of TensorGrid: circuits on an exact statevector simulator (quantum simulator · real hardware next),
+// QGrid, the quantum layer of TensorGrid: circuits on an exact statevector simulator (Quantum simulator · real hardware next),
 // paid per job, receipt onchain. QFlip (qflip) is the first QGrid tool.
 function registerQuantumTools(server: McpServer, api: Api): void {
   server.registerTool("list_quantum_presets", {
     title: "QGrid tools and presets", annotations: { readOnlyHint: true, openWorldHint: true },
-    description: "QGrid, the quantum layer of TensorGrid (quantum simulator · real hardware next): its tools and presets. bell is QFlip, the first QGrid tool (entangled decision, a fair A/B or yes/no draw), ghz (multi-party agreement), grover (quantum search), qrandom (fair pick from a range or list), teleport (state transfer demo) and custom (your own OpenQASM 2). Each with its use case, parameters, model id and USDG price per job, plus limits (8 qubits, 64 gates, 1,024 shots).",
+    description: "QGrid, the quantum layer of TensorGrid (Quantum simulator · real hardware next): its tools and presets. bell is QFlip, the first QGrid tool (entangled decision, a fair A/B or yes/no draw), ghz (multi-party agreement), grover (quantum search), qrandom (fair pick from a range or list), teleport (state transfer demo) and custom (your own OpenQASM 2). Each with its use case, parameters, model id and USDG price per job, plus limits (8 qubits, 64 gates, 1,024 shots).",
     inputSchema: {},
   }, async () => out(await api("GET", "/api/v1/quantum/presets")));
 
   server.registerTool("run_quantum_circuit", {
     title: "Run a QGrid circuit (simulator)", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    description: "Run one QGrid circuit on TensorGrid's exact statevector simulator (quantum simulator · real hardware next) and get counts, a plain-words answer and a receipt anyone can recompute. Pick preset bell (QFlip, the first QGrid tool: an entangled decision between option_a and option_b), ghz (qubits 3-5), grover (marked 0-3), qrandom (range_min/range_max or items, count), teleport (state) or custom (qasm). dry_run: true previews the circuit for free. Pays like pay_and_run: with payer and no payment you get the 402 to sign, then call again with payment. pay_with credits uses the API key. Always tell the user it ran on a simulator.",
+    description: "Run one QGrid circuit on TensorGrid's exact statevector simulator (Quantum simulator · real hardware next) and get counts, a plain-words answer and a receipt anyone can recompute. Pick preset bell (QFlip, the first QGrid tool: an entangled decision between option_a and option_b), ghz (qubits 3-5), grover (marked 0-3), qrandom (range_min/range_max or items, count), teleport (state) or custom (qasm). dry_run: true previews the circuit for free. Pays like pay_and_run: with payer and no payment you get the 402 to sign, then call again with payment. pay_with credits uses the API key. Always tell the user it ran on a simulator.",
     inputSchema: {
       preset: z.enum(["bell", "ghz", "grover", "qrandom", "teleport", "custom"]).describe("bell = qflip, custom = qgrid-qasm, the rest = qgrid-sim"),
       option_a: INPUTS.option_a, option_b: INPUTS.option_b, qubits: INPUTS.qubits, marked: INPUTS.marked, range_min: INPUTS.range_min, range_max: INPUTS.range_max, items: INPUTS.items, count: INPUTS.count, state: INPUTS.state, qasm: INPUTS.qasm, shots: INPUTS.shots,

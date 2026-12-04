@@ -23,7 +23,7 @@
 
 TensorGrid compares GPU prices across clouds and sells AI outputs (images, video, speech, text) priced per output. You pay in USDG, the dollar stablecoin, on Robinhood Chain (chain 4663), over the [x402](https://x402.org) HTTP payment protocol. There is no account and no API key: ask for a price, your own wallet pays, and the output comes back with a receipt.
 
-Amazon Ergo 1.0 is available on TensorGrid. It is a text model (`amazon-ergo-1-0`) with a fixed price per job: 0.018023 USDG at the 4,096 token output cap and 0.03154 USDG at 8,192. Prompts can be up to 3,000 characters, an empty answer is refunded, and the real token use is written on the receipt. It is one of 21 models in 8 categories (Text, Image generation, Image editing, Upscale and cutout, Video, Speech, music and sound, Speech to text, 3D). See [Models and pricing](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/models-and-pricing.md#text-models).
+Amazon Ergo 1.0 is available on TensorGrid. It is a text model (`amazon-ergo-1-0`) with a fixed price per job: 0.018023 USDG at the 4,096 token output cap and 0.03154 USDG at 8,192. Prompts can be up to 3,000 characters, an empty answer is refunded, and the real token use is written on the receipt. It is one of 24 models in 9 categories (Text, Image generation, Image editing, Upscale and cutout, Video, Speech, music and sound, Speech to text, 3D, and QGrid quantum). See [Models and pricing](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/models-and-pricing.md#text-models).
 
 QGrid (category `quantum`) is the quantum layer of TensorGrid: quantum compute for AI agents. Paid per job. Receipt onchain. Every job runs on our exact statevector simulator. Quantum simulator · real hardware next. The first QGrid tool is QFlip (`qflip`, 0.0011 USDG per draw), an entangled decision: a fair draw between two options for raffles, giveaways, matchups and agent yes/no or A/B choices. More QGrid tools: `qgrid-sim` presets (multi-party agreement, quantum search, fair pick from a list, state transfer demo; 0.0022 USDG per job) and `qgrid-qasm` for your own OpenQASM 2 circuit (0.0055 USDG per job). The receipt hash commits to backend, qubits, shots, circuit hash and result, so anyone can recompute it.
 
@@ -115,7 +115,7 @@ Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.13.3:
+`GET /api/v1/status` always shows the current state. As of version 0.14.0:
 
 | Part | State |
 |---|---|
