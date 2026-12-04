@@ -11,6 +11,7 @@ Changes to the TensorGrid API, the MCP server and the examples. The API version 
 - New endpoints `GET /api/v1/quantum/presets`, `POST /api/v1/quantum/preview` and `POST /api/v1/receipts/recompute`. New MCP tools `list_quantum_presets` and `run_quantum_circuit` (24 tools hosted, 22 in this package).
 - 24 models in 9 categories.
 - Docs fix: the EIP-712 domain name is `Global Dollar` (version `1`), not `USDG`.
+- Docs and directory listings: LobeHub manifest and MCP server.json are on 0.14.0, the README count is 24 models in 9 categories including QGrid, cloud wording no longer uses a hard-coded count, and the QGrid label is capitalised as Quantum simulator · real hardware next in OpenAPI and MCP tool text.
 
 ## [0.13.3] - 2026-12-03
 

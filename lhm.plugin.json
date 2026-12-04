@@ -3,7 +3,7 @@
   "authorUrl": "https://github.com/runtensorgrid",
   "category": "tools",
   "cloudEndpoint": "https://mcp.tensorgrid.run/mcp",
-  "description": "GPU price comparison across 46 clouds, per-second GPU rental and pay-per-output AI models, paid in USDG over x402.",
+  "description": "GPU price comparison across clouds, per-second GPU rental and pay-per-output AI models, paid in USDG over x402.",
   "homepage": "https://tensorgrid.run",
   "icon": "https://tensorgrid.run/assets/apple-touch-icon.png",
   "identifier": "tensorgrid",
@@ -1071,5 +1071,5 @@
       }
     }
   ],
-  "version": "0.13.3"
+  "version": "0.14.0"
 }
