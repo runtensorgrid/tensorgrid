@@ -2,6 +2,17 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.15.0] - 2026-12-04
+
+- QGrid real hardware: IBM Quantum is the first adapter. Open Plan has no minimum deposit (free 10 minutes of QPU time per 28-day rolling window). Jobs are submitted to the IBM Runtime Sampler, then polled. There is no silent fallback to the simulator. If the key or instance is missing, the API returns 503 hardware_not_configured and a paid job is refunded to credits.
+- Product split follows how quantum clouds actually sell work. Raw hardware compute and a few agent-facing applications are first-class catalog models (same catalog card, playground, x402, MCP and docs as every other model). Textbook algorithms stay Lab presets (and also run on hardware through qgrid-qpu). We did not turn every tutorial circuit into its own SKU.
+- Six hardware catalog models, all at an estimated list price of $3.78 per job (IBM official quick usage formula at 1,024 shots, $96/minute Pay-As-You-Go, rounded up), plus our 10% margin (4.158 USDG). The price is an estimate, not IBM's final invoice, and is marked that way on the model card. Models: qflip-hw, qgrid-qpu, qgrid-qdraw-hw, qgrid-optimize-hw, qgrid-energy-hw, qgrid-entangle-hw.
+- New Lab and simulator presets that also run cheaply on the simulator: Bernstein-Vazirani, Deutsch-Jozsa, a measurement draw, a small MaxCut (QAOA-style demo), a 2-qubit energy estimate demo, and a CHSH-style entanglement check. Honest limits are documented: no certified randomness, no general optimizer, no production chemistry result, and CHSH S can land either side of 2 on noisy hardware.
+- Async jobs: submit returns status queued; GET /api/v1/jobs/{id} (and MCP get_job) polls IBM until done, failed or timed out (default 30 minutes). The receipt Backend field is the real device name and includes the IBM job id. Failed and timed-out paid jobs are refunded to credits.
+- MCP still has 24 tools. list_quantum_presets and run_quantum_circuit now cover hardware (target=hardware) and the new presets. Free trials stay on the three simulator models only.
+- Checked on a real IBM device (ibm_fez, Open Plan): every hardware model ran end to end, counts came back close to the simulator's ideal with the usual hardware noise. Fixes from those runs: circuits are converted to the device's native gates and qubit layout before submit (IBM refuses anything else), the device with the shortest queue is picked, hex samples become counts, the last poll of a finished job returns the job (it returned a wrapper), qgrid-qpu with a qasm and no preset runs your circuit instead of the ghz default, and qpu_seconds (QPU time IBM billed, about 2 s per job in these runs) is shown on the job and the receipt, outside the receipt hash.
+- 30 models in 9 categories. MCP still has 24 tools hosted (22 in this package).
+
 ## [0.14.0] - 2026-12-03
 
 - QGrid, the quantum layer of TensorGrid: quantum compute for AI agents. Paid per job. Receipt onchain. Every job runs on our exact statevector simulator (up to 8 qubits, 64 gates and 1,024 shots). Quantum simulator · real hardware next. Category `quantum`.

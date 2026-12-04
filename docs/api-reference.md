@@ -180,7 +180,7 @@ One model, with its full input schema and an example request.
 curl -s $B/api/v1/models/flux-schnell
 ```
 
-All 24 models and how each one is billed: [models-and-pricing.md](models-and-pricing.md).
+All 30 models and how each one is billed: [models-and-pricing.md](models-and-pricing.md).
 
 Each model carries a `maker` object (`id`, `name`, `logo_url`). `logo_url` is the maker's own published logo, or `null` where the maker's brand rules need permission; then show the name as text. Sources and dates are in `/assets/makers/makers.json`.
 
@@ -332,6 +332,8 @@ Output URLs in the answer carry the same `?exp=&sig=`. Signed links expire after
 
 One job with its `status`, `steps` (each check, the payment, the run and the receipt), `output` and `receipt`.
 
+IBM Quantum hardware jobs (`qflip-hw`, `qgrid-qpu` and the other `-hw` models) start as `queued`, then `running`, then `completed` or a failed status (the held credits go back on failure or after 30 minutes). Poll this route (MCP: `get_job`). While queued the job shows `backend`, `provider_job_id` and sometimes `queue_position`; once finished it also shows `qpu.qpu_seconds`, the QPU time IBM billed.
+
 Needs the payer's session or API key, or `?exp=&sig=` from a signed link. Output file URLs in `output` always point at this API and come signed: `https://api.tensorgrid.run/api/v1/outputs/{job_id}/{n}?exp=...&sig=...`.
 
 ### `GET /api/v1/outputs/{job_id}/{n}`
@@ -374,7 +376,7 @@ Anchoring has no contract. The relayer wallet `0x893D3cC53d2Ab9B96Ab638Be1125DB0
 
 ### `GET /api/v1/receipts/{job_id}`
 
-The receipt fields, the stored leaf, a recomputed leaf and whether they match, and the anchor if there is one. Needs the payer's session or API key, or `?exp=&sig=` from the run's signed `receipt_url`; anyone can check a receipt by hash with the route above.
+The receipt fields, the stored leaf, a recomputed leaf and whether they match, and the anchor if there is one. Hardware jobs also return `qpu_seconds` next to `fields` (not part of the hash); `fields.backend` is the IBM device name and `fields.provider_job_id` the IBM job id. Needs the payer's session or API key, or `?exp=&sig=` from the run's signed `receipt_url`; anyone can check a receipt by hash with the route above.
 
 ```json
 {

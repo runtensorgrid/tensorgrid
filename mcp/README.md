@@ -54,7 +54,7 @@ From npm, once the package is published (scheduled):
 | `get_service_status` | The state of each part right now. Call it first | none |
 | `list_gpu_prices` | GPU price ranges across clouds (weekly market price data, CC BY 4.0), paged | none |
 | `list_gpu_offers` | Live on-demand GPU offers, filter by GPU and max price, paged, with our rate | none |
-| `list_models` | Model catalog (24 models, optional category filter, including `text` and `quantum`) with inputs and USDG prices | none |
+| `list_models` | Model catalog (30 models, optional category filter, including `text` and `quantum`) with inputs and USDG prices | none |
 | `get_quote` | Price and policy check for one output. Pass the model's inputs (prompt, text, image_url, ...) | none, no cap effect |
 | `get_quote_status` | One quote's status and checks | none |
 | `check_spend_policy` | Payer's spend rules, and whether an amount fits where known | none |
@@ -66,7 +66,7 @@ From npm, once the package is published (scheduled):
 | `get_receipt` | Receipt fields, keccak256 leaf (recomputed) and anchor | none |
 | `list_receipts` | Your own receipts, newest first (receipts are private) | API key |
 | `list_quantum_presets` | QGrid tools and presets (QFlip first) with prices and limits. Quantum simulator · real hardware next | none |
-| `run_quantum_circuit` | Run a QGrid preset or OpenQASM 2 circuit, or preview it for free with `dry_run` | the user's wallet (x402) or API key |
+| `run_quantum_circuit` | Run a QGrid preset or OpenQASM 2 circuit on the simulator, or on IBM Quantum with `target: hardware` (queued job, poll `get_job`; no free trial on hardware), or preview it for free with `dry_run` | the user's wallet (x402) or API key |
 
 Resources: `tensorgrid://status`, `tensorgrid://models`, `tensorgrid://openapi`, `tensorgrid://x402`.
 

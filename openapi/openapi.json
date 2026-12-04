@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.14.0",
+    "version": "0.15.0",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -708,7 +708,13 @@
                 "amazon-ergo-1-0",
                 "qflip",
                 "qgrid-sim",
-                "qgrid-qasm"
+                "qgrid-qasm",
+                "qflip-hw",
+                "qgrid-qpu",
+                "qgrid-qdraw-hw",
+                "qgrid-optimize-hw",
+                "qgrid-energy-hw",
+                "qgrid-entangle-hw"
               ]
             }
           }
@@ -793,7 +799,13 @@
                 "amazon-ergo-1-0",
                 "qflip",
                 "qgrid-sim",
-                "qgrid-qasm"
+                "qgrid-qasm",
+                "qflip-hw",
+                "qgrid-qpu",
+                "qgrid-qdraw-hw",
+                "qgrid-optimize-hw",
+                "qgrid-energy-hw",
+                "qgrid-entangle-hw"
               ]
             }
           }
@@ -916,7 +928,13 @@
                       "amazon-ergo-1-0",
                       "qflip",
                       "qgrid-sim",
-                      "qgrid-qasm"
+                      "qgrid-qasm",
+                      "qflip-hw",
+                      "qgrid-qpu",
+                      "qgrid-qdraw-hw",
+                      "qgrid-optimize-hw",
+                      "qgrid-energy-hw",
+                      "qgrid-entangle-hw"
                     ]
                   }
                 },
@@ -1193,7 +1211,13 @@
                 "amazon-ergo-1-0",
                 "qflip",
                 "qgrid-sim",
-                "qgrid-qasm"
+                "qgrid-qasm",
+                "qflip-hw",
+                "qgrid-qpu",
+                "qgrid-qdraw-hw",
+                "qgrid-optimize-hw",
+                "qgrid-energy-hw",
+                "qgrid-entangle-hw"
               ],
               "example": "flux-schnell"
             }
@@ -3881,6 +3905,120 @@
         }
       }
     },
+    "/api/v1/account/qgrid-trial": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "QGrid free trial status: first 2 QGrid runs free per wallet, then paid. used, left, eligible and today's availability. Works without sign-in (eligible is then false).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Run a QGrid model as a free trial (qflip, qgrid-sim or qgrid-qasm). First 2 QGrid runs free per wallet, then paid, paid by TensorGrid. Session or API key; the counter is the wallet address, so a new key cannot reset it. Also limited to 2 per network per day and by a daily budget. Amount 0. A receipt hash is computed so the result can be recomputed; it is not written on chain. A failed run does not use a trial.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional. Same key + same request returns the stored answer (header Idempotent-Replayed: true) and never makes a second job. Kept 24 h.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "not_qgrid_model or bad inputs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "auth_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "trial_used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "trial_network_limit or trials_used_up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "trials_off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/account/ledger": {
       "get": {
         "tags": [
@@ -5438,7 +5576,15 @@
         "properties": {
           "backend": {
             "type": "string",
-            "description": "Quantum jobs only (qflip, qgrid-sim, qgrid-qasm): \"simulator\". Committed to the receipt hash with qubits, shots, circuit_hash and result"
+            "description": "Quantum jobs only: \"simulator\" for qflip, qgrid-sim and qgrid-qasm, or the IBM device name (for example ibm_fez) for the hardware models (qflip-hw, qgrid-qpu, qgrid-qdraw-hw, qgrid-optimize-hw, qgrid-energy-hw, qgrid-entangle-hw). Committed to the receipt hash with qubits, shots, circuit_hash and result"
+          },
+          "provider_job_id": {
+            "type": "string",
+            "description": "Hardware jobs only: the IBM Quantum job id. Committed to the receipt hash"
+          },
+          "qpu_seconds": {
+            "type": "number",
+            "description": "Hardware jobs only: QPU seconds IBM billed for the job. Shown next to the receipt, not part of the receipt hash"
           },
           "qubits": {
             "type": "integer",
@@ -5563,7 +5709,13 @@
               "amazon-ergo-1-0",
               "qflip",
               "qgrid-sim",
-              "qgrid-qasm"
+              "qgrid-qasm",
+              "qflip-hw",
+              "qgrid-qpu",
+              "qgrid-qdraw-hw",
+              "qgrid-optimize-hw",
+              "qgrid-energy-hw",
+              "qgrid-entangle-hw"
             ],
             "default": "flux-schnell",
             "description": "Not needed on /api/v1/x402/{model}"
@@ -5596,7 +5748,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1024,
-            "description": "Quantum models (Quantum simulator · real hardware next): how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256"
+            "description": "Quantum models (Quantum simulator · real hardware next): how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256. Hardware models (IBM Quantum): see the model's inputs for the default, up to 1,024"
           },
           "option_a": {
             "type": "string",
@@ -5610,12 +5762,20 @@
           },
           "preset": {
             "enum": [
+              "bell",
               "ghz",
               "grover",
               "qrandom",
-              "teleport"
+              "teleport",
+              "bv",
+              "dj",
+              "qdraw",
+              "optimize",
+              "energy",
+              "entangle",
+              "custom"
             ],
-            "description": "qgrid-sim: ghz (multi-party agreement), grover (quantum search), qrandom (fair pick), teleport (state transfer demo)"
+            "description": "qgrid-sim and qgrid-qpu (IBM Quantum hardware): bell, ghz (multi-party agreement), grover (quantum search), qrandom (fair pick), teleport (state transfer demo), bv, dj, qdraw, optimize, energy, entangle, custom (your own qasm). The application hardware models (qgrid-qdraw-hw, qgrid-optimize-hw, qgrid-energy-hw, qgrid-entangle-hw) fix their own preset"
           },
           "qubits": {
             "type": "integer",
@@ -5679,7 +5839,60 @@
           "qasm": {
             "type": "string",
             "maxLength": 4000,
-            "description": "qgrid-qasm: OpenQASM 2, one qreg up to 8 qubits, up to 64 gates (h x y z s sdg t tdg rx ry rz cx cz swap ccx), measure last"
+            "description": "qgrid-qasm (simulator) or qgrid-qpu (IBM Quantum hardware; sent without a preset it runs as custom): OpenQASM 2, one qreg up to 8 qubits, up to 64 gates (h x y z s sdg t tdg rx ry rz cx cz swap ccx), measure last"
+          },
+          "secret": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 8
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 127
+              }
+            ],
+            "description": "bv: hidden bit string (for example 101) or an integer 1 to 127"
+          },
+          "oracle": {
+            "enum": [
+              "constant",
+              "balanced"
+            ],
+            "description": "dj"
+          },
+          "bits": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "description": "qdraw and qgrid-qdraw-hw: how many qubits to measure"
+          },
+          "nodes": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 4,
+            "description": "optimize and qgrid-optimize-hw: cycle size"
+          },
+          "gamma": {
+            "type": "string",
+            "maxLength": 24,
+            "description": "optimize: cost-layer angle (default 0.8)"
+          },
+          "beta": {
+            "type": "string",
+            "maxLength": 24,
+            "description": "optimize: mixer angle (default 0.4)"
+          },
+          "theta": {
+            "type": "string",
+            "maxLength": 24,
+            "description": "energy: ansatz angle (default 1.2)"
+          },
+          "phi": {
+            "type": "string",
+            "maxLength": 24,
+            "description": "energy: second ansatz angle (default 0.8)"
           },
           "text": {
             "type": "string",
@@ -6033,7 +6246,8 @@
             "type": "string"
           },
           "status": {
-            "type": "string"
+            "type": "string",
+            "description": "queued, running, completed, failed_refunded, failed_refund_due, ... IBM Quantum hardware jobs return queued first; poll this route until the status is no longer queued or running. A failed or timed-out hardware job is refunded"
           },
           "model": {
             "type": "string"
@@ -6046,6 +6260,23 @@
           },
           "payer": {
             "$ref": "#/components/schemas/Address"
+          },
+          "backend": {
+            "type": "string",
+            "description": "Quantum jobs: simulator, or the IBM device name"
+          },
+          "provider_job_id": {
+            "type": "string",
+            "description": "Hardware jobs: the IBM Quantum job id"
+          },
+          "qpu": {
+            "type": "object",
+            "description": "Hardware jobs: qpu_seconds billed by IBM once finished",
+            "properties": {
+              "qpu_seconds": {
+                "type": "number"
+              }
+            }
           },
           "output": {
             "type": "object",
