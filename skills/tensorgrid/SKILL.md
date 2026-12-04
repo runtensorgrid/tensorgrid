@@ -31,6 +31,16 @@ TensorGrid gives you multi-cloud GPU prices and pay-per-output AI. Payment is US
   - MCP: `list_quantum_presets`, then `run_quantum_circuit` (default `target: "hardware"`; `dry_run: true` previews the circuit for free). Answers include `answer`, `counts`, `qubits`, `shots`, `backend` (the IBM device name), `provider_job_id`, `qpu_seconds` and `circuit_hash`. The receipt commits to backend, qubits, shots, circuit_hash, provider_job_id and result.
 - Bad inputs return 400 with `error` (e.g. `missing_input`, `bad_url`) and the `field`. URLs must be public https links.
 
+## Random draws for apps (raffles, giveaways, game outcomes, reveal orders)
+- `POST /api/v1/random/quote` (MCP: `quote_random_draw`): free. Body `{ mode, items | min+max, count, client_seed, list_hash, label, shots }`. Modes: `pick` (count winners, no repeats, from 2 to 100 `items` or a range), `shuffle` (full order, up to 1,000 entries), `dice` (count rolls from min to max, default 1 to 6), `coin` (count flips). Returns `request_hash` and the exact price for `hardware` (IBM Quantum, estimate) and `simulator`. Tell the user to publish `request_hash` before the draw.
+- `POST /api/v1/random/draw` (MCP: `random_draw`) with `backend: "hardware"` (model `qgrid-draw-hw`) or `"simulator"` (model `qgrid-draw`, software random numbers, for tests). x402 with `payer`, or credits with an API key. Hardware jobs come back `queued`: poll `get_job`. Get the user's OK on the price first.
+- The result has `draw.outcome`, `draw.request_hash`, `draw.bits_hash`, `draw.seed`, every measured bit in `shot_bits`, and `links.draw_verify_url`. `GET /api/v1/random/draws/{leaf}` (MCP: `verify_random_draw`) recomputes it for anyone. Say "measured on IBM Quantum hardware" for hardware draws and "simulator" for simulator draws. Never call it certified randomness.
+
+## Let TensorGrid pick the target (auto-route)
+- `POST /api/v1/route/quote` (MCP: `quote_route`): `{ job, constraints }`. `job.type` is `quantum` (`qasm` or `preset`), `model` (`category` or `models`, plus inputs such as `prompt`) or `gpu` (`gpu`, `min_vram_gb`, `minutes`). Constraints: `max_price_usdg`, `need_real_hardware`, `max_wait_seconds`. Returns `chosen` with `reasons`, `alternatives` with exact prices and why each was not picked, and `run` (how to pay for it). Free.
+- `POST /api/v1/route/run` (MCP: `route_job`) runs the pick through x402 or credits. GPU rentals are not started by route/run; use the rental calls it returns.
+- Only targets that run today are compared. Show the user the reasons and the price before paying.
+
 ## Buy one output
 
 1. Show the price first: `POST /api/v1/quote` with `{model, payer, ...inputs}` (MCP: `get_quote`). Quotes do not touch the spend cap.

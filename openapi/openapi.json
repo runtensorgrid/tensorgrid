@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.16.0",
+    "version": "0.17.0",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -34,6 +34,12 @@
     },
     {
       "name": "Admin"
+    },
+    {
+      "name": "Random draws"
+    },
+    {
+      "name": "Auto-route"
     }
   ],
   "paths": {
@@ -712,6 +718,8 @@
                 "qflip-hw",
                 "qgrid-qpu",
                 "qgrid-qdraw-hw",
+                "qgrid-draw-hw",
+                "qgrid-draw",
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw"
@@ -803,6 +811,8 @@
                 "qflip-hw",
                 "qgrid-qpu",
                 "qgrid-qdraw-hw",
+                "qgrid-draw-hw",
+                "qgrid-draw",
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw"
@@ -932,6 +942,8 @@
                       "qflip-hw",
                       "qgrid-qpu",
                       "qgrid-qdraw-hw",
+                      "qgrid-draw-hw",
+                      "qgrid-draw",
                       "qgrid-optimize-hw",
                       "qgrid-energy-hw",
                       "qgrid-entangle-hw"
@@ -1215,6 +1227,8 @@
                 "qflip-hw",
                 "qgrid-qpu",
                 "qgrid-qdraw-hw",
+                "qgrid-draw-hw",
+                "qgrid-draw",
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw"
@@ -2169,11 +2183,8 @@
                 ],
                 "properties": {
                   "model": {
-                    "enum": [
-                      "qflip",
-                      "qgrid-sim",
-                      "qgrid-qasm"
-                    ]
+                    "type": "string",
+                    "description": "any quantum model id (qflip-hw, qgrid-qpu, qgrid-draw-hw, ...)"
                   }
                 },
                 "additionalProperties": true,
@@ -2195,6 +2206,506 @@
           },
           "400": {
             "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/random/quote": {
+      "post": {
+        "tags": [
+          "Random draws"
+        ],
+        "summary": "Free price check for a random draw: the normalized request, request_hash (publish it before the draw) and the exact USDG price for IBM Quantum hardware (estimate) and the simulator. Nothing is stored or charged.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "pick",
+                      "shuffle",
+                      "dice",
+                      "coin"
+                    ],
+                    "default": "pick",
+                    "description": "pick: count winners, no repeats. shuffle: a full order (up to 1,000 entries). dice: count rolls from min to max (default 1 to 6). coin: count flips."
+                  },
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 64
+                        },
+                        "minItems": 2,
+                        "maxItems": 100
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 3000
+                      }
+                    ],
+                    "description": "pick or shuffle: 2 to 100 entries (3,000 characters in total), as a list or one per line"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "min": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967294
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295
+                  },
+                  "client_seed": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "optional; part of request_hash"
+                  },
+                  "list_hash": {
+                    "type": "string",
+                    "pattern": "^(0x)?[0-9a-fA-F]{64}$",
+                    "description": "optional sha256 of your own entry list (for range draws)"
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "shots": {
+                    "type": "integer",
+                    "minimum": 32,
+                    "maximum": 1024,
+                    "default": 1024
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request": {
+                      "type": "object"
+                    },
+                    "request_hash": {
+                      "type": "string"
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/random/draw": {
+      "post": {
+        "tags": [
+          "Random draws"
+        ],
+        "summary": "Run a random draw (raffles, giveaways, game outcomes, reveal orders). backend hardware (qgrid-draw-hw, IBM Quantum, returns queued: poll the job) or simulator (qgrid-draw). x402: send payer, get 402, sign, send again with X-PAYMENT. Credits: send an API key. The finished job has draw.outcome, draw.request_hash, draw.bits_hash, draw.seed, shot_bits and links.draw_verify_url.",
+        "parameters": [
+          {
+            "name": "X-PAYMENT",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "backend": {
+                    "enum": [
+                      "hardware",
+                      "simulator"
+                    ],
+                    "default": "hardware"
+                  },
+                  "payer": {
+                    "type": "string",
+                    "description": "x402: the paying wallet"
+                  },
+                  "mode": {
+                    "enum": [
+                      "pick",
+                      "shuffle",
+                      "dice",
+                      "coin"
+                    ],
+                    "default": "pick",
+                    "description": "pick: count winners, no repeats. shuffle: a full order (up to 1,000 entries). dice: count rolls from min to max (default 1 to 6). coin: count flips."
+                  },
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 64
+                        },
+                        "minItems": 2,
+                        "maxItems": 100
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 3000
+                      }
+                    ],
+                    "description": "pick or shuffle: 2 to 100 entries (3,000 characters in total), as a list or one per line"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "min": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967294
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4294967295
+                  },
+                  "client_seed": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "optional; part of request_hash"
+                  },
+                  "list_hash": {
+                    "type": "string",
+                    "pattern": "^(0x)?[0-9a-fA-F]{64}$",
+                    "description": "optional sha256 of your own entry list (for range draws)"
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "shots": {
+                    "type": "integer",
+                    "minimum": 32,
+                    "maximum": 1024,
+                    "default": 1024
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Finished (simulator) or queued (hardware) job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment requirements",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/random/draws/{leaf}": {
+      "get": {
+        "tags": [
+          "Random draws"
+        ],
+        "summary": "Public verify view of a finished draw by its receipt hash: request, every measured bit, mapping, outcome, our recomputation (request_hash_matches, bits_hash_matches, outcome_matches), device and IBM job id, anchor. No wallet, no job id.",
+        "parameters": [
+          {
+            "name": "leaf",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^0x[0-9a-fA-F]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/route/quote": {
+      "post": {
+        "tags": [
+          "Auto-route"
+        ],
+        "summary": "Auto-route: send one job and your limits; compares the targets that run today (QGrid simulator, IBM Quantum hardware, catalog AI models, live GPU offers) with exact USDG prices and picks one. Returns chosen (with reasons), alternatives (with prices and why each was not picked) and run (how to pay). Free.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "job"
+                ],
+                "properties": {
+                  "job": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "type": {
+                        "enum": [
+                          "quantum",
+                          "model",
+                          "gpu"
+                        ]
+                      },
+                      "qasm": {
+                        "type": "string"
+                      },
+                      "preset": {
+                        "type": "string"
+                      },
+                      "shots": {
+                        "type": "integer"
+                      },
+                      "category": {
+                        "type": "string"
+                      },
+                      "models": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "prompt": {
+                        "type": "string"
+                      },
+                      "gpu": {
+                        "type": "string"
+                      },
+                      "min_vram_gb": {
+                        "type": "integer"
+                      },
+                      "num_gpus": {
+                        "type": "integer"
+                      },
+                      "minutes": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "constraints": {
+                    "type": "object",
+                    "properties": {
+                      "max_price_usdg": {
+                        "type": "string",
+                        "example": "0.5"
+                      },
+                      "need_real_hardware": {
+                        "type": "boolean"
+                      },
+                      "max_wait_seconds": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "chosen": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "alternatives": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "run": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/route/run": {
+      "post": {
+        "tags": [
+          "Auto-route"
+        ],
+        "summary": "Route, then run the chosen target through the normal paid flow: x402 (payer, 402, then X-PAYMENT) or credits (API key). The answer carries route. GPU rentals are not started here.",
+        "parameters": [
+          {
+            "name": "X-PAYMENT",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "job": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "constraints": {
+                    "type": "object"
+                  },
+                  "payer": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment requirements",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No target fits the limits",
             "content": {
               "application/json": {
                 "schema": {
@@ -5729,6 +6240,8 @@
               "qflip-hw",
               "qgrid-qpu",
               "qgrid-qdraw-hw",
+              "qgrid-draw-hw",
+              "qgrid-draw",
               "qgrid-optimize-hw",
               "qgrid-energy-hw",
               "qgrid-entangle-hw"

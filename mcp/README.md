@@ -4,7 +4,7 @@ MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices
 
 **This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. Six credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `stop_gpu_rental`) pay from prepaid credits with a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry.
 
-- 24 tools on the hosted server (`keepalive_gpu_rental` and `check_token_holder` are hosted only for now; this package has the other 22, including the QGrid tools `list_quantum_presets` and `run_quantum_circuit`), 4 resources, 2 prompts
+- 29 tools on the hosted server (`keepalive_gpu_rental` and `check_token_holder` are hosted only for now; this package has the other 27, including the QGrid tools `list_quantum_presets` and `run_quantum_circuit`, the random draw tools `quote_random_draw`, `random_draw` and `verify_random_draw`, and the auto-route tools `quote_route` and `route_job`), 4 resources, 2 prompts
 - stdio transport, a thin client of the TensorGrid HTTP API
 - Node.js 20 or newer, MIT licensed
 
@@ -67,6 +67,11 @@ From npm, once the package is published (scheduled):
 | `list_receipts` | Your own receipts, newest first (receipts are private) | API key |
 | `list_quantum_presets` | QGrid tools and presets with prices and limits, for IBM Quantum hardware | none |
 | `run_quantum_circuit` | Run a QGrid preset or OpenQASM 2 circuit on IBM Quantum hardware (queued job, poll `get_job`; no free trial on hardware), or preview it for free with `dry_run` | the user's wallet (x402) or API key |
+| `quote_random_draw` | Free price and request hash for a random draw (pick, shuffle, dice, coin) | none |
+| `random_draw` | Run a random draw on IBM Quantum hardware (default) or the simulator. Hardware draws return `queued`; poll `get_job` | wallet (x402) or API key |
+| `verify_random_draw` | Public verify view of a draw by its receipt hash: request, bits, mapping, outcome, checks | none |
+| `quote_route` | Auto-route: compare the targets that fit a job and your limits, with exact prices and reasons | none |
+| `route_job` | Auto-route, then run the chosen target (GPU rentals are not started here) | wallet (x402) or API key |
 
 Resources: `tensorgrid://status`, `tensorgrid://models`, `tensorgrid://openapi`, `tensorgrid://x402`.
 
