@@ -347,7 +347,7 @@ Needs the payer's session or API key, or `?exp=&sig=` from a signed link. Output
 
 ### `GET /api/v1/outputs/{job_id}/{n}`
 
-Streams output file `n` (0-based, in the order the URLs appear in `output`) of a finished job. Files come only from the model provider's known output hosts, with a content-type check (images, video, audio, 3D meshes) and a size limit. Needs a signed link (`?exp=&sig=`) or the payer's session or API key. Errors: `404 not_found` (no such job or file, or no valid link or auth), `410 output_expired` (the file is no longer held upstream), `502 output_unavailable` / `output_too_large`.
+Streams output file `n` (0-based, in the order the URLs appear in `output`) of a finished job. Files come only from the model provider's known output hosts, with a content-type check (images, video, audio, 3D meshes) and a size limit. Needs a signed link (`?exp=&sig=`) or the payer's session or API key. Add `download=1` to send `Content-Disposition: attachment` with the filename `tensorgrid-{model}-{job_id}.{ext}`. Errors: `404 not_found` (no such job or file, or no valid link or auth), `410 output_expired` (the file is no longer held upstream), `502 output_unavailable` / `output_too_large`.
 
 ```bash
 curl -s -o out.png "$B/api/v1/outputs/job_gv4ut1Z8IciI/0?exp=1765432100&sig=Xk2..."
