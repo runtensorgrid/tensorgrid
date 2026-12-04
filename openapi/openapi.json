@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.15.5",
+    "version": "0.15.6",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -1638,7 +1638,15 @@
             "schema": {
               "type": "string"
             },
-            "description": "Set to 1 for Content-Disposition: attachment, with filename tensorgrid-{model}-{job_id}.{ext}"
+            "description": "Set to 1 (or use dl=1) for Content-Disposition: attachment, with filename tensorgrid-{job_id}-{n}.{ext}. Omit or 0 to view the file inline."
+          },
+          {
+            "name": "dl",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Alias of download=1"
           }
         ],
         "responses": {
