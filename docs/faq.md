@@ -51,7 +51,7 @@ The API is plain HTTP with an OpenAPI 3.1 spec, so any OpenAPI generator works. 
 No. TensorGrid runs the hosted API. This repository has what you need to use it: docs, the OpenAPI spec, examples and the MCP client.
 
 **Is `tensorgrid-mcp` on npm?**
-Not yet, publishing is scheduled. Until then use the hosted endpoint `https://mcp.tensorgrid.run/mcp`, or run `npm install && npm run mcp:start` from a clone of this repository.
+Yes. Run `npx -y tensorgrid-mcp` (version 0.17.0, Node.js 20 or newer): [npmjs.com/package/tensorgrid-mcp](https://www.npmjs.com/package/tensorgrid-mcp). The same server is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp). You can also use the hosted endpoint `https://mcp.tensorgrid.run/mcp`, which needs no install, or run `npm install && npm run mcp:start` from a clone of this repository.
 
 **How do I report a bug or a security problem?**
 Bugs: [open an issue](https://github.com/runtensorgrid/tensorgrid/issues/new/choose). Security: send a direct message to [@runtensorgrid](https://x.com/runtensorgrid) on X as described in [SECURITY.md](../SECURITY.md), and please do not open a public issue.
