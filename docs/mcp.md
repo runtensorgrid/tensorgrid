@@ -14,10 +14,12 @@ TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) ser
 
 | | Hosted | Local stdio |
 |---|---|---|
-| Endpoint | `https://mcp.tensorgrid.run/mcp` | `node mcp/index.js` |
+| Endpoint | `https://mcp.tensorgrid.run/mcp` | `npx -y tensorgrid-mcp` |
 | Transport | Streamable HTTP, stateless | stdio |
-| Install | None | A checkout of this repository, or `npx -y tensorgrid-mcp` once the package is published (scheduled) |
-| Status | **Live** | Works from a checkout today |
+| Install | None | `npx -y tensorgrid-mcp` ([npm](https://www.npmjs.com/package/tensorgrid-mcp), Node.js 20 or newer), or a checkout of this repository |
+| Status | **Live** | **Live** on npm, version 0.17.0 |
+
+The same package is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp); all three run the same server. These three names are the only npm packages TensorGrid publishes.
 
 Both expose the same tools. The stdio server is a thin wrapper that calls the HTTP API at `TENSORGRID_API_URL` (default: the public host).
 
@@ -49,8 +51,8 @@ Open Settings, then Connectors, then Add custom connector, and enter `https://mc
 {
   "mcpServers": {
     "tensorgrid": {
-      "command": "node",
-      "args": ["/absolute/path/to/tensorgrid/mcp/index.js"],
+      "command": "npx",
+      "args": ["-y", "tensorgrid-mcp"],
       "env": { "TENSORGRID_API_URL": "https://api.tensorgrid.run" }
     }
   }
@@ -71,12 +73,13 @@ Open Settings, then Connectors, then Add custom connector, and enter `https://mc
 
 ### Any other client
 
-Use the hosted URL with a client that supports Streamable HTTP, or run the stdio server:
+Use the hosted URL with a client that supports Streamable HTTP, or run the stdio server from npm:
 
 ```bash
-cd mcp && npm install
-TENSORGRID_API_URL=https://api.tensorgrid.run node index.js --help
+TENSORGRID_API_URL=https://api.tensorgrid.run npx -y tensorgrid-mcp --help
 ```
+
+From a checkout of this repository instead: `npm install` at the root, then `node mcp/dist/index.js --help`.
 
 ## Tools
 

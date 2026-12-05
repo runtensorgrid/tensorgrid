@@ -6,7 +6,7 @@ MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices
 
 - 29 tools on the hosted server (`keepalive_gpu_rental` and `check_token_holder` are hosted only for now; this package has the other 27, including the QGrid tools `list_quantum_presets` and `run_quantum_circuit`, the random draw tools `quote_random_draw`, `random_draw` and `verify_random_draw`, and the auto-route tools `quote_route` and `route_job`), 4 resources, 2 prompts
 - stdio transport, a thin client of the TensorGrid HTTP API
-- Node.js 20 or newer, MIT licensed
+- Node.js 20 or newer, MIT licensed, on npm as [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp)
 
 ## Install and run
 
@@ -15,6 +15,19 @@ The hosted server needs no install. Add it to any MCP client that supports Strea
 ```json
 { "mcpServers": { "tensorgrid": { "url": "https://mcp.tensorgrid.run/mcp" } } }
 ```
+
+From npm (stdio), no checkout needed. Requires Node.js 20 or newer:
+
+```json
+{ "mcpServers": { "tensorgrid": { "command": "npx", "args": ["-y", "tensorgrid-mcp"] } } }
+```
+
+```bash
+npx -y tensorgrid-mcp --help      # lists the tools
+npx -y tensorgrid-mcp --version   # prints the version
+```
+
+The same server is published under three names, so any of them works: [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp), [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp). Use `"args": ["-y", "tensorgrid"]` or `"args": ["-y", "@tensorgrid/mcp"]` for the other two. Only these three names are ours; anything else is not published by TensorGrid.
 
 Local stdio from a checkout of the repository:
 
@@ -35,17 +48,11 @@ node mcp/dist/index.js --help
 }
 ```
 
-From npm, once the package is published (scheduled):
-
-```json
-{ "mcpServers": { "tensorgrid": { "command": "npx", "args": ["-y", "tensorgrid-mcp"] } } }
-```
-
 | Environment variable | Default | Description |
 |---|---|---|
 | `TENSORGRID_API_URL` | `https://api.tensorgrid.run` | TensorGrid API base URL |
 
-`node mcp/dist/index.js --help` lists the tools. `--version` prints the version. The source is TypeScript in [`src/`](src/).
+`node mcp/dist/index.js --help` lists the tools. `--version` prints the version. The source is TypeScript in [`src/`](https://github.com/runtensorgrid/tensorgrid/tree/main/mcp/src).
 
 ## Tools
 
@@ -90,7 +97,7 @@ Paid AI runs are operational with signed `exact` (EIP-3009) payments and prepaid
 
 ## Links
 
-- MCP guide: [docs/mcp.md](../docs/mcp.md)
+- MCP guide: [docs/mcp.md](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/mcp.md)
 - API docs: [docs.tensorgrid.run](https://docs.tensorgrid.run)
 - Status: [status.tensorgrid.run](https://status.tensorgrid.run)
 - X: [@runtensorgrid](https://x.com/runtensorgrid)
