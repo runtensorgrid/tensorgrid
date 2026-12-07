@@ -862,7 +862,7 @@
     {
       "name": "get_gpu_rental",
       "title": "GPU rental status",
-      "description": "State, SSH and Jupyter connection details and the live per-second meter of one credit rental. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
+      "description": "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx and refund; a GPU that never became ready is refunded in full into the wallet's account credits as cash credit). stops_at is empty until the GPU is ready. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -912,7 +912,7 @@
     {
       "name": "stop_gpu_rental",
       "title": "Stop a GPU rental",
-      "description": "Stop a credit rental now. The used seconds are charged and the rest of the hold goes back to the balance. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
+      "description": "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the rest goes back to the balance; an x402 rental stopped before it is ready is refunded in full into the paying wallet's account credits as cash credit. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1071,5 +1071,5 @@
       }
     }
   ],
-  "version": "0.15.1"
+  "version": "0.18.9"
 }

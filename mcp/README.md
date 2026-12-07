@@ -2,7 +2,7 @@
 
 MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices, and pay-per-output AI paid in USDG on Robinhood Chain (chain id 4663) over x402. The payer's policy and spend cap are checked before any payment is asked for.
 
-**This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. Six credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `stop_gpu_rental`) pay from prepaid credits with a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry.
+**This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. Six credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `stop_gpu_rental`) use a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry. `get_gpu_rental` and `stop_gpu_rental` also cover GPUs this wallet paid over x402; a GPU that never becomes ready is refunded in full into account credits.
 
 - 29 tools on the hosted server (`keepalive_gpu_rental` and `check_token_holder` are hosted only for now; this package has the other 27, including the QGrid tools `list_quantum_presets` and `run_quantum_circuit`, the random draw tools `quote_random_draw`, `random_draw` and `verify_random_draw`, and the auto-route tools `quote_route` and `route_job`), 4 resources, 2 prompts
 - stdio transport, a thin client of the TensorGrid HTTP API

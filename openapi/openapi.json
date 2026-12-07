@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.17.0",
+    "version": "0.18.9",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -516,7 +516,7 @@
         "tags": [
           "GPU"
         ],
-        "summary": "Rental status, SSH host and end time",
+        "summary": "Rental status, SSH host and end time. ends_at is empty until the GPU is ready (then ready time + paid minutes); start_deadline is when an unready GPU is given up. A GPU that never became ready is refunded in full into the wallet's account credits (refund)",
         "parameters": [
           {
             "name": "job_id",
@@ -562,7 +562,7 @@
         "tags": [
           "GPU"
         ],
-        "summary": "Stop a rental early (unused paid time goes to the paying wallet's credits)",
+        "summary": "Stop a rental early. After it is ready: unused paid time goes to the paying wallet's credits. Before it is ready: the full payment goes into the paying wallet's account credits as cash credit",
         "parameters": [
           {
             "name": "job_id",
@@ -683,7 +683,7 @@
         "tags": [
           "Outputs"
         ],
-        "summary": "Measured on TensorGrid runs: runs, succeeded, p50/p90 run time and success rate. Timing and rate are null until a model has at least 5 runs. No user data.",
+        "summary": "Measured on TensorGrid runs (free samples excluded): runs, succeeded, paid_runs (paid in USDG), credit_funded_runs (paid with bonus credits), p50/p90 run time and success rate. Timing and rate are null until a model has at least 5 runs. No user data.",
         "parameters": [
           {
             "name": "model",
@@ -756,7 +756,7 @@
         "tags": [
           "Status"
         ],
-        "summary": "Aggregate proof: paid runs, receipts anchored, the newest anchor transaction, per-day counts for 14 UTC days and run counts per model (7d, 30d). No wallets, prompts or outputs.",
+        "summary": "Aggregate proof. paid_runs = finished runs paid with USDG (direct payment or deposited credits); credit_funded_runs = finished runs paid with bonus credits (no USDG moved); total_runs is both. receipts_anchored covers every finished run. Also the newest anchor transaction, per-day counts for 14 UTC days and run counts per model (runs_by_model for all finished runs, paid_runs_by_model for paid only). No wallets, prompts or outputs.",
         "responses": {
           "200": {
             "description": "OK",
@@ -5409,7 +5409,7 @@
           "Account",
           "GPU"
         ],
-        "summary": "Your GPU rentals paid from credits",
+        "summary": "Your GPU rentals: paid from credits, and paid over x402 by this wallet (billing x402, with paid_usdc, payment_tx and refund)",
         "security": [
           {
             "bearer": []
@@ -5515,7 +5515,7 @@
           "Account",
           "GPU"
         ],
-        "summary": "Rental state, SSH and Jupyter connection, live meter",
+        "summary": "Rental state, SSH and Jupyter connection, live meter. stops_at is empty until the GPU is ready",
         "security": [
           {
             "bearer": []
@@ -5559,7 +5559,7 @@
           "Account",
           "GPU"
         ],
-        "summary": "Stop now: charges the used seconds, releases the rest",
+        "summary": "Stop now: charges the used seconds, releases the rest (also x402 rentals paid by this wallet)",
         "security": [
           {
             "bearer": []
@@ -5808,6 +5808,574 @@
               "application/json": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/grants/verify/{id}": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Check a platform credit grant by its grant id or hash: fields shown, hash recomputed, anchor transaction read from the chain. Platform credit can be spent on TensorGrid only and cannot be withdrawn.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Grant id (gr_ and 16 hex characters) or the grant hash (0x and 64 hex characters)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/referrals/rules": {
+      "get": {
+        "tags": [
+          "Invites"
+        ],
+        "summary": "Invite and gift link rules and numbers (one source for the app and docs), plus today's invite budget state",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invite/{code}": {
+      "get": {
+        "tags": [
+          "Invites"
+        ],
+        "summary": "Is this invite code valid? Never shows who sent it.",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "valid": {
+                      "type": "boolean"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/referrals": {
+      "get": {
+        "tags": [
+          "Invites"
+        ],
+        "summary": "Your invite code and link, friends (shown as 'Friend who joined [date]', never their wallets), rewards and their state",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/referrals.csv": {
+      "get": {
+        "tags": [
+          "Invites"
+        ],
+        "summary": "Your invite rewards as CSV",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/referrals/link": {
+      "post": {
+        "tags": [
+          "Invites"
+        ],
+        "summary": "Join with an invite code (signed-in session only). New wallets only, once, first link wins.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "invite_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "own_invite, already_linked, not_new, same_device or linked_wallets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too_many_links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "invites_paused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/gifts": {
+      "get": {
+        "tags": [
+          "Gifts"
+        ],
+        "summary": "Your gift links with their link, people left and state",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Gifts"
+        ],
+        "summary": "Make a gift link from your own credits (signed-in session only). The amount is split equally between 1 to 50 people. Unclaimed credits come back at expiry.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "amount_usdc"
+                ],
+                "properties": {
+                  "amount_usdc": {
+                    "type": "string",
+                    "example": "0.05"
+                  },
+                  "people": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50
+                  },
+                  "days": {
+                    "type": "integer",
+                    "enum": [
+                      1,
+                      3,
+                      7,
+                      14,
+                      30
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "insufficient_credits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "too_many_open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too_many_today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "gifts_paused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/gifts/{id}": {
+      "delete": {
+        "tags": [
+          "Gifts"
+        ],
+        "summary": "Cancel an open gift link. The unclaimed part comes back at once.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "not_open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gifts/{token}": {
+      "get": {
+        "tags": [
+          "Gifts"
+        ],
+        "summary": "Gift link status: amount each and people left. Never shows the sender.",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gifts/{token}/claim": {
+      "post": {
+        "tags": [
+          "Gifts"
+        ],
+        "summary": "Claim a gift link (signed-in session only). New wallets only, one gift per wallet. Claimed credits are bonus credits (runs and GPUs only, can't be withdrawn).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "gift_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "own_gift, already_claimed_one, not_new or same_device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too_many_claims",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "gifts_paused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

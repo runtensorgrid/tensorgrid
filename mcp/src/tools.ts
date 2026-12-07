@@ -247,19 +247,19 @@ function registerCreditTools(server: McpServer, api: Api): void {
 
   server.registerTool("rent_gpu_with_credits", {
     title: "Rent a GPU from credits", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
-    description: "Start a GPU from list_gpu_offers, paid per second from credits. Needs at least 10 minutes of credit; holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start is refunded in full. Spends credits: confirm with the user first." + keyNote,
+    description: "Start a GPU from list_gpu_offers, paid per second from credits. Needs credit for the minimum rental time (accounts.gpu_min_minutes in GET /api/v1/config); holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start is refunded in full. Spends real credits: confirm with the user first." + keyNote,
     inputSchema: { instance_type: z.string(), cloud: z.string(), region: z.string(), ssh_public_key: z.string().describe("the user's SSH public key"), max_minutes: z.number().int().min(10).max(240).optional(), idle_stop_minutes: z.number().int().min(5).max(240).optional() },
   }, async (a: Args) => out(await api("POST", "/api/v1/account/gpu/rentals", { body: a })));
 
   server.registerTool("get_gpu_rental", {
     title: "GPU rental status", annotations: ro,
-    description: "State, SSH and Jupyter connection details and the live per-second meter of one credit rental." + keyNote,
+    description: "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx and refund; a GPU that never became ready is refunded in full into the wallet's account credits as cash credit). stops_at is empty until the GPU is ready." + keyNote,
     inputSchema: { job_id: z.string() },
   }, async (a: Args) => out(await api("GET", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
 
   server.registerTool("stop_gpu_rental", {
     title: "Stop a GPU rental", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true },
-    description: "Stop a credit rental now. The used seconds are charged and the rest of the hold goes back to the balance." + keyNote,
+    description: "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the rest goes back to the balance; an x402 rental stopped before it is ready is refunded in full into the paying wallet's account credits as cash credit." + keyNote,
     inputSchema: { job_id: z.string() },
   }, async (a: Args) => out(await api("DELETE", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
 

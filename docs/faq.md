@@ -26,7 +26,7 @@ No. Your wallet signs or sends the payment. The API and the MCP server only retu
 Before TensorGrid tells you where to pay, a payment guard service checks the payer against a running spend cap and a policy. If the payment would go over, you get `403` with the reason and nothing is charged. The cap is tracked against a hash of your address, not the address.
 
 **What if I pay and the model fails?**
-If a run you paid for fails, the payment goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`), with no receipt written. Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that move could not be made, the API answers `502 failed_refund_due` and `POST /api/v1/account/refunds` moves it to credits. See [models-and-pricing.md#when-a-run-fails](models-and-pricing.md#when-a-run-fails).
+If a run you paid for fails, the payment goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`), with no receipt written. The API answers HTTP 500 with the job JSON (`job_id`, `status`, `refund`, `note`), not 502. Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that move could not be made, the job is `failed_refund_due` and `POST /api/v1/account/refunds` moves it to credits. A GPU paid over x402 that never becomes ready is refunded the same way, in full, as cash credit. See [models-and-pricing.md#when-a-run-fails](models-and-pricing.md#when-a-run-fails).
 
 **Can the same payment be used twice?**
 No. Tx hashes, EIP-3009 nonces and quotes are claimed atomically in a shared store. Retrying with the same `Idempotency-Key` returns the original job.
@@ -40,7 +40,7 @@ A keccak256 leaf over fixed job fields (job, quote, model, amount, asset, chain,
 The [weekly GPU rental price history](https://getdeploying.com/dataset/gpu-prices) open dataset (CC BY 4.0): weekly hourly figures across many providers. Each row links to its source. The live offer listing comes from a live cloud offers API.
 
 **Are these the prices I will pay for a GPU?**
-They are market data, not TensorGrid prices. Providers set the final cost. Launching GPUs through TensorGrid is not enabled yet.
+The weekly figures are market data, not TensorGrid prices. To rent a GPU on TensorGrid, use the live offers from `GET /api/v1/gpu/offers` (MCP: `list_gpu_offers`). Rentals are billed per second, in USDG or credits, once the machine is ready.
 
 ## Developers
 
@@ -51,7 +51,7 @@ The API is plain HTTP with an OpenAPI 3.1 spec, so any OpenAPI generator works. 
 No. TensorGrid runs the hosted API. This repository has what you need to use it: docs, the OpenAPI spec, examples and the MCP client.
 
 **Is `tensorgrid-mcp` on npm?**
-Yes. Run `npx -y tensorgrid-mcp` (version 0.17.0, Node.js 20 or newer): [npmjs.com/package/tensorgrid-mcp](https://www.npmjs.com/package/tensorgrid-mcp). The same server is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp). You can also use the hosted endpoint `https://mcp.tensorgrid.run/mcp`, which needs no install, or run `npm install && npm run mcp:start` from a clone of this repository.
+Yes. Run `npx -y tensorgrid-mcp` (version 0.18.9, Node.js 20 or newer): [npmjs.com/package/tensorgrid-mcp](https://www.npmjs.com/package/tensorgrid-mcp). The same server is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp). You can also use the hosted endpoint `https://mcp.tensorgrid.run/mcp`, which needs no install, or run `npm install && npm run mcp:start` from a clone of this repository.
 
 **How do I report a bug or a security problem?**
 Bugs: [open an issue](https://github.com/runtensorgrid/tensorgrid/issues/new/choose). Security: send a direct message to [@runtensorgrid](https://x.com/runtensorgrid) on X as described in [SECURITY.md](../SECURITY.md), and please do not open a public issue.

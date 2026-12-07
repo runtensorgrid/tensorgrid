@@ -2,6 +2,70 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.18.9] - 2026-12-07
+
+- Changed: a paid GPU rental that fails to start (or is stopped before it is ready) is now refunded in full into the paying wallet's account credits, not sent back on chain. It is cash credit, the same class as deposited USDG (not bonus credit): usable for the next run or rental, and withdrawable to the same wallet. It happens once per job, even with retries, restarts or parallel stops. The job status is `refunded_to_credits` with a `refund` block (`to: "credits"`, `state_text: "Refunded as account credit"`, `amount_usdg`, `credit_entry` = the ledger entry linked to the job). If the wallet has no account yet, one is created and the credit is there when it signs in. An optional operator setting can still send USDG back on chain instead.
+- Fix: a run or GPU that fails after payment now answers with HTTP 500 and the job JSON (`job_id`, `status`, `refund`, `note`), not 502. Cloudflare replaces 502 and 504 answers with its own HTML page, so callers never saw the job or the refund. A retry with the same `Idempotency-Key` returns the same answer and never pays twice. `502` stays for `chain_unavailable` before any charge.
+- Fix: the public rental view shows `billing: "x402"` for a rental paid with USDG (it said `prepaid`).
+- Fix: account deletion now also waits for a running GPU the wallet paid for with USDG, and for a refund still being paid out. Finished x402 rentals no longer keep the deleted wallet's address.
+- Refunded runs and rentals are never counted as paid runs. A later run paid from refunded credits is counted like one paid from deposited credits (USDG funded). Run lists show "Refunded as account credit".
+- MCP package 0.18.9: `get_gpu_rental` and `stop_gpu_rental` cover x402 rentals paid by this wallet, and say that a GPU which never became ready is refunded in full into account credits. `rent_gpu_with_credits` uses the configured minimum rental time. Docs, OpenAPI and the skill file match. The same server is published as [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp), [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp).
+
+## [0.18.8] - 2026-12-07
+
+- GPU rentals paid with USDG (x402) now show in your account. `GET /api/v1/account/gpu/rentals` lists them for the paying wallet next to credit rentals, with `billing: "x402"`, the amount paid, the payment tx, the rate and, when it ends, what was used. The paying wallet can also stop them from the account.
+- Fix: the first `ends_at` is right. Paid time starts when the GPU is ready, so `ends_at` is `null` while it boots and is then ready time plus the paid minutes. While booting, the rental shows `paid_minutes`, `start_deadline` and a short note. The job record (`GET /api/jobs/{id}`) is kept in step with the rental.
+- Automatic refund when a rental paid with USDG does not start. In 0.18.8 the full payment went back to the paying wallet on chain, once. 0.18.9 changed the default: the same refund now goes into account credits instead. The job carries a `refund` object with the state, amount and, when it applied, the credit entry or tx hash. Each refund is once per job, so retries and restarts can never pay twice.
+- Account runs: `GET /api/v1/account/jobs` adds `updated_at` (set also for runs that did not complete) and `refund`. Run lists show "Refunded to wallet" and similar plain labels instead of raw status names.
+- Holder cashback on a GPU rental paid with USDG is given on the used part when the rental is settled, not at payment, so a refunded rental earns no cashback.
+
+## [0.18.7] - 2026-12-07
+
+- Fix: the public run counts no longer mix funding. `GET /api/v1/stats/public` now reports `paid_runs` (finished runs paid with USDG: a direct payment, or credits the user deposited) and `credit_funded_runs` (finished runs paid with bonus credits: granted by TensorGrid, invite rewards, gifts, cashback, where no USDG moved) as two separate numbers, with `total_runs`, `paid_runs_direct`, `paid_runs_from_deposited_credits`, `receipts_anchored_paid` and `paid_runs_by_model`. `per_day` gains `credit_runs`. A run that used any bonus credit counts as credit funded. Receipts are still anchored for every finished run.
+- Fix: runs that finished before the funding record existed are classified from the credit ledger. A credit run with no record is never counted as paid.
+- `GET /api/v1/models/{model}/stats` adds `paid_runs` and `credit_funded_runs`. The "Most run" ranking, once visible, ranks by paid runs only.
+
+## [0.18.6] - 2026-12-07
+
+- Fix: the wallet bar no longer says "Reconnect wallet" while the header already shows a signed-in wallet. The bar waits until the wallet has finished loading, and it only appears when the site is truly disconnected or on the wrong network.
+- Fix: the wallet bar sits below the header and the section nav, and never covers Account or other header menus.
+- Invites and gift links are open to every signed-in wallet. The only invite a wallet cannot use is its own. Once-only reward and claim rules are unchanged.
+
+## [0.18.5] - 2026-12-05
+
+- Invite friends: Rewards and Friends are one card, "Your friends", with a proper gap like the other cards. Each friend is listed as "Friend who joined Dec 5" (a second friend that day is marked (2)), never by a number or a wallet. You earned shows the bonus already added, plus any amount still waiting. The CSV is day, friend, reward and status.
+- Billing now says "Invite reward: a friend paid for a run" (or GPU), with no friend number.
+
+## [0.18.4] - 2026-12-05
+
+- Wording: the Invite page says "runs or GPUs" in its last two places (the empty rewards list and the note for invited friends).
+
+## [0.18.3] - 2026-12-05
+
+- Fix: the new "Can be withdrawn" line on Billing shared an id with the Withdraw button, which stopped the button from opening. It has its own id now.
+
+## [0.18.2] - 2026-12-05
+
+- Fix: invite rewards and gift links are now listed in the shared store, so the daily sweep releases rewards after the wait and ends gift links on time.
+
+## [0.18.1] - 2026-12-05
+
+- Invite privacy. The inviter's view, Billing entry and CSV now show only Friend N, the reward and the day. The friend's job id, spend and exact time are no longer shown to the inviter. The friend still sees their own run.
+- Rewards are paid once only. Each reward and each gift slot takes a once-only key before credits are added, so a restart in the middle can never pay twice.
+- A reward that meets a busy moment now waits and is tried again later instead of showing "Budget used up".
+- A job without a provider cost earns no invite reward, so rewards always stay under our fee.
+- Gift links use the sender's bonus credits first, so when a partly claimed gift ends or is cancelled, the rest comes back as credits you can withdraw.
+- Invite code and gift link lookups have their own limit of 30 per minute per network.
+- Wording: "runs or GPUs" on every invite text, the 1% said once in the docs and FAQ, amounts on the Invite and Gift pages in USDG, "Claim bonus credits" on gift pages (hidden when a gift is not available), and Billing shows "Can be withdrawn" next to bonus credits.
+
+## [0.18.0] - 2026-12-05
+
+- Invites. Every signed-in wallet gets an invite link (`/invite/{code}` on the app). A new wallet that joins with it is linked once (first link wins, never changed, no self-invites). For 90 days, when the friend pays for runs or GPUs with USDG (directly or from deposited credits), the inviter gets 2% and the friend gets 1% of that spend as bonus credits. Both together never pass 33% of our fee on that job. Rewards wait about 24 hours and are cancelled if the job is refunded. Caps: 5 USDG a month per inviter, 1 USDG a month per friend, and a program budget of 50 USDG a month and 5 USDG a day, so rewards run while the budget lasts. Free samples, free trials and bonus credits never count as spend.
+- Anti-abuse: a shared device or wallets that sent USDG to each other refuse an invite; a shared network or a burst of new friends sends it to review. Network and device are kept only as scrambled codes for 14 days.
+- Gift links. Turn some of your own credits into a link for 1 to 50 people (0.01 to 20 USDG, ends after 1, 3, 7, 14 or 30 days). Only new wallets can claim, one gift link per wallet ever, after signing in with the wallet; you can't claim your own. Unclaimed credits come back when it ends, or when you cancel it.
+- Bonus credits. Invite rewards, claimed gifts and holder cashback are now bonus credits: used first for runs and GPUs, shown on Billing, never withdrawable. From now on, cashback is bonus credit.
+- API: `GET /api/v1/referrals/rules`, `GET /api/v1/invite/{code}`, `GET /api/v1/account/referrals` (+ `.csv`), `POST /api/v1/account/referrals/link`, `GET/POST /api/v1/account/gifts`, `DELETE /api/v1/account/gifts/{id}`, `GET /api/v1/gifts/{token}`, `POST /api/v1/gifts/{token}/claim`. New ledger types `referral`, `gift_sent`, `gift_claimed`, `gift_returned`. The MCP package stayed 0.17.0 until 0.18.9.
+
 ## [0.17.0] - 2026-12-05
 
 - Quantum random draws for apps. `POST /api/v1/random/quote` is free and returns the normalized request, its `request_hash` and the exact price per backend. `POST /api/v1/random/draw` runs one draw: `pick` (count winners with no repeats from 2 to 100 items or a number range), `shuffle` (a full order, up to 1,000 entries), `dice` and `coin`. Optional `client_seed`, `list_hash` (for range draws over your own list) and `label`. Backends: IBM Quantum hardware (`qgrid-draw-hw`, 8 qubits, 1,024 shots by default, 4.158 USDG per draw, estimate) or the simulator for tests (`qgrid-draw`, 0.0022 USDG, labelled as software random numbers). Paid with x402 or credits through the existing flow; hardware draws are queued and refunded if they fail or time out.

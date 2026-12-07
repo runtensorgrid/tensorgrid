@@ -195,7 +195,7 @@ Each model carries a `maker` object (`id`, `name`, `logo_url`). `logo_url` is th
 
 ### `GET /api/v1/models/{model}/stats`
 
-Measured numbers for one model from finished paid runs on this host: `runs`, `succeeded`, `failed`, `success_rate`, `p50_ms`, `p90_ms`, `timed_runs`, `last_run_at`. `enough_data` is `false` until there are at least `min_runs` (5) runs; timing and success rate are `null` until then. Test outputs are not counted on a live host.
+Measured numbers for one model from finished runs on this host (free samples excluded): `runs`, `succeeded`, `failed`, `success_rate`, `p50_ms`, `p90_ms`, `timed_runs`, `last_run_at`, plus `paid_runs` (finished runs paid in USDG) and `credit_funded_runs` (finished runs paid with bonus credits). `enough_data` is `false` until there are at least `min_runs` (5) runs; timing and success rate are `null` until then. Test outputs are not counted on a live host.
 
 ```bash
 curl -s $B/api/v1/models/flux-schnell/stats
@@ -203,7 +203,7 @@ curl -s $B/api/v1/models/flux-schnell/stats
 
 ### `GET /api/v1/stats/public`
 
-Aggregate counts only, with no wallets and no prompts: `paid_runs`, `receipts_anchored`, `newest_anchor` (`tx_hash`, `explorer_url`, `at`), `per_day` (14 UTC days of `runs` and `anchored`), and `runs_by_model` for 7 and 30 days. `most_run_visible` turns `true` only after `most_run_threshold` (200) paid runs; until then clients should not rank models by use. Cached for 60 seconds.
+Aggregate counts only, with no wallets and no prompts. Two separate run numbers, never mixed: `paid_runs` is finished runs paid with USDG (a direct payment, or credits the user deposited; split into `paid_runs_direct` and `paid_runs_from_deposited_credits`), and `credit_funded_runs` is finished runs paid with bonus credits (granted by the platform, invite rewards, gifts, cashback), where no USDG moved. A run that used any bonus credit counts as credit funded. `total_runs` is both together, and `unclassified_runs` is credit runs without a funding record (0 once every record is classified; never counted as paid). `receipts_anchored` covers every finished run, because each gets a receipt on chain; `receipts_anchored_paid` is the paid subset. Also `newest_anchor` (`tx_hash`, `explorer_url`, `at`), `per_day` (14 UTC days of `runs` (paid), `credit_runs` and `anchored`), `runs_by_model` (every finished run) and `paid_runs_by_model` (paid only), both for 7 and 30 days and all time. `most_run_visible` turns `true` only after `most_run_threshold` (200) paid runs; until then clients should not rank models by use. Cached for 60 seconds.
 
 ```bash
 curl -s $B/api/v1/stats/public
@@ -319,7 +319,7 @@ Body: `quote_id` (or `quote_token`) and `authorization` plus `signature` (EIP-30
 | `402` `tx_not_found` | The tx is not mined yet. The body has `retryable: true`, `payment_status: "confirming"` and `retry_after_sec`. This is not a rejection: wait for the receipt, then retry with the same `Idempotency-Key` |
 | `409` | `quote_already_used`, `payment_already_used`, `nonce_already_used` or `settlement_in_progress` |
 | `410` | `quote_expired` |
-| `502` | The model failed after payment. If a run or GPU you paid for fails, the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that could not be done, the job is `failed_refund_due` and `POST /api/v1/account/refunds` moves it |
+| `500` | The run or GPU failed after payment. The body is the job JSON (`job_id`, `status`, `refund`, `note`); the status is 500, not 502, because Cloudflare replaces 502 and 504 answers with its own page. If a run you paid for fails, the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that could not be done, the job is `failed_refund_due` and `POST /api/v1/account/refunds` moves it. A GPU paid over x402 that could not start is refunded the same way: the full payment goes into the paying wallet's account credits as cash credit (the same as deposited USDG), once, status `refunded_to_credits`, `refund.state_text` "Refunded as account credit" and `refund.credit_entry` (the ledger entry linked to the job). If the wallet has no account yet, it is created and the credit is there when it signs in |
 
 ## Random draws and auto-route
 
@@ -363,6 +363,14 @@ Your own receipts (paid and finished jobs), newest first. Needs a session or API
 
 ```bash
 curl -s -H "Authorization: Bearer $TG_KEY" "$B/api/v1/receipts?limit=5"
+```
+
+### `GET /api/v1/grants/verify/{id}`
+
+Check a platform credit grant by its grant id (`gr_` and 16 hex characters) or its hash. Public. Shows the committed fields, recomputes the hash and reads the anchor transaction from the chain. Platform credit can be spent on TensorGrid runs and GPUs only. It cannot be withdrawn or sent on chain. Unknown id: `404 not_found`.
+
+```bash
+curl -s "$B/api/v1/grants/verify/gr_0123456789abcdef"
 ```
 
 ### `GET /api/v1/receipts/{job_id}`
@@ -512,7 +520,7 @@ Same body as `POST /api/v1/quote` without `payer` (`model` plus inputs). Runs th
 
 ### `GET /api/v1/account/jobs`
 
-Jobs paid by this wallet, by credits or x402. Each has `job_id`, `model`, `status`, `amount_usdc`, `payment` (`credits` or `x402`), `receipt` and `refundable`.
+Jobs paid by this wallet, by credits or x402. Each has `job_id`, `model`, `status`, `amount_usdc`, `completed_at`, `updated_at` (last change, also set for runs that did not complete), `payment` (`credits` or `x402`), `receipt`, `refundable` and `refund` (for a run or GPU rental that failed after payment: `to`, `state`, `state_text`, `amount_usdg` and the ledger `credit_entry`).
 
 ### `POST /api/v1/account/refunds` (session)
 
@@ -549,12 +557,29 @@ Only public keys are stored. Pick one in the app when you rent a GPU; it is sent
 | Route | Description |
 |---|---|
 | `POST /api/v1/account/gpu/rentals` | `instance_type`, `cloud`, `region`, `ssh_public_key`, optional `max_minutes` and `idle_stop_minutes` (5 to 240). Needs credits for at least `TENSORGRID_CREDIT_GPU_MIN_MINUTES` (10). Holds up to `max_minutes` or what the balance covers, then launches |
-| `GET /api/v1/account/gpu/rentals` | Your rentals, newest first |
-| `GET /api/v1/account/gpu/rentals/{id}` | `state` (`creating`, `active`, `terminated`), `connect.ssh`, `connect.jupyter_tunnel`, `meter` (`seconds`, `accrued_usdc`, `hold_usdc`, and after the end `charged_usdc` and `released_usdc`), `stops_at` |
-| `DELETE /api/v1/account/gpu/rentals/{id}` | Stop now and settle |
+| `GET /api/v1/account/gpu/rentals` | Your rentals, newest first: credit rentals, and rentals this wallet paid over x402 (`billing: "x402"`, with `paid_usdc`, `payment_tx` and `refund`) |
+| `GET /api/v1/account/gpu/rentals/{id}` | `state` (`creating`, `active`, `terminated`), `connect.ssh`, `connect.jupyter_tunnel`, `meter` (`seconds`, `accrued_usdc`, `hold_usdc`, and after the end `charged_usdc` and `released_usdc`), `stops_at` (empty until the GPU is ready) |
+| `DELETE /api/v1/account/gpu/rentals/{id}` | Stop now and settle (also x402 rentals paid by this wallet) |
 | `POST /api/v1/account/gpu/rentals/{id}/keepalive` | Push back the inactivity stop |
 
-Billing is per second from the moment the machine is ready (`active_at`), so boot time is free: `ceil(rate_per_hour × seconds / 3600)`, never more than the hold. The held minutes and the inactivity window also start at ready; until then `stops_at` is the latest possible end. A rental that never became ready is refunded in full. One active rental per account (`409 rental_limit_reached`). The rental's SSH key is removed from the cloud account when it ends. A rental stops when its held time is used up (`credits_used_up` or `time_limit_reached`), when no keep-alive arrives within `idle_stop_minutes` (`inactive`), or by the operator's kill switch. If the machine never becomes ready within `TENSORGRID_LAUNCH_START_TIMEOUT_MIN` (25), it is deleted and the whole hold is released (`start_timeout`). While GPU launch is not Operational, `POST` answers `503 gpu_launch_unavailable` before anything is held.
+Billing is per second from the moment the machine is ready (`active_at`), so boot time is free: `ceil(rate_per_hour × seconds / 3600)`, never more than the hold. The held minutes and the inactivity window also start at ready; until then `stops_at` and `ends_at` are empty and `start_deadline` shows when an unready machine is given up. A rental that never became ready is refunded in full (credit rentals: the hold is released; x402 rentals: the payment goes into the paying wallet's account credits as cash credit). One active rental per account (`409 rental_limit_reached`). The rental's SSH key is removed from the cloud account when it ends. A rental stops when its held time is used up (`credits_used_up` or `time_limit_reached`), when no keep-alive arrives within `idle_stop_minutes` (`inactive`), or by the operator's kill switch. If the machine never becomes ready within `TENSORGRID_LAUNCH_START_TIMEOUT_MIN` (25), it is deleted and the whole hold is released (`start_timeout`). While GPU launch is not Operational, `POST` answers `503 gpu_launch_unavailable` before anything is held.
+
+## Invites and gift links
+
+Invite links and gift links are available to every signed-in wallet. The only invite a wallet cannot use is its own. Invite rewards and claimed gifts are bonus credits: they can be spent on runs and GPUs and cannot be withdrawn. Rules and today's budget: `GET /api/v1/referrals/rules`.
+
+| Route | Description |
+|---|---|
+| `GET /api/v1/referrals/rules` | Invite and gift link rules and numbers, plus today's invite budget state. Public |
+| `GET /api/v1/invite/{code}` | Is this invite code valid? Never shows who sent it |
+| `GET /api/v1/account/referrals` | Your invite code and link, friends (shown as "Friend who joined [date]", never their wallets), rewards and their state. Session |
+| `GET /api/v1/account/referrals.csv` | Your invite rewards as CSV (day, friend, reward, status). Session |
+| `POST /api/v1/account/referrals/link` | Join with an invite code. New wallets only, once, first link wins. Session |
+| `GET /api/v1/account/gifts` | Your gift links with their link, people left and state. Session |
+| `POST /api/v1/account/gifts` | Make a gift link from your own credits. The amount is split equally between 1 and 50 people. Unclaimed credits come back at expiry. Session |
+| `DELETE /api/v1/account/gifts/{id}` | Cancel an open gift link. The unclaimed part comes back at once. Session |
+| `GET /api/v1/gifts/{token}` | Gift link status: amount each and people left. Never shows the sender. Public |
+| `POST /api/v1/gifts/{token}/claim` | Claim a gift link. New wallets only, one gift per wallet. Claimed credits are bonus credits. Session |
 
 ## Owner-only routes
 
@@ -598,7 +623,7 @@ Every error is JSON in one shape:
 | `runs_opening_soon` | 503 | Paid runs are not switched on for this host. Nothing charged |
 | `config_error`, `shared_store_required`, `store_unavailable` | 503 | Server side setup problem. Nothing charged |
 | `chain_unavailable` | 502 | Robinhood Chain RPC not reachable (`retryable`) |
-| `failed_refund_due` | 502 | Paid, then the model failed, and the automatic move to credits could not be made. `POST /api/v1/account/refunds` moves it |
+| `failed_refund_due` | 500 | Paid, then the model failed, and the automatic move to credits could not be made. `POST /api/v1/account/refunds` moves it |
 
 ## Rate limits
 

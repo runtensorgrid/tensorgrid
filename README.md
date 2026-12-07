@@ -132,10 +132,10 @@ Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob
 | 2-of-3 policy checks before payment | Operational |
 | On-chain receipt anchoring | Operational |
 | Accounts: wallet sign-in, prepaid USDG credits, API keys, invoices | Operational |
-| GPU rental (from credits, billed per second; unused time refunded to credits) | Operational |
-| Refunds to credits when a paid run or GPU fails | Operational |
+| GPU rental (from credits or x402, billed per second; unused time refunded to credits) | Operational |
+| Refunds to credits when a paid run fails, or when a paid GPU never becomes ready | Operational |
 | Plain `usdg-transfer` proof as payment for a run | Disabled (use `exact` or credits) |
-| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.17.0 (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
+| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.18.9 (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
 | Web app ([app.tensorgrid.run](https://app.tensorgrid.run)) | Operational |
 
 The spend cap is checked before any payment is asked for. Output files are served from `https://api.tensorgrid.run/api/v1/outputs/{job_id}/{n}`. Live state of every part: [status.tensorgrid.run](https://status.tensorgrid.run).

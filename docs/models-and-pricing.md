@@ -71,7 +71,7 @@ curl -s $B/api/v1/models/kling-2.5-turbo-pro-t2v | jq '.model.inputs[] | {name, 
 ## When a run fails
 
 - **Before payment** (input error, refusal, paid runs not open): nothing is charged.
-- **After payment, the model fails:** no receipt is written and the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Use the credits for runs and GPUs, or ask to withdraw them to the same wallet.
+- **After payment, the model fails:** no receipt is written and the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). The API answers HTTP 500 with the job JSON, not 502. Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. A GPU paid over x402 that never becomes ready is refunded the same way, in full, as cash credit (the same class as deposited USDG).
 
 ## GPU prices are different
 
