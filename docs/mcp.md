@@ -17,7 +17,7 @@ TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) ser
 | Endpoint | `https://mcp.tensorgrid.run/mcp` | `npx -y tensorgrid-mcp` |
 | Transport | Streamable HTTP, stateless | stdio |
 | Install | None | `npx -y tensorgrid-mcp` ([npm](https://www.npmjs.com/package/tensorgrid-mcp), Node.js 20 or newer), or a checkout of this repository |
-| Status | **Live**, version 0.19.0 | **Live** on npm, version 0.18.9 |
+| Status | **Live**, version 0.19.1 | **Live** on npm, version 0.18.9 |
 
 The same package is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp); all three run the same server. These three names are the only npm packages TensorGrid publishes.
 
@@ -82,6 +82,8 @@ TENSORGRID_API_URL=https://api.tensorgrid.run npx -y tensorgrid-mcp --help
 From a checkout of this repository instead: `npm install` at the root, then `node mcp/dist/index.js --help`.
 
 ## Tools
+
+To use a local image, upload it first with `POST /api/v1/uploads` (API key, multipart field `file`) and pass the returned `url` as `image_url`. Uploads are deleted after 24 hours. The MCP tools themselves take a public https URL, not a raw file.
 
 | Tool | What it does | Required args | Money |
 |---|---|---|---|

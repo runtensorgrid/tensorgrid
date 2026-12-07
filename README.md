@@ -115,7 +115,7 @@ Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.19.0:
+`GET /api/v1/status` always shows the current state. As of version 0.19.1:
 
 | Part | State |
 |---|---|
@@ -139,6 +139,7 @@ Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob
 | Refunds to credits when a paid run fails, or when a paid GPU never becomes ready | Operational |
 | Plain USDG transfer hash as payment for a run (`transfer_proof_not_accepted`) | Not accepted (use `exact` or credits; a transfer adds credits) |
 | MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.18.9 (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
+| Image and audio upload (`POST /api/v1/uploads`), used as `image_url` or `audio_url`; files deleted after 24 hours | Operational |
 | Web app ([app.tensorgrid.run](https://app.tensorgrid.run)) | Operational |
 
 The spend cap is checked before any payment is asked for. Output files are served from `https://api.tensorgrid.run/api/v1/outputs/{job_id}/{n}`. Live state of every part: [status.tensorgrid.run](https://status.tensorgrid.run).

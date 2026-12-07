@@ -14,6 +14,7 @@ TensorGrid exposes one versioned REST API under `/api/v1`. This page documents e
 - [Discovery](#discovery)
 - [Accounts and credits](#accounts-and-credits)
 - [Owner-only routes](#owner-only-routes)
+- [Uploads](#uploads)
 - [Errors](#errors)
 - [Rate limits](#rate-limits)
 - [Idempotency](#idempotency)
@@ -608,6 +609,16 @@ Invite links and gift links are available to every signed-in wallet. The only in
 
 Routes under `/api/v1/admin/` are for the operator of an instance and are not part of the public API. They need the `X-Owner-Token` header (its SHA-256 is set in `TENSORGRID_OWNER_TOKEN_SHA256`); without it they answer `401`, with a wrong one `403`. The header is never allowed cross-origin.
 
+## Uploads
+
+`POST /api/v1/uploads` stores an image (or an audio file for speech to text) and returns a public https `url` you can send as `image_url` or `audio_url`. You need a signed-in session or an API key. People who pay with a wallet (x402) can sign in once to upload, then still pay the run with the wallet.
+
+Send `multipart/form-data` with a `file` field (optional `kind=image` or `kind=audio`, also as a query), or a raw `image/jpeg`, `image/png`, `image/webp` or `image/gif` body. The server checks magic bytes (no SVG or HTML), strips metadata, and stores the file with an unguessable name. `GET /api/v1/uploads/{id}` serves it. Files are deleted after 24 hours.
+
+Limits: 20 MB for images (JPEG, PNG, WebP, GIF), 60 MB for audio (mp3, wav, m4a, ogg, flac). A refused upload is 400 (`upload_empty`, `upload_not_image`, `upload_bad_type`, `upload_too_large`) with a plain `message`, and nothing is charged. Too many uploads: 429.
+
+The Playground has a drag-and-drop upload on image and audio fields, with a paste-a-link option.
+
 ## Errors
 
 Every error is JSON in one shape:
@@ -624,6 +635,7 @@ Every error is JSON in one shape:
 | `payer_required` | 400 | `payer` must be a `0x` address |
 | `unknown_model`, `unknown_category` | 400 | See `GET /api/v1/models` |
 | `bad_prompt`, `bad_text`, `missing_input`, `bad_option`, `bad_number`, `bad_size`, `bad_num_images`, `bad_url` | 400 | Input error, with `field` |
+| `input_url_unreachable`, `input_url_bad_type`, `input_url_too_large` | 400 | The media URL could not be downloaded, is not the right kind of file, or is over the size limit. Checked before any hold or payment. Trailing markdown or punctuation is stripped first. `message` says what to do. Nothing was charged. |
 | `audio_unreachable`, `audio_too_large`, `audio_length_unknown` | 400 | Speech to text: the audio could not be measured |
 | `not_found` | 404 | No such route or object |
 | `guard_<reason>`, `policy_<reason>` (for example `guard_budget_exceeded`) | 403 | Refused by the spend cap or policy before payment. Nothing charged |

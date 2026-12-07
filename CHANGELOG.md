@@ -2,6 +2,13 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.19.1] - 2026-12-07
+
+- Image and media URLs are cleaned before use: leftover markdown and punctuation (for example a trailing `**` from a pasted link) is stripped, then the link is checked (reachable, the right kind of file, within size limits) before any hold or payment. A dead or wrong link returns 400 (`input_url_unreachable`, `input_url_bad_type`, or `input_url_too_large`) with a plain message, and nothing is charged.
+- The Playground can upload an image (or an audio file for speech to text): drag and drop or tap to pick, with a preview, progress, and a paste-a-link option. Uploads need a signed-in session or an API key (you can still pay the run with your wallet). Files are checked, metadata is stripped, served from this API over https, and deleted after 24 hours (20 MB images: JPEG, PNG, WebP, GIF; 60 MB audio). `POST /api/v1/uploads` and `GET /api/v1/uploads/{id}`.
+- Every failure type now has its own user-facing message in the API, the Playground and MCP (the API `message` field). A failed credit run shows the real reason (for example the input image could not be downloaded, the safety filter refused the prompt, or the model provider was busy) plus "The hold went back to your credits. Nothing was charged." when that is true.
+- MCP package source: `image_url` tool input notes the URL check. The npm version stays 0.18.9 until the next publish.
+
 ## [0.19.0] - 2026-12-07
 
 - Added: credit on transfer. A plain USDG transfer from a wallet to the payment address, including from a smart account sending through a bundler, is credited to the sending address as deposited credits (cash credit, the same class as a pasted deposit), once per transfer, after 40 blocks. There is no tx hash to paste, and the account is made on first use. At least 0.01 USDG; smaller transfers are recorded and not credited. A plain transfer is still not accepted as payment for a run (`transfer_proof_not_accepted`).

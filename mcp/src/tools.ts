@@ -27,7 +27,7 @@ const b64 = (o: unknown): string => Buffer.from(JSON.stringify(o)).toString("bas
 const INPUTS = {
   prompt: z.string().min(1).max(3000).optional().describe("image, video, music, sound and text models (text models take up to 3,000 characters, others up to 2,000)"),
   text: z.string().min(1).max(5000).optional().describe("text to speech"),
-  image_url: z.string().url().optional().describe("https URL: image edit, upscale, background removal, image to video, image to 3D"),
+  image_url: z.string().url().optional().describe("https URL: image edit, upscale, background removal, image to video, image to 3D. Leftover markdown or punctuation is stripped, and the link is checked before any payment. If it cannot be downloaded, is not an image, or is too large, the tool returns an error message and nothing is charged."),
   audio_url: z.string().url().optional().describe("https URL: speech to text"),
   audio_seconds: z.number().int().min(1).max(7200).optional().describe("speech to text: optional estimate; the server measures the real file length (billed per started minute)"),
   size: z.string().optional().describe("megapixel image models, e.g. square_hd"), num_images: z.number().int().min(1).max(4).optional(),

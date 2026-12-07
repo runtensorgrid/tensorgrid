@@ -56,6 +56,8 @@ node mcp/dist/index.js --help
 
 ## Tools
 
+To use a local image with `run_with_credits` or `get_quote`, upload it first with `POST /api/v1/uploads` (API key, multipart field `file`) and pass the returned `url` as `image_url`. Uploads are deleted after 24 hours. The tools themselves take a public https URL, not a raw file.
+
 | Tool | What it does | Money |
 |---|---|---|
 | `get_service_status` | The state of each part right now. Call it first | none |
