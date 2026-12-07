@@ -102,6 +102,8 @@ curl -X POST https://api.tensorgrid.run/api/v1/route/quote \
   -d '{"job":{"type":"quantum","preset":"ghz","qubits":3},"constraints":{"max_price_usdg":"1"}}'
 ```
 
+The GPU price in the answer follows the live offers, so it changes. The answer looks like this:
+
 ```json
 {
   "chosen": {
@@ -114,7 +116,7 @@ curl -X POST https://api.tensorgrid.run/api/v1/route/quote \
   },
   "alternatives": [
     { "target": "hardware", "model": "qgrid-qpu", "amount_usdc": "4.158", "rejected": "over your max price (4.158 USDG > 1 USDG)" },
-    { "target": "gpu", "model": "gpu-rental", "amount_usdc": "0.0275", "rejected": "a GPU rental is a machine billed by the minute, not a circuit runner; ..." }
+    { "target": "gpu", "model": "gpu-rental", "amount_usdc": "0.01375", "rejected": "a GPU rental is a machine billed by the minute, not a circuit runner; ..." }
   ]
 }
 ```

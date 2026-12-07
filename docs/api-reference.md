@@ -296,7 +296,7 @@ First call, no `X-PAYMENT`:
 
 | Status | Meaning |
 |---|---|
-| `402` | Checks passed. Body has `accepts[]` with the signed payment entry (`exact`). Hosts that accept plain transfer proofs (self-hosted test servers) also list `usdg-transfer` |
+| `402` | Checks passed. Body has `accepts[]` with the signed payment entry (`exact`). |
 | `403` | The spend cap or policy said no. Body has the reason and `checks`. Nothing is charged |
 | `400` | Input error, with `field` |
 | `503` | `runs_opening_soon` on a host where paid runs are not switched on yet. Nothing is charged |
@@ -311,7 +311,7 @@ Checks an EIP-3009 payload against a quote **without moving money**: signer, rec
 
 The non-x402 way to settle: after `commit`, pay, then send the proof here.
 
-Body: `quote_id` (or `quote_token`) and `authorization` plus `signature` (EIP-3009). Accepts `Idempotency-Key`. A plain transfer `tx_hash` is refused on the hosted service with `400 transfer_proof_not_accepted` (nothing is charged), because a transfer does not prove who is asking; it works only where `TENSORGRID_TRANSFER_PROOFS=1`. To pay from a wallet without signing each run, add credits once.
+Body: `quote_id` (or `quote_token`) and `authorization` plus `signature` (EIP-3009). Accepts `Idempotency-Key`. A plain transfer `tx_hash` is refused on the hosted service with `400 transfer_proof_not_accepted` (nothing is charged), because a transfer does not prove who is asking; the 402 lists only `exact`. To pay from a wallet without signing each run, add credits once.
 
 | Status | Meaning |
 |---|---|
@@ -376,6 +376,8 @@ curl -s "$B/api/v1/grants/verify/gr_0123456789abcdef"
 ### `GET /api/v1/receipts/{job_id}`
 
 The receipt fields, the stored leaf, a recomputed leaf and whether they match, and the anchor if there is one. Hardware jobs also return `qpu_seconds` next to `fields` (not part of the hash); `fields.backend` is the IBM device name and `fields.provider_job_id` the IBM job id. Needs the payer's session or API key, or `?exp=&sig=` from the run's signed `receipt_url`.
+
+**Match a receipt to a job (for someone the payer chooses).** The public check (`GET /api/v1/receipts/verify/{leaf}`) shows the anchor and the fields without `job_id`. To let a fleet operator or an auditor match a job to its receipt, the account owner shares the run's signed `receipt_url` (valid 7 days) or reads `GET /api/v1/receipts/{job_id}` with its own key and passes the answer on. That answer has `fields.job_id`, `leaf` and the anchor tx. The other side can recompute the leaf from `fields` (`POST /api/v1/receipts/recompute`) and check that the anchor tx on chain 4663 carries it. Nothing is shared unless the owner shares it.
 
 ```json
 {
@@ -450,7 +452,7 @@ Body `{"address":"0x..."}`. Returns `nonce`, a sign-in `message` for chain 4663 
 
 ### `POST /api/v1/auth/verify`
 
-Body `{"nonce":"...","signature":"0x..."}` where the signature is `personal_sign` over the exact `message`. ERC-1271 contract wallets are checked on chain in live mode. Returns `token`, `address` and `expires_at` (7 days by default, `TENSORGRID_SESSION_TTL_SEC`). `401 signature_invalid` or `401 nonce_expired` otherwise.
+Body `{"nonce":"...","signature":"0x..."}` where the signature is `personal_sign` over the exact `message`. Contract wallets are checked on chain in live mode: ERC-1271, and ERC-6492 for an account that is not deployed yet (see Smart accounts and machine accounts). Returns `token`, `address` and `expires_at` (7 days by default, `TENSORGRID_SESSION_TTL_SEC`). `401 signature_invalid` or `401 nonce_expired` otherwise.
 
 ### `DELETE /api/v1/auth/session`
 
@@ -541,6 +543,27 @@ Body `{"job_id":"job_..."}`. Moves the payment of a failed x402 job (`failed_ref
 | `POST /api/v1/account/keys/pause` | `{"paused":true}` stops every key on the account; `false` resumes |
 
 A key that is off answers `403 key_disabled`; paused keys `403 keys_paused`; over the daily cap `403 key_daily_cap`; revoked keys `401`. All before anything is held.
+
+### Smart accounts and machine accounts
+
+Made for wallets that are contracts (ERC-4337 smart accounts, robot or machine accounts) and can't sign an EIP-3009 payment.
+
+1. **Top up with a plain transfer.** Send USDG on chain 4663 to `deposit.pay_to` with a normal `transfer` from the account (a UserOperation through a bundler is fine). After 40 blocks (the watcher runs every 20 seconds, so expect about half a minute) the sending address gets the same amount as deposited credits, once per transfer, with no tx hash to paste. The account is made on first use. At least `0.01` USDG; smaller transfers are recorded and not credited. The ledger line says `USDG deposit (transfer to pay_to)` with the tx hash. Signed payments (x402 `exact`, EIP-3009) are payments for a run and never count as a deposit. Pasting the same hash in `POST /api/v1/account/deposits` adds nothing.
+2. **Sign in with the account's own signature.** `POST /api/v1/auth/nonce` with the account address, then `POST /api/v1/auth/verify` with a signature the account accepts in `isValidSignature` (ERC-1271) for the EIP-191 hash of `message`. An account that is not deployed yet can sign in with an ERC-6492 signature (factory, factory calldata, inner signature). Accounts that wrap the hash before checking it (an EIP-712 wrapped message, for example `Message(bytes32 hash)` under the account's own domain) want that wrapped form, with `hash` = the EIP-191 hash of `message`. A session key that is not the owner can't sign in.
+3. **Make an API key** from the signed-in session (`POST /api/v1/account/keys`) and give it to the robot or agent. Runs and GPU rentals with that key are paid from the account's credits, within the key's daily cap.
+
+### Stop an account (pause only)
+
+| Route | Description |
+|---|---|
+| `POST /api/v1/account/stop` | Stops every API key and every spend from credits on the account at once. Send `Authorization: Bearer` with a stop token (`tgp_...`), a session or an API key of the account. Pause only: it can't resume, spend or read anything. `200 {"stopped":true,"rentals_ended":0}` (`already: true` when it was stopped; `rentals_ended` = GPUs ended by this stop). `401 invalid_stop_token` |
+| `POST /api/v1/account/stop-tokens` (session) | `{"name"}`. Makes a stop token for a fleet operator or a monitor. The `secret` is shown once; only its hash is kept. Up to 5 (`409 too_many_stop_tokens`) |
+| `GET /api/v1/account/stop-tokens` (session) | Stop tokens with `id`, `name`, `prefix`, `created_at`, `last_used_at` (never the secret) |
+| `DELETE /api/v1/account/stop-tokens/{id}` (session) | Revoke a stop token |
+
+While stopped, runs, GPU rentals and every other spend from credits answer `403 account_stopped` (nothing is held or charged), with `by` and `at`. `GET /api/v1/account` shows `stopped: {"by","at"}` (or `null`). Withdrawals still work: they only pay back to the same wallet. A stop also ends every GPU the account is running (credit and USDG-paid, `terminated_reason: "account_stopped"`) and settles it the usual way: the used time is charged and the rest is released (a USDG-paid one gets the unused time back as credit). The stop answer has `rentals_ended`. Only the owner resumes, from a signed-in session: `POST /api/v1/account/keys/pause` with `{"paused":false}`. API keys and stop tokens can't resume.
+
+**Machine accounts.** When the signed-in or credited address is a machine in the supported machine registry on chain 4663 (`0x45a173603b6b71b307ccf709bd0fb0723f715b31`, set with `TENSORGRID_MACHINE_REGISTRY_ADDRESS`), `GET /api/v1/account` shows `machine: {"registry","machine_id"}`. Before every spend from credits, TensorGrid reads `isFrozen(machine_id)` from the registry (machine freeze and fleet freeze). A frozen machine is refused with `403 machine_frozen` and the account is stopped; `MachineFrozen` and `FleetFrozen` events stop it too, even with no spend. If the registry can't be read, a machine account can't spend (`503 freeze_check_unavailable`, retry). An unfreeze does not resume anything: the owner resumes from a signed-in session after the unfreeze, and while the machine is still frozen that answers `409 machine_frozen`. TensorGrid only reads the registry; it never sends a transaction to it.
 
 ### SSH keys (session)
 

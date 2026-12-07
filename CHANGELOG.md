@@ -2,6 +2,15 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.19.0] - 2026-12-07
+
+- Added: credit on transfer. A plain USDG transfer from a wallet to the payment address, including from a smart account sending through a bundler, is credited to the sending address as deposited credits (cash credit, the same class as a pasted deposit), once per transfer, after 40 blocks. There is no tx hash to paste, and the account is made on first use. At least 0.01 USDG; smaller transfers are recorded and not credited. A plain transfer is still not accepted as payment for a run (`transfer_proof_not_accepted`).
+- Added: pause-only stop. `POST /api/v1/account/stop` stops every API key and every spend from credits with `403 account_stopped`. It takes a stop token (`tgp_`, made from a signed-in session, shown once, stored as a hash, up to 5, revocable), a session or an API key. A stop token cannot spend, read or resume. A stop also ends every GPU the account is running, credit or USDG paid (`rentals_ended`, `terminated_reason: "account_stopped"`): the used time is charged and the rest is released.
+- Added: machine accounts. An address that is a machine in the supported machine registry on chain 4663 is linked at sign-in or first credit (`machine` in `GET /api/v1/account`). Before every spend from credits the registry freeze status is read, and a frozen machine is refused with `403 machine_frozen`.
+- Sign-in with contract wallets is tested end to end: ERC-1271, and ERC-6492 for accounts not deployed yet.
+- Docs, OpenAPI, the skill file, the plugin manifest and the examples were brought in line with the hosted 0.19.0 service. The usdg-transfer example clients were removed because the hosted service does not accept a transfer as payment for a run. The OpenAPI file lists only the public API.
+- MCP package source: tool descriptions and inputs in `mcp/src/tools.ts` now match the hosted server (signed `exp` and `sig` on `get_job` and `get_receipt`, the spend cap counting only once a payment is verified, and no plain `tx_hash` payments). The npm version stays 0.18.9 until the next publish.
+
 ## [0.18.9] - 2026-12-07
 
 - Changed: a paid GPU rental that fails to start (or is stopped before it is ready) is now refunded in full into the paying wallet's account credits, not sent back on chain. It is cash credit, the same class as deposited USDG (not bonus credit): usable for the next run or rental, and withdrawable to the same wallet. It happens once per job, even with retries, restarts or parallel stops. The job status is `refunded_to_credits` with a `refund` block (`to: "credits"`, `state_text: "Refunded as account credit"`, `amount_usdg`, `credit_entry` = the ledger entry linked to the job). If the wallet has no account yet, one is created and the credit is there when it signs in. An optional operator setting can still send USDG back on chain instead.

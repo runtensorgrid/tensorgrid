@@ -53,7 +53,7 @@ body:
     id: payment
     attributes:
       label: Payment details (if any)
-      description: Quote id, job id, tx hash and scheme (usdg-transfer or exact). No keys.
+      description: Quote id, job id, tx hash and scheme (exact or credits). No keys.
   - type: textarea
     id: env
     attributes:

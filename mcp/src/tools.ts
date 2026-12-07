@@ -66,7 +66,7 @@ async function payAndRun(api: Api, a: Args): Promise<ReturnType<typeof out>> {
     // QGrid models need no input (every input has a default), so a payer alone is a valid step 1.
     if (!a.payer || (!Object.keys(pickInputs(a)).length && !QUANTUM_MODELS.includes(a.model))) return out({ status: 400, body: { error: "payer_and_inputs_required_for_step_1", message: "Step 1 needs payer plus the model's inputs (see list_models). Quantum models need only payer." } });
     const r = await api("POST", path, { body: { payer: a.payer, ...pickInputs(a) } });
-    if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), or send the USDG transfer, then call pay_and_run again with quote_token and payment." } });
+    if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), then call pay_and_run again with quote_token and payment { authorization, signature }." } });
     return out(r);
   }
   const p = a.payment;
@@ -87,14 +87,14 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("list_gpu_prices", {
     title: "GPU market prices", annotations: ro,
-    description: "Multi-cloud GPU hourly price ranges (min, median, max USD per GPU-hour, provider count) from the weekly market price data (CC BY 4.0). Read-only.",
+    description: "Multi-cloud GPU hourly price ranges (min, median, max USD per GPU-hour, provider count) from weekly market price data (CC BY 4.0). Read-only. summary.gpu_types_tracked is the number of GPU types in this data set (not the GPU types you can rent; see list_gpu_offers summary).",
     inputSchema: { q: z.string().optional().describe("search, e.g. 'h100'"), tier: z.string().optional().describe("exact GPU label, e.g. H100"), sort: z.enum(["min", "median", "max", "providers"]).optional(),
       limit: z.number().int().min(1).max(500).optional().describe("page size"), cursor: z.string().optional().describe("next_cursor from the previous page") },
   }, async (a) => out(await api("GET", "/api/v1/gpus" + qs(a))));
 
   server.registerTool("list_gpu_offers", {
     title: "Live GPU offers", annotations: ro,
-    description: "Live on-demand GPU instance offers (cloud, region, GPU, provider $/hour and our_usdc_per_hour, the credit rate). Rent one with rent_gpu_with_credits when GPU rental is operational (see get_service_status).",
+    description: "Live on-demand GPU instance offers (cloud, region, GPU, provider $/hour and our_usdc_per_hour, the credit rate). Rent one with rent_gpu_with_credits when GPU rental is operational (see get_service_status). Offers are paged; for counts use summary (gpu_types, gpu_types_rentable under the price cap, clouds, offers), counted over all offers, not this page.",
     inputSchema: { gpu: z.string().optional().describe("filter by GPU type, e.g. A4000"), max_usd_per_hour: z.number().optional(), limit: z.number().int().min(1).max(500).optional().describe("page size, default 50"), cursor: z.string().optional() },
   }, async (a) => out(await api("GET", "/api/v1/gpu/offers" + qs({ gpu: a.gpu, max_usd_per_hour: a.max_usd_per_hour, limit: a.limit ?? 50, cursor: a.cursor }))));
 
@@ -118,14 +118,14 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("pay_and_run", {
     title: "Pay (x402) and run", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    description: "Two steps. 1) Call WITHOUT payment: the spend and policy checks run, the payment guard counts the amount toward the payer's cap, and you get HTTP 402 payment requirements plus EIP-712 typed_data to sign. 2) Have the user's own wallet sign typed_data (EIP-3009 TransferWithAuthorization, scheme 'exact') or send the USDG transfer (scheme 'usdg-transfer'), then call AGAIN with quote_token and payment. Signed payments (only when the 402 lists scheme 'exact') need no gas: TensorGrid pays it. If only 'usdg-transfer' is listed, send the transfer. Returns the finished job. This tool never holds or asks for private keys.",
+    description: "Two steps. 1) Call WITHOUT payment: the spend and policy checks run (the amount must fit the payer's daily cap, but nothing is counted until it is paid) and you get HTTP 402 payment requirements plus EIP-712 typed_data to sign. 2) Have the user's own wallet sign typed_data (EIP-3009 TransferWithAuthorization, scheme 'exact'), then call AGAIN with quote_token and payment. TensorGrid's relayer sends it and pays the gas. Do not send a plain USDG transfer: the hosted service does not accept a transfer tx_hash as payment for a run (transfer_proof_not_accepted). Without a signing wallet, use prepaid credits (run_with_credits). If the run fails after payment, the amount goes back to the payer's TensorGrid credits automatically. Returns the finished job. This tool never holds or asks for private keys.",
     inputSchema: {
       model: z.string().default("flux-schnell").describe("model id from list_models"), payer: addr.optional(), ...INPUTS,
       quote_id: z.string().optional(), quote_token: z.string().optional().describe("from step 1 (accepts[].extra.quote_token)"),
       idempotency_key: z.string().max(255).optional().describe("step 2: any unique string; a retry with the same key never makes a second job"),
       payment: z.object({
         scheme: z.enum(["exact", "usdg-transfer"]).optional(),
-        tx_hash: z.string().optional().describe("usdg-transfer: hash of the USDG transfer you sent"),
+        tx_hash: z.string().optional().describe("usdg-transfer: only on self-hosted test servers that list it in accepts; the hosted service refuses it"),
         signature: z.string().optional().describe("exact: 65-byte EIP-712 signature 0x..."),
         authorization: AUTH.optional().describe("exact: the typed_data.message you signed"),
         permit2612: PERMIT2612.optional().describe("Permit2 networks only: the EIP-2612 permit message you signed"),
@@ -137,18 +137,18 @@ export function registerTools(server: McpServer, api: Api): void {
   server.registerTool("get_quote_status", {
     title: "Quote status", annotations: ro,
     description: "Status of one quote (quoted, refused, open = committed and waiting for payment, paid, completed), its checks, price and expiry. The prompt is not returned.",
-    inputSchema: { quote_id: z.string(), quote_token: z.string().optional().describe("from get_quote; lets the API check the quote") },
+    inputSchema: { quote_id: z.string(), quote_token: z.string().optional().describe("from get_quote; lets any API host find the quote") },
   }, async (a) => out(await api("GET", `/api/v1/quote/${encodeURIComponent(a.quote_id)}`, a.quote_token ? { headers: { "x-quote-token": a.quote_token } } : {})));
 
   server.registerTool("commit_quote", {
     title: "Commit to pay (spend cap check)", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    description: "Step between get_quote and payment. Runs the payment guard (spend cap) check for the payer. On allow it returns payment requirements (pay_to, amount, and EIP-712 typed_data when signed payments are on). The amount counts toward the payer's spend cap at once and is not released if never paid, so only commit when the user really wants to pay. A refusal means nothing is asked and nothing is charged.",
-    inputSchema: { quote_id: z.string(), quote_token: z.string().optional().describe("from get_quote; lets the API check the quote") },
+    description: "Step between get_quote and payment. Checks that the amount fits the payer's daily spend cap and returns payment requirements (pay_to, amount and EIP-712 typed_data to sign). The amount counts toward the cap only once the payment is verified. A refusal means nothing is asked and nothing is charged.",
+    inputSchema: { quote_id: z.string(), quote_token: z.string().optional().describe("from get_quote; lets any API host accept the quote") },
   }, async (a) => out(await api("POST", `/api/v1/quote/${encodeURIComponent(a.quote_id)}/commit`, { body: { quote_token: a.quote_token } })));
 
   server.registerTool("submit_payment", {
     title: "Submit payment and run the job", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    description: "After commit_quote: send proof of payment and run the job. Either tx_hash (the user's wallet sent the exact USDG amount to pay_to on Robinhood Chain) or authorization + signature (EIP-3009 TransferWithAuthorization; only if the server says signed payments are on). The server checks the payment on chain, runs the output, and writes a receipt. One payment pays one job. Use idempotency_key so a retry never makes a second job.",
+    description: "After commit_quote: send the signed payment (authorization + signature: EIP-3009 TransferWithAuthorization from typed_data) and run the job. The hosted service does not accept a plain transfer tx_hash for runs (transfer_proof_not_accepted); tx_hash works only on self-hosted test servers. The server settles the payment, runs the output and writes a receipt. One payment pays one job; a failed run goes back to the payer's credits. Use idempotency_key so a retry never makes a second job.",
     inputSchema: {
       quote_id: z.string().optional(), quote_token: z.string().optional(),
       tx_hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional(),
@@ -179,15 +179,15 @@ export function registerTools(server: McpServer, api: Api): void {
 
   server.registerTool("get_job", {
     title: "Get job", annotations: ro,
-    description: "Status, steps (checks, payment, output) and output of one job. For IBM Quantum jobs, poll this while status is queued or running; the receipt is written when the job completes.",
-    inputSchema: { job_id: z.string() },
-  }, async (a) => out(await api("GET", `/api/v1/jobs/${encodeURIComponent(a.job_id)}`)));
+    description: "Status, steps (checks, payment, output) and output of one of your jobs. Runs are private: send your API key, or exp and sig from the run's signed links.job_url. For IBM Quantum jobs, poll this while status is queued or running; the receipt is written when the job completes.",
+    inputSchema: { job_id: z.string(), exp: z.union([z.string(), z.number()]).optional(), sig: z.string().optional() },
+  }, async (a) => out(await api("GET", `/api/v1/jobs/${encodeURIComponent(a.job_id)}` + qs({ exp: a.exp, sig: a.sig }))));
 
   server.registerTool("get_receipt", {
     title: "Get receipt", annotations: ro,
-    description: "Receipt for a finished job: canonical fields, keccak256 leaf (recomputed and compared), and the on-chain anchor if written.",
-    inputSchema: { job_id: z.string() },
-  }, async (a) => out(await api("GET", `/api/v1/receipts/${encodeURIComponent(a.job_id)}`)));
+    description: "Receipt for one of your finished jobs: canonical fields, keccak256 leaf (recomputed and compared), and the on-chain anchor if written. Send your API key, or exp and sig from the run's signed links.",
+    inputSchema: { job_id: z.string(), exp: z.union([z.string(), z.number()]).optional(), sig: z.string().optional() },
+  }, async (a) => out(await api("GET", `/api/v1/receipts/${encodeURIComponent(a.job_id)}` + qs({ exp: a.exp, sig: a.sig }))));
 }
 
 // Read-only resources and two guided prompts.
@@ -209,9 +209,9 @@ function registerExtras(server: McpServer, api: Api): void {
     `Make one image with TensorGrid for this prompt: "${prompt}". Payer wallet: ${payer}.\n` +
     "1. Call get_service_status and tell me plainly which parts are operational and which are disabled or scheduled.\n" +
     "2. Call get_quote and show me the price in USDG. Ask me before going on.\n" +
-    "3. Only after I say yes, call commit_quote (this counts toward my spend cap).\n" +
-    "4. Ask my wallet to pay: sign the typed_data if signed payments are on, otherwise send the exact USDG amount to pay_to on Robinhood Chain.\n" +
-    "5. Call submit_payment with the proof and an idempotency_key, then show me the image and get_receipt.\n" +
+    "3. Only after I say yes, call commit_quote (this checks my spend cap).\n" +
+    "4. Ask my wallet to sign the typed_data from the 402 (EIP-3009, scheme exact). TensorGrid pays the gas.\n" +
+    "5. Call submit_payment with authorization and signature and an idempotency_key, then show me the image and get_receipt.\n" +
     "Never ask me for a private key." } }] }));
 
   server.registerPrompt("compare_gpu_prices", {
@@ -220,7 +220,7 @@ function registerExtras(server: McpServer, api: Api): void {
     argsSchema: { gpu: z.string().describe("e.g. H100, A100, RTX 4090") },
   }, ({ gpu }) => ({ messages: [{ role: "user", content: { type: "text", text:
     `Compare prices for ${gpu}. Call list_gpu_prices with q="${gpu}" and list_gpu_offers with gpu="${gpu}". ` +
-    "Show min, median and max per GPU-hour with the data source and date, then the 5 lowest priced live offers. Say that launching from TensorGrid is not enabled yet." } }] }));
+    "Show min, median and max per GPU-hour with the data source and date, then the 5 lowest priced live offers. Mention that they can rent one in the TensorGrid app and pay in USDG." } }] }));
 }
 
 // Pay from prepaid credits with a TensorGrid API key (create one in the app: Account, API keys).
@@ -229,13 +229,13 @@ function registerCreditTools(server: McpServer, api: Api): void {
   const keyNote = " Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.";
   server.registerTool("get_credit_balance", {
     title: "Credit balance", annotations: ro,
-    description: "Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals and open holds." + keyNote,
+    description: "Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals, open holds and the token holder status and cashback tier of the wallet (compute cashback in credits)." + keyNote,
     inputSchema: {},
   }, async () => out(await api("GET", "/api/v1/account")));
 
   server.registerTool("run_with_credits", {
     title: "Run a model, pay from credits", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
-    description: "Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). Spends credits: show the user the price from list_models first and get their OK. A failed run is not charged. Refused with key_daily_cap, key_disabled or keys_paused when the key's limits say no." + keyNote,
+    description: "Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). Spends real credits: show the user the price from list_models first and get their OK. A failed run is not charged. Refused with key_daily_cap, key_disabled or keys_paused when the key's limits say no." + keyNote,
     inputSchema: { model: z.string().describe("model id from list_models"), ...INPUTS, idempotency_key: z.string().max(255).optional().describe("same key = same job, never charged twice") },
   }, async (a: Args) => out(await api("POST", "/api/v1/account/runs", { body: { model: a.model, ...pickInputs(a) }, headers: a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {} })));
 
@@ -248,7 +248,7 @@ function registerCreditTools(server: McpServer, api: Api): void {
   server.registerTool("rent_gpu_with_credits", {
     title: "Rent a GPU from credits", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
     description: "Start a GPU from list_gpu_offers, paid per second from credits. Needs credit for the minimum rental time (accounts.gpu_min_minutes in GET /api/v1/config); holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start is refunded in full. Spends real credits: confirm with the user first." + keyNote,
-    inputSchema: { instance_type: z.string(), cloud: z.string(), region: z.string(), ssh_public_key: z.string().describe("the user's SSH public key"), max_minutes: z.number().int().min(10).max(240).optional(), idle_stop_minutes: z.number().int().min(5).max(240).optional() },
+    inputSchema: { instance_type: z.string(), cloud: z.string(), region: z.string(), ssh_public_key: z.string().describe("the user's SSH public key"), max_minutes: z.number().int().min(1).max(1440).optional().describe("the server checks it against accounts.gpu_min_minutes and gpu_max_minutes in GET /api/v1/config"), idle_stop_minutes: z.number().int().min(5).max(240).optional().describe("stop after this many minutes without keepalive_gpu_rental") },
   }, async (a: Args) => out(await api("POST", "/api/v1/account/gpu/rentals", { body: a })));
 
   server.registerTool("get_gpu_rental", {

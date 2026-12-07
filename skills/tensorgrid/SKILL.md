@@ -49,7 +49,7 @@ TensorGrid gives you multi-cloud GPU prices and pay-per-output AI. Payment is US
    - 402 gives `accepts[]`.
 3. Pay with the user's wallet:
    - `exact` (EIP-3009): have the wallet sign `accepts[scheme=exact].extra.typed_data` (a USDG `TransferWithAuthorization`) with `eth_signTypedData_v4`. The wallet needs USDG only; our relayer pays the ETH gas. If `/.well-known/x402` shows `exact_status: "paused"`, use credits or retry shortly.
-   - Do not send a plain USDG transfer to pay for a run. The hosted service refuses a transfer `tx_hash` (`transfer_proof_not_accepted`), because it does not prove who is asking. To pay without signing each run, sign in and add credits, then use an API key (MCP: `run_with_credits`).
+   - Do not send a plain USDG transfer to pay for a run. The hosted service refuses a transfer `tx_hash` (`transfer_proof_not_accepted`), because it does not prove who is asking. To pay without signing each run, sign in and add credits, then use an API key (MCP: `run_with_credits`). A smart account (ERC-4337) that cannot sign EIP-3009 adds credits with a plain transfer to `deposit.pay_to` (credited to the sending address after 40 blocks, no hash needed), signs in with ERC-1271, then uses an API key.
 4. Retry with `X-PAYMENT` (MCP: `pay_and_run` with `quote_token`, `payment` and an `idempotency_key`). Include `quote_token`. Send the same `Idempotency-Key` on every retry so a retry never makes a second job.
    - Step by step instead of x402: `get_quote` -> `commit_quote` -> wallet pays -> `submit_payment` (HTTP: `POST /api/v1/quote/{id}/commit`, then `POST /api/v1/jobs`).
    - `retryable: true` (settlement in progress) means wait a few seconds and retry the same call.

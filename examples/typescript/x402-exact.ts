@@ -1,7 +1,7 @@
 // x402 "exact" client: sign an EIP-3009 USDG TransferWithAuthorization on Robinhood Chain, no gas needed (our relayer submits it).
 // Needs PRIVATE_KEY in your environment. The key stays on your machine and is never printed or sent.
 // Signed payments are offered when the 402 lists scheme "exact". If it does not, this stops before signing:
-// pay with the x402-transfer example or with credits instead.
+// pay with credits instead.
 // Run: PRIVATE_KEY=0x... npm run example:x402-exact
 import { privateKeyToAccount } from "viem/accounts";
 import type { Hex, TypedDataDomain } from "viem";
@@ -36,7 +36,7 @@ if (ask.status !== 402) {
 }
 const offer = ((await ask.json()) as { accepts: Offer[] }).accepts.find((a) => a.scheme === "exact");
 if (!offer) {
-  console.log("Signed payments are not offered right now (see exact_status in the 402). Pay with the x402-transfer example or with credits. Nothing was signed.");
+  console.log("Signed payments are not offered right now (see exact_status in the 402). Pay with credits. Nothing was signed.");
   process.exit(0);
 }
 const sign = (td: TypedData) => account.signTypedData({ domain: td.domain, types: td.types, primaryType: td.primaryType, message: td.message } as Parameters<typeof account.signTypedData>[0]);

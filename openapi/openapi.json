@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.18.9",
+    "version": "0.19.0",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -488,8 +488,8 @@
               }
             }
           },
-          "502": {
-            "description": "Paid but the GPU could not be started (refund due)",
+          "503": {
+            "description": "GPU launch not enabled",
             "content": {
               "application/json": {
                 "schema": {
@@ -498,12 +498,12 @@
               }
             }
           },
-          "503": {
-            "description": "GPU launch not enabled",
+          "500": {
+            "description": "Paid but the GPU could not be started: the full payment goes into the paying wallet's account credits as cash credit, once (status refunded_to_credits, refund.state_text \"Refunded as account credit\", refund.credit_entry). Sent as 500, not 502, because Cloudflare replaces 502 with its own page",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/Job"
                 }
               }
             }
@@ -1482,11 +1482,21 @@
             }
           },
           "502": {
-            "description": "OK",
+            "description": "chain_unavailable (retryable), nothing was charged",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Paid, then the run failed: refunded into the wallet's account credits (status refunded_to_credits, refund block). Sent as 500 because Cloudflare replaces 502 with its own page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
                 }
               }
             }
@@ -2817,231 +2827,6 @@
         }
       }
     },
-    "/api/v1/admin/guard-resets": {
-      "get": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Guard allows that need a manual budget reset (owner only)",
-        "parameters": [
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": true,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "Page size, 1 to 500",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 500
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "description": "next_cursor from the previous page",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "state",
-            "in": "query",
-            "description": "pending_payment | expired_unpaid | paid_but_failed | consumed",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No X-Owner-Token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong owner token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/usage": {
-      "get": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Usage records: totals by UTC day and all time, real users and internal apart, with explorer links (stats token or owner token only)",
-        "parameters": [
-          {
-            "name": "X-Stats-Token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": false,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "format": "date"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad day range",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/audit": {
-      "get": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Latest audit events, newest first (owner only, secrets redacted, prompts hashed)",
-        "parameters": [
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": true,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "Page size, 1 to 500",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 500
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No X-Owner-Token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong owner token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/milestones": {
       "get": {
         "tags": [
@@ -3055,352 +2840,6 @@
               "application/json": {
                 "schema": {
                   "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/gpu/kill": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "GPU kill switch: {on:true} stops new rentals and deletes running ones; {on:false} reopens (owner only)",
-        "parameters": [
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": true,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "on": {
-                    "type": "boolean"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/receipts/{job_id}/anchor": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Anchor an older receipt that was made before anchoring was on (owner only)",
-        "parameters": [
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": true,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/check": {
-      "get": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Check an owner token (owner only)",
-        "parameters": [
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": true,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No X-Owner-Token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong owner token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/milestones": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Flip milestone switches (owner only). Body: { id, status, proof_url, note } or { updates: [...] }. Moving to done stamps completed_at.",
-        "parameters": [
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": true,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No X-Owner-Token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong owner token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/milestones/{id}": {
-      "patch": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Flip one milestone switch (owner only). Body: { status, proof_url, note }.",
-        "parameters": [
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": true,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No X-Owner-Token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong owner token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -3834,57 +3273,6 @@
         }
       }
     },
-    "/api/v1/admin/model-status": {
-      "get": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Model key check, free call (owner only)",
-        "parameters": [
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": true,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "No X-Owner-Token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Wrong owner token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/deploy": {
       "post": {
         "tags": [
@@ -4089,7 +3477,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Finish sign-in with the wallet signature (personal_sign). Returns a session token for Authorization: Bearer.",
+        "summary": "Finish sign-in with the wallet signature (personal_sign; contract wallets: ERC-1271, or ERC-6492 before deployment). Returns a session token for Authorization: Bearer.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4687,7 +4075,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Add credits: send USDG from your signed-in wallet to pay_to on chain 4663, then submit the tx hash. Verified on chain, credited once.",
+        "summary": "Add credits: send USDG from your signed-in wallet to pay_to on chain 4663, then submit the tx hash. Verified on chain, credited once. A plain transfer to pay_to is also credited to the sending address on its own after 40 blocks (smart accounts too), so the hash is optional; the same transfer is never credited twice.",
         "security": [
           {
             "bearer": []
@@ -4853,7 +4241,7 @@
               }
             }
           },
-          "502": {
+          "500": {
             "description": "Run failed: status failed_refunded, nothing charged",
             "content": {
               "application/json": {
@@ -5279,7 +4667,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Kill switch for every key on the account ({paused: true|false})",
+        "summary": "Kill switch for every key on the account ({paused: true|false}). Signed-in session only. {paused: false} also resumes a stopped account; refused with 409 machine_frozen while a linked machine is still frozen in its machine registry.",
         "security": [
           {
             "bearer": []
@@ -5307,6 +4695,36 @@
               "application/json": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "machine_frozen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "freeze_check_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -5625,156 +5043,6 @@
         }
       }
     },
-    "/api/v1/admin/withdrawals": {
-      "get": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Withdrawal queue (owner)",
-        "parameters": [
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": true,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "state",
-            "in": "query",
-            "description": "pending, paid, cancelled or rejected",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/withdrawals/{id}/paid": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Mark a withdrawal paid with the on-chain tx from pay_to (verified on chain)",
-        "parameters": [
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": true,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "tx_hash"
-                ],
-                "properties": {
-                  "tx_hash": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/withdrawals/{id}/reject": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "summary": "Decline a withdrawal (releases the hold back to the account)",
-        "parameters": [
-          {
-            "name": "X-Owner-Token",
-            "in": "header",
-            "required": true,
-            "description": "Owner token (the server stores only its sha256)",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "reason": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/.well-known/x402": {
       "get": {
         "tags": [
@@ -5919,7 +5187,7 @@
         "tags": [
           "Invites"
         ],
-        "summary": "Your invite code and link, friends (shown as 'Friend who joined [date]', never their wallets), rewards and their state",
+        "summary": "Your invite code and link, friends (shown as Friend 1, 2, 3, never their wallets), rewards and their state",
         "security": [
           {
             "bearer": []
@@ -6382,6 +5650,179 @@
           }
         }
       }
+    },
+    "/api/v1/account/stop": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Stop the account (pause only): every API key and every spend from credits is refused with 403 account_stopped until the owner resumes from a signed-in session. Also ends every GPU the account is running (used time charged, the rest released); rentals_ended in the answer. Bearer: a stop token (tgp_), a session or an API key of the account. Can't resume, spend or read.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "invalid_stop_token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/stop-tokens": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Stop tokens (never the secret). Signed-in session only.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Make a stop token for a fleet operator or monitor. It can only stop this account. The secret is returned once. Up to 5. Signed-in session only.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "too_many_stop_tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/stop-tokens/{id}": {
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Revoke a stop token. Signed-in session only.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6433,6 +5874,36 @@
           },
           "holder": {
             "$ref": "#/components/schemas/Holder"
+          },
+          "stopped": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Set while the account is stopped (pause only): by and at. Only the owner session resumes it.",
+            "properties": {
+              "by": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            }
+          },
+          "machine": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Linked machine account (registry = the machine registry address, machine_id), else null",
+            "properties": {
+              "registry": {
+                "type": "string"
+              },
+              "machine_id": {
+                "type": "string"
+              }
+            }
           }
         }
       },
@@ -6577,7 +6048,12 @@
               "refund",
               "withdraw",
               "cashback",
-              "sample"
+              "sample",
+              "referral",
+              "gift_sent",
+              "gift_claimed",
+              "gift_returned",
+              "grant"
             ]
           },
           "amount": {
@@ -7285,7 +6761,8 @@
               "properties": {
                 "scheme": {
                   "enum": [
-                    "usdg-transfer"
+                    "usdg-transfer",
+                    "exact"
                   ]
                 },
                 "network": {
@@ -7343,7 +6820,7 @@
           },
           "status": {
             "type": "string",
-            "description": "queued, running, completed, failed_refunded, failed_refund_due, ... IBM Quantum hardware jobs return queued first; poll this route until the status is no longer queued or running. A failed or timed-out hardware job is refunded"
+            "description": "queued, running, completed, failed_refunded, failed_refund_due, refunded_to_credits (the refund went into account credits as cash credit; refund.credit_entry), failed_refunding and refunded_onchain (only if the operator turns on on-chain refunds; refund.tx_hash), ... IBM Quantum hardware jobs return queued first; poll this route until the status is no longer queued or running. A failed or timed-out hardware job is refunded"
           },
           "model": {
             "type": "string"

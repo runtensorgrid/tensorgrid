@@ -8,7 +8,7 @@ PAYER=$(cast wallet address --private-key "$PRIVATE_KEY")   # your key stays on 
 ASK=$(curl -s -X POST "$HOST/api/v1/x402/flux-schnell" -H "content-type: application/json" \
   -d "{\"payer\":\"$PAYER\",\"prompt\":\"a GPU on a desk\"}")
 OFFER=$(echo "$ASK" | jq '.accepts[]? | select(.scheme=="exact")')
-[ -n "$OFFER" ] || { echo "Signed payments are not offered right now (see exact_status in the 402). Pay with x402-transfer.sh or with credits. Nothing was signed."; exit 0; }
+[ -n "$OFFER" ] || { echo "Signed payments are not offered right now (see exact_status in the 402). Pay with credits. Nothing was signed."; exit 0; }
 
 # 3. sign the EIP-3009 TransferWithAuthorization (no gas: our relayer sends it)
 echo "$OFFER" | jq '.extra.typed_data | .types.EIP712Domain=[{name:"name",type:"string"},{name:"version",type:"string"},{name:"chainId",type:"uint256"},{name:"verifyingContract",type:"address"}]' > typed.json

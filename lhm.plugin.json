@@ -81,9 +81,9 @@
       "title": "Service status",
       "description": "TensorGrid health and the state of each part right now (payments, payment guard, AI outputs, GPU launch). Call this first and tell the user honestly which parts are operational and which are disabled, scheduled or restricted. Status values: operational, degraded, outage, disabled, scheduled, restricted.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
-        "properties": {},
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        "properties": {}
       },
       "annotations": {
         "readOnlyHint": true,
@@ -98,6 +98,7 @@
       "title": "GPU market prices",
       "description": "Multi-cloud GPU hourly price ranges (min, median, max USD per GPU-hour, provider count) from weekly market price data (CC BY 4.0). Read-only. summary.gpu_types_tracked is the number of GPU types in this data set (not the GPU types you can rent; see list_gpu_offers summary).",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "q": {
@@ -127,8 +128,7 @@
             "description": "next_cursor from the previous page",
             "type": "string"
           }
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       "annotations": {
         "readOnlyHint": true,
@@ -143,6 +143,7 @@
       "title": "Live GPU offers",
       "description": "Live on-demand GPU instance offers (cloud, region, GPU, provider $/hour and our_usdc_per_hour, the credit rate). Rent one with rent_gpu_with_credits when GPU rental is operational (see get_service_status). Offers are paged; for counts use summary (gpu_types, gpu_types_rentable under the price cap, clouds, offers), counted over all offers, not this page.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "gpu": {
@@ -161,8 +162,7 @@
           "cursor": {
             "type": "string"
           }
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       "annotations": {
         "readOnlyHint": true,
@@ -175,8 +175,9 @@
     {
       "name": "list_models",
       "title": "Output models and prices",
-      "description": "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D) with their inputs, USDG price per output unit and an example request. Filter with category.",
+      "description": "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer: six IBM Quantum hardware catalog models) with their inputs, USDG price per output unit and an example request. Filter with category. Hardware prices are estimates from IBM official usage formulas plus our margin.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "category": {
@@ -188,11 +189,12 @@
               "video",
               "audio",
               "speech-to-text",
-              "3d"
+              "3d",
+              "text",
+              "quantum"
             ]
           }
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       "annotations": {
         "readOnlyHint": true,
@@ -207,6 +209,7 @@
       "title": "Get a price quote",
       "description": "Price and policy check for one output. Does NOT count against the payer's spend cap and asks for no payment. Returns quote_id and quote_token.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "model": {
@@ -220,10 +223,10 @@
             "description": "wallet that will pay in USDG"
           },
           "prompt": {
-            "description": "image, video, music and sound models",
+            "description": "image, video, music, sound and text models (text models take up to 3,000 characters, others up to 2,000)",
             "type": "string",
             "minLength": 1,
-            "maxLength": 2000
+            "maxLength": 3000
           },
           "text": {
             "description": "text to speech",
@@ -266,6 +269,181 @@
               "number"
             ]
           },
+          "max_output_tokens": {
+            "description": "text models (amazon-ergo-1-0): output cap in tokens, including reasoning. This model reasons before answering, so the cap starts at 4,096. The price is fixed at this cap. Default 4096",
+            "type": "integer",
+            "minimum": 4096,
+            "maximum": 8192
+          },
+          "reasoning_effort": {
+            "description": "text models: default low",
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "shots": {
+            "description": "quantum models: how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256, hardware models typically 256 or 1,024",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "option_a": {
+            "description": "qflip: name of the 00 outcome, e.g. 'yes' or 'Team Red' (send both options or neither)",
+            "type": "string",
+            "maxLength": 40
+          },
+          "option_b": {
+            "description": "qflip: name of the 11 outcome",
+            "type": "string",
+            "maxLength": 40
+          },
+          "preset": {
+            "description": "qgrid-sim or qgrid-qpu: ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle",
+            "type": "string",
+            "enum": [
+              "ghz",
+              "grover",
+              "qrandom",
+              "teleport",
+              "bv",
+              "dj",
+              "qdraw",
+              "optimize",
+              "energy",
+              "entangle"
+            ]
+          },
+          "qubits": {
+            "description": "qgrid-sim ghz: 3 to 5 qubits",
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 5
+          },
+          "marked": {
+            "description": "qgrid-sim grover: hidden item 0 to 3",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "range_min": {
+            "description": "qgrid-sim qrandom: lowest number",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "range_max": {
+            "description": "qgrid-sim qrandom: highest number (at most 65,536 numbers)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "items": {
+            "description": "qgrid-sim qrandom: 2 to 16 items, as a list or one per line",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "minItems": 2,
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48
+                }
+              }
+            ]
+          },
+          "count": {
+            "description": "qgrid-sim qrandom: distinct picks, 1 to 10",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "state": {
+            "description": "qgrid-sim teleport: state to send",
+            "type": "string",
+            "enum": [
+              "0",
+              "1",
+              "+",
+              "-",
+              "+i",
+              "-i"
+            ]
+          },
+          "qasm": {
+            "description": "qgrid-qasm: OpenQASM 2 circuit, up to 8 qubits and 64 gates",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "secret": {
+            "description": "bv: hidden bit string as bits (e.g. 101) or as an integer 1-127",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 127
+              }
+            ]
+          },
+          "oracle": {
+            "description": "dj: constant or balanced oracle",
+            "type": "string",
+            "enum": [
+              "constant",
+              "balanced"
+            ]
+          },
+          "bits": {
+            "description": "qdraw: how many random bits to draw, 1 to 8",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "nodes": {
+            "description": "optimize: 2, 3 or 4 cycle nodes",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 4
+          },
+          "gamma": {
+            "description": "optimize: QAOA gamma angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "beta": {
+            "description": "optimize: QAOA beta angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "theta": {
+            "description": "energy: first ansatz angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "phi": {
+            "description": "energy: second ansatz angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
           "voice": {
             "type": "string"
           },
@@ -286,8 +464,7 @@
         },
         "required": [
           "payer"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": false,
@@ -302,6 +479,7 @@
       "title": "Check spend policy",
       "description": "Payment guard (spend cap) policy for a payer: the opaque agent id we use, the cap rules, and whether a given amount fits (where it can be known). Read-only: does not count against the cap.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "payer": {
@@ -315,8 +493,7 @@
         },
         "required": [
           "payer"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": true,
@@ -331,6 +508,7 @@
       "title": "Pay (x402) and run",
       "description": "Two steps. 1) Call WITHOUT payment: the spend and policy checks run (the amount must fit the payer's daily cap, but nothing is counted until it is paid) and you get HTTP 402 payment requirements plus EIP-712 typed_data to sign. 2) Have the user's own wallet sign typed_data (EIP-3009 TransferWithAuthorization, scheme 'exact'), then call AGAIN with quote_token and payment. TensorGrid's relayer sends it and pays the gas. Do not send a plain USDG transfer: the hosted service does not accept a transfer tx_hash as payment for a run (transfer_proof_not_accepted). Without a signing wallet, use prepaid credits (run_with_credits). If the run fails after payment, the amount goes back to the payer's TensorGrid credits automatically. Returns the finished job. This tool never holds or asks for private keys.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "model": {
@@ -343,10 +521,10 @@
             "pattern": "^0x[0-9a-fA-F]{40}$"
           },
           "prompt": {
-            "description": "image, video, music and sound models",
+            "description": "image, video, music, sound and text models (text models take up to 3,000 characters, others up to 2,000)",
             "type": "string",
             "minLength": 1,
-            "maxLength": 2000
+            "maxLength": 3000
           },
           "text": {
             "description": "text to speech",
@@ -384,6 +562,181 @@
           },
           "duration": {
             "description": "video '5' or '10'; sound 1-22; music 5-240 seconds",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "max_output_tokens": {
+            "description": "text models (amazon-ergo-1-0): output cap in tokens, including reasoning. This model reasons before answering, so the cap starts at 4,096. The price is fixed at this cap. Default 4096",
+            "type": "integer",
+            "minimum": 4096,
+            "maximum": 8192
+          },
+          "reasoning_effort": {
+            "description": "text models: default low",
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "shots": {
+            "description": "quantum models: how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256, hardware models typically 256 or 1,024",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "option_a": {
+            "description": "qflip: name of the 00 outcome, e.g. 'yes' or 'Team Red' (send both options or neither)",
+            "type": "string",
+            "maxLength": 40
+          },
+          "option_b": {
+            "description": "qflip: name of the 11 outcome",
+            "type": "string",
+            "maxLength": 40
+          },
+          "preset": {
+            "description": "qgrid-sim or qgrid-qpu: ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle",
+            "type": "string",
+            "enum": [
+              "ghz",
+              "grover",
+              "qrandom",
+              "teleport",
+              "bv",
+              "dj",
+              "qdraw",
+              "optimize",
+              "energy",
+              "entangle"
+            ]
+          },
+          "qubits": {
+            "description": "qgrid-sim ghz: 3 to 5 qubits",
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 5
+          },
+          "marked": {
+            "description": "qgrid-sim grover: hidden item 0 to 3",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "range_min": {
+            "description": "qgrid-sim qrandom: lowest number",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "range_max": {
+            "description": "qgrid-sim qrandom: highest number (at most 65,536 numbers)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "items": {
+            "description": "qgrid-sim qrandom: 2 to 16 items, as a list or one per line",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "minItems": 2,
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48
+                }
+              }
+            ]
+          },
+          "count": {
+            "description": "qgrid-sim qrandom: distinct picks, 1 to 10",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "state": {
+            "description": "qgrid-sim teleport: state to send",
+            "type": "string",
+            "enum": [
+              "0",
+              "1",
+              "+",
+              "-",
+              "+i",
+              "-i"
+            ]
+          },
+          "qasm": {
+            "description": "qgrid-qasm: OpenQASM 2 circuit, up to 8 qubits and 64 gates",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "secret": {
+            "description": "bv: hidden bit string as bits (e.g. 101) or as an integer 1-127",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 127
+              }
+            ]
+          },
+          "oracle": {
+            "description": "dj: constant or balanced oracle",
+            "type": "string",
+            "enum": [
+              "constant",
+              "balanced"
+            ]
+          },
+          "bits": {
+            "description": "qdraw: how many random bits to draw, 1 to 8",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "nodes": {
+            "description": "optimize: 2, 3 or 4 cycle nodes",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 4
+          },
+          "gamma": {
+            "description": "optimize: QAOA gamma angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "beta": {
+            "description": "optimize: QAOA beta angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "theta": {
+            "description": "energy: first ansatz angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "phi": {
+            "description": "energy: second ansatz angle",
             "type": [
               "string",
               "number"
@@ -480,8 +833,7 @@
               }
             }
           }
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       "annotations": {
         "readOnlyHint": false,
@@ -497,6 +849,7 @@
       "title": "Quote status",
       "description": "Status of one quote (quoted, refused, open = committed and waiting for payment, paid, completed), its checks, price and expiry. The prompt is not returned.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "quote_id": {
@@ -509,8 +862,7 @@
         },
         "required": [
           "quote_id"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": true,
@@ -525,6 +877,7 @@
       "title": "Commit to pay (spend cap check)",
       "description": "Step between get_quote and payment. Checks that the amount fits the payer's daily spend cap and returns payment requirements (pay_to, amount and EIP-712 typed_data to sign). The amount counts toward the cap only once the payment is verified. A refusal means nothing is asked and nothing is charged.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "quote_id": {
@@ -537,8 +890,7 @@
         },
         "required": [
           "quote_id"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": false,
@@ -554,6 +906,7 @@
       "title": "Submit payment and run the job",
       "description": "After commit_quote: send the signed payment (authorization + signature: EIP-3009 TransferWithAuthorization from typed_data) and run the job. The hosted service does not accept a plain transfer tx_hash for runs (transfer_proof_not_accepted); tx_hash works only on self-hosted test servers. The server settles the payment, runs the output and writes a receipt. One payment pays one job; a failed run goes back to the payer's credits. Use idempotency_key so a retry never makes a second job.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "quote_id": {
@@ -612,8 +965,7 @@
             "type": "string",
             "maxLength": 255
           }
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       "annotations": {
         "readOnlyHint": false,
@@ -629,6 +981,7 @@
       "title": "List receipts",
       "description": "Your own receipts, newest first: amount, payment tx, receipt leaf and anchor status. Receipts are private: needs a TensorGrid API key on the MCP connection (Authorization: Bearer tgk_...). Returns an empty list (with a note) when there are none.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "payer": {
@@ -643,8 +996,7 @@
           "cursor": {
             "type": "string"
           }
-        },
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        }
       },
       "annotations": {
         "readOnlyHint": true,
@@ -659,6 +1011,7 @@
       "title": "Token holder check",
       "description": "Read-only token balance of any wallet on Robinhood Chain. Returns balance, holder (true from the first cashback tier), tier (0 to 3) and tier_name, cashback_bps for that wallet (200, 500 or 1000: 2%, 5% or 10% of the net fee, credits only, never USDG), min_balance (the Tier 1 minimum), next_tier with tokens_needed, tiers (the full list) and balance_units. No key, no payment, no gas.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "address": {
@@ -669,8 +1022,7 @@
         },
         "required": [
           "address"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": true,
@@ -685,9 +1037,9 @@
       "title": "Credit balance",
       "description": "Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals, open holds and the token holder status and cashback tier of the wallet (compute cashback in credits). Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
-        "properties": {},
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        "properties": {}
       },
       "annotations": {
         "readOnlyHint": true,
@@ -702,6 +1054,7 @@
       "title": "Run a model, pay from credits",
       "description": "Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). Spends real credits: show the user the price from list_models first and get their OK. A failed run is not charged. Refused with key_daily_cap, key_disabled or keys_paused when the key's limits say no. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "model": {
@@ -709,10 +1062,10 @@
             "description": "model id from list_models"
           },
           "prompt": {
-            "description": "image, video, music and sound models",
+            "description": "image, video, music, sound and text models (text models take up to 3,000 characters, others up to 2,000)",
             "type": "string",
             "minLength": 1,
-            "maxLength": 2000
+            "maxLength": 3000
           },
           "text": {
             "description": "text to speech",
@@ -755,6 +1108,181 @@
               "number"
             ]
           },
+          "max_output_tokens": {
+            "description": "text models (amazon-ergo-1-0): output cap in tokens, including reasoning. This model reasons before answering, so the cap starts at 4,096. The price is fixed at this cap. Default 4096",
+            "type": "integer",
+            "minimum": 4096,
+            "maximum": 8192
+          },
+          "reasoning_effort": {
+            "description": "text models: default low",
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ]
+          },
+          "shots": {
+            "description": "quantum models: how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256, hardware models typically 256 or 1,024",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "option_a": {
+            "description": "qflip: name of the 00 outcome, e.g. 'yes' or 'Team Red' (send both options or neither)",
+            "type": "string",
+            "maxLength": 40
+          },
+          "option_b": {
+            "description": "qflip: name of the 11 outcome",
+            "type": "string",
+            "maxLength": 40
+          },
+          "preset": {
+            "description": "qgrid-sim or qgrid-qpu: ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle",
+            "type": "string",
+            "enum": [
+              "ghz",
+              "grover",
+              "qrandom",
+              "teleport",
+              "bv",
+              "dj",
+              "qdraw",
+              "optimize",
+              "energy",
+              "entangle"
+            ]
+          },
+          "qubits": {
+            "description": "qgrid-sim ghz: 3 to 5 qubits",
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 5
+          },
+          "marked": {
+            "description": "qgrid-sim grover: hidden item 0 to 3",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "range_min": {
+            "description": "qgrid-sim qrandom: lowest number",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "range_max": {
+            "description": "qgrid-sim qrandom: highest number (at most 65,536 numbers)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "items": {
+            "description": "qgrid-sim qrandom: 2 to 16 items, as a list or one per line",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "minItems": 2,
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48
+                }
+              }
+            ]
+          },
+          "count": {
+            "description": "qgrid-sim qrandom: distinct picks, 1 to 10",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "state": {
+            "description": "qgrid-sim teleport: state to send",
+            "type": "string",
+            "enum": [
+              "0",
+              "1",
+              "+",
+              "-",
+              "+i",
+              "-i"
+            ]
+          },
+          "qasm": {
+            "description": "qgrid-qasm: OpenQASM 2 circuit, up to 8 qubits and 64 gates",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "secret": {
+            "description": "bv: hidden bit string as bits (e.g. 101) or as an integer 1-127",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 127
+              }
+            ]
+          },
+          "oracle": {
+            "description": "dj: constant or balanced oracle",
+            "type": "string",
+            "enum": [
+              "constant",
+              "balanced"
+            ]
+          },
+          "bits": {
+            "description": "qdraw: how many random bits to draw, 1 to 8",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "nodes": {
+            "description": "optimize: 2, 3 or 4 cycle nodes",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 4
+          },
+          "gamma": {
+            "description": "optimize: QAOA gamma angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "beta": {
+            "description": "optimize: QAOA beta angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "theta": {
+            "description": "energy: first ansatz angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "phi": {
+            "description": "energy: second ansatz angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
           "voice": {
             "type": "string"
           },
@@ -780,13 +1308,12 @@
         },
         "required": [
           "model"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
-        "openWorldHint": true
+        "openWorldHint": true,
+        "destructiveHint": false
       },
       "execution": {
         "taskSupport": "forbidden"
@@ -797,9 +1324,9 @@
       "title": "My jobs",
       "description": "Jobs and receipts paid by the API key's account (credits or x402), newest first. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
-        "properties": {},
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        "properties": {}
       },
       "annotations": {
         "readOnlyHint": true,
@@ -814,6 +1341,7 @@
       "title": "Rent a GPU from credits",
       "description": "Start a GPU from list_gpu_offers, paid per second from credits. Needs credit for the minimum rental time (accounts.gpu_min_minutes in GET /api/v1/config); holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start is refunded in full. Spends real credits: confirm with the user first. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "instance_type": {
@@ -847,13 +1375,12 @@
           "cloud",
           "region",
           "ssh_public_key"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": false,
-        "openWorldHint": true
+        "openWorldHint": true,
+        "destructiveHint": false
       },
       "execution": {
         "taskSupport": "forbidden"
@@ -864,6 +1391,7 @@
       "title": "GPU rental status",
       "description": "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx and refund; a GPU that never became ready is refunded in full into the wallet's account credits as cash credit). stops_at is empty until the GPU is ready. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "job_id": {
@@ -872,8 +1400,7 @@
         },
         "required": [
           "job_id"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": true,
@@ -888,6 +1415,7 @@
       "title": "Keep a GPU rental running",
       "description": "Reset the inactivity timer of a credit rental started with idle_stop_minutes, so it is not stopped for inactivity. Call it while the user is still working. Spends nothing by itself; the rental keeps billing per second. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "job_id": {
@@ -896,14 +1424,13 @@
         },
         "required": [
           "job_id"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": false,
+        "openWorldHint": true,
         "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true
+        "idempotentHint": true
       },
       "execution": {
         "taskSupport": "forbidden"
@@ -914,6 +1441,7 @@
       "title": "Stop a GPU rental",
       "description": "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the rest goes back to the balance; an x402 rental stopped before it is ready is refunded in full into the paying wallet's account credits as cash credit. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "job_id": {
@@ -922,13 +1450,12 @@
         },
         "required": [
           "job_id"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": false,
-        "destructiveHint": true,
-        "openWorldHint": true
+        "openWorldHint": true,
+        "destructiveHint": true
       },
       "execution": {
         "taskSupport": "forbidden"
@@ -939,6 +1466,7 @@
       "title": "Verify a signed payment",
       "description": "Check a signed USDG payment (EIP-3009 authorization) against a quote: fields, EIP-712 signatures, balance and a dry run. Moves no money.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "quote_token": {
@@ -993,8 +1521,7 @@
         "required": [
           "signature",
           "authorization"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": true,
@@ -1007,8 +1534,9 @@
     {
       "name": "get_job",
       "title": "Get job",
-      "description": "Status, steps (checks, payment, output) and output of one of your jobs. Runs are private: send your API key, or exp and sig from the run's signed links.job_url.",
+      "description": "Status, steps (checks, payment, output) and output of one of your jobs. Runs are private: send your API key, or exp and sig from the run's signed links.job_url. For IBM Quantum jobs, poll this while status is queued or running; the receipt is written when the job completes.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "job_id": {
@@ -1026,8 +1554,7 @@
         },
         "required": [
           "job_id"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": true,
@@ -1042,6 +1569,7 @@
       "title": "Get receipt",
       "description": "Receipt for one of your finished jobs: canonical fields, keccak256 leaf (recomputed and compared), and the on-chain anchor if written. Send your API key, or exp and sig from the run's signed links.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "job_id": {
@@ -1059,8 +1587,7 @@
         },
         "required": [
           "job_id"
-        ],
-        "$schema": "http://json-schema.org/draft-07/schema#"
+        ]
       },
       "annotations": {
         "readOnlyHint": true,
@@ -1069,7 +1596,944 @@
       "execution": {
         "taskSupport": "forbidden"
       }
+    },
+    {
+      "name": "list_quantum_presets",
+      "title": "QGrid tools and presets",
+      "description": "QGrid, the quantum layer of TensorGrid: IBM Quantum hardware lab presets and catalog models. Hardware prices are official IBM estimates plus our margin. Presets: bell (QFlip), ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle and custom (OpenQASM 2). Also returns whether hardware is configured on this host. Limits: 8 qubits, 64 gates, 1,024 shots. Read-only, free.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "run_quantum_circuit",
+      "title": "Run a QGrid circuit",
+      "description": "Run one QGrid circuit on IBM Quantum hardware and get counts, a plain-words answer and a receipt anyone can recompute. Default target is hardware via the matching catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback: if hardware is not configured the call returns 503 and a paid job is refunded. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. Pays like pay_and_run. Show the price from list_quantum_presets (hardware_price_usdc) and get the user's OK first.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": "string",
+            "enum": [
+              "bell",
+              "ghz",
+              "grover",
+              "qrandom",
+              "teleport",
+              "bv",
+              "dj",
+              "qdraw",
+              "optimize",
+              "energy",
+              "entangle",
+              "custom"
+            ],
+            "description": "bell = qflip / qflip-hw, custom = qgrid-qasm or qgrid-qpu, application presets can use their own hardware model"
+          },
+          "target": {
+            "default": "hardware",
+            "description": "hardware (default, IBM Quantum) or unlisted target. Hardware prices are estimates. No silent fallback.",
+            "type": "string",
+            "enum": [
+              "simulator",
+              "hardware"
+            ]
+          },
+          "option_a": {
+            "description": "qflip: name of the 00 outcome, e.g. 'yes' or 'Team Red' (send both options or neither)",
+            "type": "string",
+            "maxLength": 40
+          },
+          "option_b": {
+            "description": "qflip: name of the 11 outcome",
+            "type": "string",
+            "maxLength": 40
+          },
+          "qubits": {
+            "description": "qgrid-sim ghz: 3 to 5 qubits",
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 5
+          },
+          "marked": {
+            "description": "qgrid-sim grover: hidden item 0 to 3",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "range_min": {
+            "description": "qgrid-sim qrandom: lowest number",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "range_max": {
+            "description": "qgrid-sim qrandom: highest number (at most 65,536 numbers)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "items": {
+            "description": "qgrid-sim qrandom: 2 to 16 items, as a list or one per line",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "minItems": 2,
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 48
+                }
+              }
+            ]
+          },
+          "count": {
+            "description": "qgrid-sim qrandom: distinct picks, 1 to 10",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "state": {
+            "description": "qgrid-sim teleport: state to send",
+            "type": "string",
+            "enum": [
+              "0",
+              "1",
+              "+",
+              "-",
+              "+i",
+              "-i"
+            ]
+          },
+          "qasm": {
+            "description": "qgrid-qasm: OpenQASM 2 circuit, up to 8 qubits and 64 gates",
+            "type": "string",
+            "maxLength": 4000
+          },
+          "shots": {
+            "description": "quantum models: how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256, hardware models typically 256 or 1,024",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1024
+          },
+          "secret": {
+            "description": "bv: hidden bit string as bits (e.g. 101) or as an integer 1-127",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8
+              },
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 127
+              }
+            ]
+          },
+          "oracle": {
+            "description": "dj: constant or balanced oracle",
+            "type": "string",
+            "enum": [
+              "constant",
+              "balanced"
+            ]
+          },
+          "bits": {
+            "description": "qdraw: how many random bits to draw, 1 to 8",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "nodes": {
+            "description": "optimize: 2, 3 or 4 cycle nodes",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 4
+          },
+          "gamma": {
+            "description": "optimize: QAOA gamma angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "beta": {
+            "description": "optimize: QAOA beta angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "theta": {
+            "description": "energy: first ansatz angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "phi": {
+            "description": "energy: second ansatz angle",
+            "type": [
+              "string",
+              "number"
+            ]
+          },
+          "dry_run": {
+            "description": "true: free preview of the canonical circuit and circuit_hash, nothing is run or paid",
+            "type": "boolean"
+          },
+          "pay_with": {
+            "description": "x402 (default when payer is set), credits (API key), or trial (one of the first 2 free QGrid runs per wallet, then paid)",
+            "type": "string",
+            "enum": [
+              "x402",
+              "credits",
+              "trial"
+            ]
+          },
+          "payer": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "quote_id": {
+            "type": "string"
+          },
+          "quote_token": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "scheme": {
+                "type": "string",
+                "enum": [
+                  "exact"
+                ]
+              },
+              "signature": {
+                "type": "string"
+              },
+              "authorization": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "permit2612": {
+                "type": "object",
+                "properties": {
+                  "owner": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{40}$"
+                  },
+                  "spender": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{40}$"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "nonce": {
+                    "type": "string"
+                  },
+                  "deadline": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "owner",
+                  "spender",
+                  "value",
+                  "nonce",
+                  "deadline"
+                ]
+              },
+              "permit2612_signature": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "preset"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "quote_random_draw",
+      "title": "Quote a random draw",
+      "description": "Free price check for a random draw (pick winners, shuffle a reveal order, roll dice, flip coins). Returns the normalized request, its request_hash (publish it before the draw), and the exact USDG price for IBM Quantum hardware (estimate) and for the simulator. Nothing is charged.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "backend": {
+            "default": "hardware",
+            "description": "hardware: 8 qubits measured on IBM Quantum (price is an estimate). simulator: the same mapping on our simulator, software random numbers, for testing",
+            "type": "string",
+            "enum": [
+              "hardware",
+              "simulator"
+            ]
+          },
+          "mode": {
+            "default": "pick",
+            "description": "pick: count winners from items or a range, no repeats. shuffle: a full order (reveal order). dice: count rolls from min to max (default 1 to 6). coin: count flips",
+            "type": "string",
+            "enum": [
+              "pick",
+              "shuffle",
+              "dice",
+              "coin"
+            ]
+          },
+          "items": {
+            "description": "pick or shuffle: 2 to 100 entries (up to 64 characters each, 3,000 in total), as a list or one per line",
+            "anyOf": [
+              {
+                "minItems": 2,
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              {
+                "type": "string",
+                "maxLength": 3000
+              }
+            ]
+          },
+          "count": {
+            "description": "pick: winners; dice: rolls; coin: flips. Default 1",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "min": {
+            "description": "range start for pick, shuffle or dice",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "max": {
+            "description": "range end for pick, shuffle (up to 1,000 entries) or dice",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "client_seed": {
+            "description": "optional text you choose (for example a future block hash); it goes into request_hash",
+            "type": "string",
+            "maxLength": 128
+          },
+          "list_hash": {
+            "description": "optional sha256 of your own entry list when you draw from a range",
+            "type": "string",
+            "maxLength": 66
+          },
+          "label": {
+            "description": "optional name shown on the public verify page",
+            "type": "string",
+            "maxLength": 80
+          },
+          "shots": {
+            "description": "measurements of the 8-qubit circuit, default 1,024",
+            "type": "integer",
+            "minimum": 32,
+            "maximum": 1024
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "random_draw",
+      "title": "Run a random draw",
+      "description": "Run a random draw for a raffle, giveaway, game outcome or NFT reveal order. 8 qubits are measured (1,024 shots by default) and the published SHA-256 mapping turns every measured bit plus the request_hash into the outcome. The result has draw.outcome, the bits, and a public verify link anyone can open. Hardware jobs return status queued; poll get_job until completed. Pays like pay_and_run (x402, two steps) or from credits (pay_with credits and an API key). Spends real USDG: show the price from quote_random_draw and get the user's OK first. Not certified randomness: the verify page shows exactly what can be checked.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "backend": {
+            "default": "hardware",
+            "description": "hardware: 8 qubits measured on IBM Quantum (price is an estimate). simulator: the same mapping on our simulator, software random numbers, for testing",
+            "type": "string",
+            "enum": [
+              "hardware",
+              "simulator"
+            ]
+          },
+          "mode": {
+            "default": "pick",
+            "description": "pick: count winners from items or a range, no repeats. shuffle: a full order (reveal order). dice: count rolls from min to max (default 1 to 6). coin: count flips",
+            "type": "string",
+            "enum": [
+              "pick",
+              "shuffle",
+              "dice",
+              "coin"
+            ]
+          },
+          "items": {
+            "description": "pick or shuffle: 2 to 100 entries (up to 64 characters each, 3,000 in total), as a list or one per line",
+            "anyOf": [
+              {
+                "minItems": 2,
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              },
+              {
+                "type": "string",
+                "maxLength": 3000
+              }
+            ]
+          },
+          "count": {
+            "description": "pick: winners; dice: rolls; coin: flips. Default 1",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "min": {
+            "description": "range start for pick, shuffle or dice",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "max": {
+            "description": "range end for pick, shuffle (up to 1,000 entries) or dice",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "client_seed": {
+            "description": "optional text you choose (for example a future block hash); it goes into request_hash",
+            "type": "string",
+            "maxLength": 128
+          },
+          "list_hash": {
+            "description": "optional sha256 of your own entry list when you draw from a range",
+            "type": "string",
+            "maxLength": 66
+          },
+          "label": {
+            "description": "optional name shown on the public verify page",
+            "type": "string",
+            "maxLength": 80
+          },
+          "shots": {
+            "description": "measurements of the 8-qubit circuit, default 1,024",
+            "type": "integer",
+            "minimum": 32,
+            "maximum": 1024
+          },
+          "pay_with": {
+            "description": "x402 (default when payer is set) or credits (API key on the MCP connection)",
+            "type": "string",
+            "enum": [
+              "x402",
+              "credits"
+            ]
+          },
+          "payer": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "quote_id": {
+            "type": "string"
+          },
+          "quote_token": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "scheme": {
+                "type": "string",
+                "enum": [
+                  "exact"
+                ]
+              },
+              "signature": {
+                "type": "string"
+              },
+              "authorization": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "permit2612": {
+                "type": "object",
+                "properties": {
+                  "owner": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{40}$"
+                  },
+                  "spender": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{40}$"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "nonce": {
+                    "type": "string"
+                  },
+                  "deadline": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "owner",
+                  "spender",
+                  "value",
+                  "nonce",
+                  "deadline"
+                ]
+              },
+              "permit2612_signature": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "verify_random_draw",
+      "title": "Verify a random draw",
+      "description": "Public check of a finished draw by its receipt hash (leaf): the request, every measured bit, the mapping, the outcome, our recomputation (request_hash_matches, bits_hash_matches, outcome_matches), the IBM device and job id, and the Robinhood Chain anchor. Shows no wallet. Free.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "leaf": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{64}$",
+            "description": "receipt hash of the draw job"
+          }
+        },
+        "required": [
+          "leaf"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "quote_route",
+      "title": "Pick the target for a job",
+      "description": "Send one job and your limits; TensorGrid compares the targets that run today (QGrid simulator, IBM Quantum hardware, catalog AI models, live GPU offers) with the exact USDG price of each, picks one, and says why. Returns chosen (with reasons), alternatives (with prices and why each was not picked) and how to run it. Free; nothing is charged.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "description": "quantum (qasm or preset), model (category or models plus inputs) or gpu (gpu name, minutes)",
+                "type": "string",
+                "enum": [
+                  "quantum",
+                  "model",
+                  "gpu"
+                ]
+              },
+              "qasm": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "bell",
+                  "ghz",
+                  "grover",
+                  "qrandom",
+                  "teleport",
+                  "bv",
+                  "dj",
+                  "qdraw",
+                  "optimize",
+                  "energy",
+                  "entangle",
+                  "custom"
+                ]
+              },
+              "shots": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1024
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "image",
+                  "image-edit",
+                  "image-tools",
+                  "video",
+                  "audio",
+                  "speech-to-text",
+                  "3d",
+                  "text"
+                ]
+              },
+              "models": {
+                "maxItems": 30,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "prompt": {
+                "type": "string",
+                "maxLength": 3000
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 5000
+              },
+              "image_url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "audio_url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "gpu": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "min_vram_gb": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "num_gpus": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1440
+              }
+            },
+            "additionalProperties": {}
+          },
+          "constraints": {
+            "type": "object",
+            "properties": {
+              "max_price_usdg": {
+                "description": "highest price you accept, e.g. \"0.5\"",
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "need_real_hardware": {
+                "description": "true: only IBM Quantum hardware; false: the simulator is fine",
+                "type": "boolean"
+              },
+              "max_wait_seconds": {
+                "description": "longest wait you accept; real hardware needs at least the 30 minute job timeout",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        },
+        "required": [
+          "job"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "route_job",
+      "title": "Route and run a job",
+      "description": "Same choice as quote_route, then runs the chosen target through the normal paid flow: credits (API key) in one call, or x402 in two steps like pay_and_run. GPU rentals are not started here (they need an SSH key; use rent_gpu_with_credits with the offer quote_route picked). Spends real USDG: show the chosen price from quote_route and get the user's OK first.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "description": "quantum (qasm or preset), model (category or models plus inputs) or gpu (gpu name, minutes)",
+                "type": "string",
+                "enum": [
+                  "quantum",
+                  "model",
+                  "gpu"
+                ]
+              },
+              "qasm": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "preset": {
+                "type": "string",
+                "enum": [
+                  "bell",
+                  "ghz",
+                  "grover",
+                  "qrandom",
+                  "teleport",
+                  "bv",
+                  "dj",
+                  "qdraw",
+                  "optimize",
+                  "energy",
+                  "entangle",
+                  "custom"
+                ]
+              },
+              "shots": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1024
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "image",
+                  "image-edit",
+                  "image-tools",
+                  "video",
+                  "audio",
+                  "speech-to-text",
+                  "3d",
+                  "text"
+                ]
+              },
+              "models": {
+                "maxItems": 30,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "prompt": {
+                "type": "string",
+                "maxLength": 3000
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 5000
+              },
+              "image_url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "audio_url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "gpu": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "min_vram_gb": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "num_gpus": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1440
+              }
+            },
+            "additionalProperties": {}
+          },
+          "constraints": {
+            "type": "object",
+            "properties": {
+              "max_price_usdg": {
+                "description": "highest price you accept, e.g. \"0.5\"",
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "need_real_hardware": {
+                "description": "true: only IBM Quantum hardware; false: the simulator is fine",
+                "type": "boolean"
+              },
+              "max_wait_seconds": {
+                "description": "longest wait you accept; real hardware needs at least the 30 minute job timeout",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          },
+          "pay_with": {
+            "type": "string",
+            "enum": [
+              "x402",
+              "credits"
+            ]
+          },
+          "payer": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "quote_id": {
+            "type": "string"
+          },
+          "quote_token": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "scheme": {
+                "type": "string",
+                "enum": [
+                  "exact"
+                ]
+              },
+              "signature": {
+                "type": "string"
+              },
+              "authorization": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "permit2612": {
+                "type": "object",
+                "properties": {
+                  "owner": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{40}$"
+                  },
+                  "spender": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{40}$"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "nonce": {
+                    "type": "string"
+                  },
+                  "deadline": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "owner",
+                  "spender",
+                  "value",
+                  "nonce",
+                  "deadline"
+                ]
+              },
+              "permit2612_signature": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "job"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
     }
   ],
-  "version": "0.18.9"
+  "version": "0.19.0"
 }

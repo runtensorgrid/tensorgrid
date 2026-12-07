@@ -2,7 +2,7 @@
 
 TensorGrid sells AI outputs at the model provider's list price, converted 1:1 to USDG, plus a 10% margin (`TENSORGRID_MARGIN_BPS`, 1000 on the public host). Every displayed price, quote and charge includes the margin. You always see the exact amount before you pay, and the amount you pay is the amount quoted.
 
-The catalog is defined in [`config/models.json`](../config/models.json) and served at `GET /api/v1/models`. Prices were checked on **27 Nov 2026** against each model's public price and the provider's pricing page.
+The catalog is served at `GET /api/v1/models`. Prices were checked on **27 Nov 2026** against each model's public price and the provider's pricing page.
 
 ## How billing works
 
@@ -76,10 +76,6 @@ curl -s $B/api/v1/models/kling-2.5-turbo-pro-t2v | jq '.model.inputs[] | {name, 
 ## GPU prices are different
 
 GPU prices in `/api/v1/gpus` are **market data**, not TensorGrid prices: weekly hourly rates across providers from weekly market price data (CC BY 4.0). Renting a GPU through TensorGrid costs the cloud price plus our 10% margin, billed per second from the moment the machine is ready.
-
-## Adding or changing a model
-
-See [CONTRIBUTING.md#adding-a-model](../CONTRIBUTING.md#adding-a-model). Every price change needs a link to the provider's current price page in the pull request.
 
 ## Text models
 

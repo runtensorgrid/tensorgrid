@@ -65,12 +65,18 @@ node mcp/dist/index.js --help
 | `get_quote` | Price and policy check for one output. Pass the model's inputs (prompt, text, image_url, ...) | none, no cap effect |
 | `get_quote_status` | One quote's status and checks | none |
 | `check_spend_policy` | Payer's spend rules, and whether an amount fits where known | none |
-| `commit_quote` | Payment guard (spend cap) check. Returns what to pay | counts toward the payer's cap |
+| `commit_quote` | Payment guard (spend cap) check. Returns what to pay | checks the cap; counts only once paid |
 | `pay_and_run` | x402 in two calls: get the 402 requirements, then send the wallet's payment proof | the user's wallet pays |
-| `submit_payment` | Send an EIP-3009 signature for a committed quote, run the job | the user's wallet pays |
+| `submit_payment` | Send an EIP-3009 signature (`authorization` and `signature`) for a committed quote, run the job. A plain `tx_hash` is not accepted | the user's wallet pays |
 | `verify_payment` | Check a EIP-3009 signature against a quote without moving money | none |
-| `get_job` | Job status, steps and output | none |
-| `get_receipt` | Receipt fields, keccak256 leaf (recomputed) and anchor | none |
+| `get_job` | Job status, steps and output (API key, or the signed `exp` and `sig` from the run's job link) | API key or signed link |
+| `get_receipt` | Receipt fields, keccak256 leaf (recomputed) and anchor (API key, or signed `exp` and `sig`) | API key or signed link |
+| `get_credit_balance` | Prepaid credit balance of the API key's account and the wallet's holder tier | API key |
+| `run_with_credits` | Run one model and pay from prepaid credits in one call. A failed run is not charged | API key (spends credits) |
+| `list_my_jobs` | Jobs and receipts paid by the key's account, newest first | API key |
+| `rent_gpu_with_credits` | Start a GPU from `list_gpu_offers`, paid per second from credits. A GPU that fails to start is refunded in full | API key (spends credits) |
+| `get_gpu_rental` | State, SSH and Jupyter details and live meter of one rental (credits or x402) | API key |
+| `stop_gpu_rental` | Stop a rental now: used seconds are charged, the rest goes back to the balance | API key |
 | `list_receipts` | Your own receipts, newest first (receipts are private) | API key |
 | `list_quantum_presets` | QGrid tools and presets with prices and limits, for IBM Quantum hardware | none |
 | `run_quantum_circuit` | Run a QGrid preset or OpenQASM 2 circuit on IBM Quantum hardware (queued job, poll `get_job`; no free trial on hardware), or preview it for free with `dry_run` | the user's wallet (x402) or API key |

@@ -21,7 +21,7 @@
 
 # TensorGrid
 
-TensorGrid compares GPU prices across clouds and sells AI outputs (images, video, speech, text) priced per output. You pay in USDG, the dollar stablecoin, on Robinhood Chain (chain 4663), over the [x402](https://x402.org) HTTP payment protocol. There is no account and no API key: ask for a price, your own wallet pays, and the output comes back with a receipt.
+TensorGrid compares GPU prices across clouds, rents GPUs, and sells AI outputs (images, video, speech, text, 3D, quantum jobs) priced per output. You pay in USDG, the dollar stablecoin, on Robinhood Chain (chain 4663), in one of two ways. Over the [x402](https://x402.org) HTTP payment protocol, you ask for a price, your own wallet signs the payment, and the output comes back with a receipt. That needs no account and no API key. Or you sign in with your wallet once, add USDG as prepaid credits, and call the API with an API key. Both paths run the same spend cap and checks, and both give a receipt.
 
 Amazon Ergo 1.0 is available on TensorGrid. It is a text model (`amazon-ergo-1-0`) with a fixed price per job: 0.018023 USDG at the 4,096 token output cap and 0.03154 USDG at 8,192. Prompts can be up to 3,000 characters, an empty answer is refunded, and the real token use is written on the receipt. It is one of 27 models in 9 categories (Text, Image generation, Image editing, Upscale and cutout, Video, Speech, music and sound, Speech to text, 3D, and QGrid quantum). See [Models and pricing](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/models-and-pricing.md#text-models).
 
@@ -90,7 +90,7 @@ npm run example:quickstart    # status, GPU prices, models, a price and a quote
 npm run example:mcp-tools     # list the hosted MCP tools and call one
 ```
 
-Every example in TypeScript, curl and Python is listed in [`examples/`](https://github.com/runtensorgrid/tensorgrid/blob/main/examples/README.md), including payment clients for both x402 schemes.
+Every example in TypeScript, curl and Python is listed in [`examples/`](https://github.com/runtensorgrid/tensorgrid/blob/main/examples/README.md), including a payment client that signs `exact` payments.
 
 ## How paying works
 
@@ -115,7 +115,7 @@ Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.15.1:
+`GET /api/v1/status` always shows the current state. As of version 0.19.0:
 
 | Part | State |
 |---|---|
@@ -131,10 +131,13 @@ Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob
 | `exact` (EIP-3009) settlement, our relayer pays the gas | Operational while the relayer holds gas |
 | 2-of-3 policy checks before payment | Operational |
 | On-chain receipt anchoring | Operational |
-| Accounts: wallet sign-in, prepaid USDG credits, API keys, invoices | Operational |
+| Accounts: wallet sign-in (EOA, smart-contract and machine wallets via ERC-1271 and ERC-6492), prepaid USDG credits, API keys, invoices | Operational |
+| USDG sent from a wallet to the payment address is credited to the sending account after 40 blocks (about half a minute) | Operational |
+| Stop tokens (`tgp_`): a revocable token that can only stop your GPU rentals, and a stop that also ends running GPUs | Operational |
+| Invite links and gift links (bonus credits only, never USDG) | Operational |
 | GPU rental (from credits or x402, billed per second; unused time refunded to credits) | Operational |
 | Refunds to credits when a paid run fails, or when a paid GPU never becomes ready | Operational |
-| Plain `usdg-transfer` proof as payment for a run | Disabled (use `exact` or credits) |
+| Plain USDG transfer hash as payment for a run (`transfer_proof_not_accepted`) | Not accepted (use `exact` or credits; a transfer adds credits) |
 | MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.18.9 (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
 | Web app ([app.tensorgrid.run](https://app.tensorgrid.run)) | Operational |
 
@@ -161,13 +164,12 @@ $TGRD is the TensorGrid token. It has zero emissions: nothing is minted to pay f
 | On-chain receipts | Live |
 | x402 payments | Live |
 | Holder tiers: Tier 1 from 500K gives 2% compute cashback in credits, Tier 2 from 2 million gives 5%, Tier 3 from 10 million gives 10% (share of the net fee, credits only), plus the holder check | Live |
-| Public burn log, each burn linked to its transaction (capped, only from real fees) | Planned |
 | Holding-time boosts: lock for 30, 90 or 180 days for a bigger discount and reward weight | Planned |
 | USDG rewards share (up to 10% of net fees, for lockers, operators and builders) | Planned |
 | Weekly USDG claim, or take it as compute credits at 1.2x | Planned |
 | Operator bond for GPU operators | Planned |
 
-The flywheel is capped: at most 20% of net fees (what users pay minus the provider cost) goes to the token side. Holder tiers (Phase 4) are live. The other token features are planned, not live. No dates promised. Nothing here is a promise of returns or price.
+Holder tiers (Phase 4) are live. The other token features are planned, not live. No dates promised. Nothing here is a promise of returns or price.
 
 ## Roadmap
 
@@ -178,7 +180,7 @@ Eleven phases. The live roadmap, with each phase switched on only when it runs, 
 | 1 | Signal: Price Index and Public API | Live |
 | 2 | Handshake: Hosted MCP and x402 Discovery | Live |
 | 3 | Meter: Settlement | Live |
-| 4 | Keystone: Holder Tiers, Open Models and Referrals (tiers and cashback live; open models with fewer filters and a credits referral next) | In progress |
+| 4 | Keystone: Holder Tiers, Open Models and Referrals (holder tiers, cashback, invite links and gift links live; open models with fewer filters next) | In progress |
 | 5 | Beacon: Growth and Distribution | Planned |
 | 6 | Glass: Fees on Chain | Planned |
 | 7 | Circuit: USDG Rewards Share | Planned |

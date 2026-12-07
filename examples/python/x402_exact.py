@@ -1,7 +1,7 @@
 # x402 "exact" client: sign an EIP-3009 USDG TransferWithAuthorization on Robinhood Chain, no gas needed (our relayer submits it).
 # Needs PRIVATE_KEY in your environment. The key stays on your machine and is never printed or sent.
 # Signed payments are offered when the 402 lists scheme "exact". If it does not, this stops before signing:
-# pay with x402_transfer.py or with credits instead.
+# pay with credits instead.
 # Setup: pip install -r examples/python/requirements.txt
 # Run:   PRIVATE_KEY=0x... python3 examples/python/x402_exact.py
 import base64, json, os, sys, requests
@@ -23,7 +23,7 @@ if ask.status_code != 402:
     sys.exit(f"expected 402, got {ask.status_code}: {ask.text}")
 offer = next((a for a in ask.json()["accepts"] if a["scheme"] == "exact"), None)
 if offer is None:
-    print("Signed payments are not offered right now (see exact_status in the 402). Pay with x402_transfer.py or with credits. Nothing was signed.")
+    print("Signed payments are not offered right now (see exact_status in the 402). Pay with credits. Nothing was signed.")
     sys.exit(0)
 ints = lambda v: {k: ints(x) for k, x in v.items()} if isinstance(v, dict) else (int(v) if isinstance(v, str) and v.isdigit() else v)
 sign = lambda td: Web3.to_hex(acct.sign_message(encode_typed_data(domain_data=td["domain"], message_types=td["types"], message_data=ints(td["message"]))).signature)

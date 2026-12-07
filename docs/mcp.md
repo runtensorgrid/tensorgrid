@@ -17,11 +17,11 @@ TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) ser
 | Endpoint | `https://mcp.tensorgrid.run/mcp` | `npx -y tensorgrid-mcp` |
 | Transport | Streamable HTTP, stateless | stdio |
 | Install | None | `npx -y tensorgrid-mcp` ([npm](https://www.npmjs.com/package/tensorgrid-mcp), Node.js 20 or newer), or a checkout of this repository |
-| Status | **Live** | **Live** on npm, version 0.18.9 |
+| Status | **Live**, version 0.19.0 | **Live** on npm, version 0.18.9 |
 
 The same package is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp); all three run the same server. These three names are the only npm packages TensorGrid publishes.
 
-Both expose the same tools. The stdio server is a thin wrapper that calls the HTTP API at `TENSORGRID_API_URL` (default: the public host).
+The hosted server has 29 tools. The stdio package has the same tools except `check_token_holder` and `keepalive_gpu_rental`, which are hosted only for now. The stdio server is a thin wrapper that calls the HTTP API at `TENSORGRID_API_URL` (default: the public host).
 
 ## Client setup
 
@@ -94,12 +94,19 @@ From a checkout of this repository instead: `npm install` at the root, then `nod
 | `check_spend_policy` | The payer's spend rules, and whether an amount fits when known | `payer` | none |
 | `commit_quote` | Spend cap check. Returns what to pay | `quote_id` | checks the cap; counts only once paid |
 | `pay_and_run` | x402 in two calls: get the 402 requirements, then send the wallet's payment proof | none | the user's wallet pays |
-| `submit_payment` | Send a tx hash or EIP-3009 signature for a committed quote and run the job | none | the user's wallet pays |
+| `submit_payment` | Send an EIP-3009 signature (`authorization` and `signature`) for a committed quote and run the job. A plain transfer `tx_hash` is not accepted | none | the user's wallet pays |
 | `verify_payment` | Check an EIP-3009 signature against a quote without moving money | `authorization`, `signature` | none |
 | `get_job` | Job status, steps and output of one of your runs | `job_id` (plus `exp`, `sig` from the run's signed `links.job_url` without an API key) | API key or signed link |
 | `get_receipt` | Receipt fields, recomputed keccak256 leaf, and anchor | `job_id` (plus `exp`, `sig` without an API key) | API key or signed link |
 | `list_receipts` | Your own receipts, newest first (receipts are private) | none | API key |
 | `check_token_holder` | Token balance and cashback tier (0 to 3) of any wallet on Robinhood Chain (read only) | `address` | none |
+| `get_credit_balance` | Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals, and the wallet's holder tier | none | API key |
+| `run_with_credits` | Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). A failed run is not charged | `model` | API key (spends credits) |
+| `list_my_jobs` | Jobs and receipts paid by the API key's account (credits or x402), newest first | none | API key |
+| `rent_gpu_with_credits` | Start a GPU from `list_gpu_offers`, paid per second from credits, with `max_minutes` and an optional `idle_stop_minutes`. A GPU that fails to start is refunded in full | `instance_type`, `cloud`, `region`, `ssh_public_key` | API key (spends credits) |
+| `get_gpu_rental` | State, SSH and Jupyter details and the live per-second meter of one rental, from credits or paid over x402 | `job_id` | API key |
+| `keepalive_gpu_rental` | Reset the inactivity timer of a credit rental started with `idle_stop_minutes`. Hosted only for now | `job_id` | API key |
+| `stop_gpu_rental` | Stop a rental now: the used seconds are charged and the rest goes back to the balance | `job_id` | API key |
 | `list_quantum_presets` | QGrid tools and presets, including IBM Quantum hardware prices (estimates), plus whether hardware is configured | none | none |
 | `run_quantum_circuit` | Run a QGrid preset (`bell`, `ghz`, `grover`, `qrandom`, `teleport`, `bv`, `dj`, `qdraw`, `optimize`, `energy`, `entangle`) or OpenQASM 2 (`custom`). Default `target` is hardware, which uses the matching IBM Quantum catalog model. `dry_run: true` previews for free. Hardware jobs return `queued`; poll `get_job`. No silent fallback | `preset` | the user's wallet (x402) or credits (API key). Default target is hardware |
 | `quote_random_draw` | Free price and request hash for a random draw (pick, shuffle, dice, coin) | `mode`, plus `items` or `min` and `max` | none |
@@ -170,6 +177,7 @@ Then choose Streamable HTTP and enter the `/mcp` URL.
 | `406` or an error about `Accept` | Send `accept: application/json, text/event-stream` |
 | JSON-RPC `-32700` | The body is not valid JSON |
 | A paid tool returns `runs_opening_soon` | Paid runs are not open on that host yet. Nothing was charged |
+| A credit tool says an API key is needed | Add `Authorization: Bearer tgk_...` to the hosted connection, or set `TENSORGRID_API_KEY` for stdio. Create a key on the account page |
 | `rate_limited` | Wait `retry_after_s`. The MCP endpoint shares the API's rate limits |
 | Local stdio server talks to the wrong host | Set `TENSORGRID_API_URL` |
 
