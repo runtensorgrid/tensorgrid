@@ -288,21 +288,22 @@ The x402 route does quote, commit, payment and run in two HTTP calls. It is the 
 
 | Header | Description |
 |---|---|
-| `X-PAYMENT` | Base64 JSON payment payload. Without it the route answers `402` with requirements |
-| `X-Payer` | Payer address, if you do not send `payer` in the body |
+| `X-PAYMENT` | x402 v1: base64 JSON payment payload. Without a payment header the route answers `402` with requirements |
+| `PAYMENT-SIGNATURE` | x402 v2: base64 JSON `{x402Version: 2, accepted, payload}`. Use it instead of `X-PAYMENT` |
+| `X-Payer` | Payer address, if you do not send `payer` in the body. Optional: without a payer the `402` is the price only |
 | `X-Quote-Token` | Quote token, if not inside the payment payload |
 | `Idempotency-Key` | Makes the paid retry safe to repeat. See [Idempotency](#idempotency) |
 
-First call, no `X-PAYMENT`:
+First call, no payment header:
 
 | Status | Meaning |
 |---|---|
-| `402` | Checks passed. Body has `accepts[]` with the signed payment entry (`exact`). |
+| `402` | Payment required. Body (x402 v1) has `accepts[]` with the signed payment entry (`exact`); the `PAYMENT-REQUIRED` header (x402 v2) has the same price and `payTo` with `amount` and the CAIP-2 network `eip155:4663`. With a payer: the checks passed and `accepts[].extra` has `quote_id`, `quote_token` and `typed_data`. With no payer: the price only (`extra.quote: "per_payer"`, no quote id). The body is checked as sent first: a body that could not run (for example `{}` with no prompt) is a `400` with the `field`, never a 402. |
 | `403` | The spend cap or policy said no. Body has the reason and `checks`. Nothing is charged |
-| `400` | Input error, with `field` |
+| `400` | Input error, with `field`, or a `payer` that is sent but is not a wallet address (`payer_required`) |
 | `503` | `runs_opening_soon` on a host where paid runs are not switched on yet. Nothing is charged |
 
-Second call, with `X-PAYMENT`: `200` with the job, its output and receipt, plus an `X-PAYMENT-RESPONSE` header (base64 JSON with `success`, `network`, `transaction`, `payer`).
+Second call, with `X-PAYMENT` or `PAYMENT-SIGNATURE`: `200` with the job, its output and receipt, plus the matching settlement header, `X-PAYMENT-RESPONSE` (v1) or `PAYMENT-RESPONSE` (v2): base64 JSON with `success`, `network`, `transaction`, `payer`. If the first call named no payer and the retry has no quote token, the same request body is priced again and the signer of the authorization becomes the payer. Details and the v1 network note: [x402.md](x402.md#x402-v1-and-v2-and-asking-without-a-payer).
 
 ### `POST /api/v1/x402/verify`
 
@@ -318,7 +319,8 @@ Body: `quote_id` (or `quote_token`) and `authorization` plus `signature` (EIP-30
 |---|---|
 | `200` | Job completed, with output and receipt |
 | `402` `tx_not_found` | The tx is not mined yet. The body has `retryable: true`, `payment_status: "confirming"` and `retry_after_sec`. This is not a rejection: wait for the receipt, then retry with the same `Idempotency-Key` |
-| `409` | `quote_already_used`, `payment_already_used`, `nonce_already_used` or `settlement_in_progress` |
+| `402` | `nonce_already_used` (a signed payment replayed, v1 or v2; x402 Payment Failed), or `tx_not_found` |
+| `409` | `quote_already_used`, `payment_already_used` or `settlement_in_progress` |
 | `410` | `quote_expired` |
 | `500` | The run or GPU failed after payment. The body is the job JSON (`job_id`, `status`, `refund`, `note`); the status is 500, not 502, because Cloudflare replaces 502 and 504 answers with its own page. If a run you paid for fails, the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that could not be done, the job is `failed_refund_due` and `POST /api/v1/account/refunds` moves it. A GPU paid over x402 that could not start is refunded the same way: the full payment goes into the paying wallet's account credits as cash credit (the same as deposited USDG), once, status `refunded_to_credits`, `refund.state_text` "Refunded as account credit" and `refund.credit_entry` (the ledger entry linked to the job). If the wallet has no account yet, it is created and the credit is there when it signs in |
 
@@ -360,7 +362,7 @@ curl -s -o out.png "$B/api/v1/outputs/job_gv4ut1Z8IciI/0?exp=1765432100&sig=Xk2.
 
 ### `GET /api/v1/receipts`
 
-Your own receipts (paid and finished jobs), newest first. Needs a session or API key, else `401 auth_required`. Query: `limit`, `cursor`. Returns an empty list when there are none. Anyone can check a receipt hash with `GET /api/v1/receipts/verify/{leaf}`, which shows no wallet and no job id.
+Your own receipts (paid and finished jobs), newest first. Needs a session or API key, else `401 auth_required`. Query: `limit`, `cursor`, and optionally `sigil_memory` (only your receipts saved with that Sigil pinned memory pointer, never other accounts; the answer then also has `already_paid`, true when at least one receipt matches). An empty value means no filter; any other invalid pointer is `400 bad_sigil_memory`. With a pointer and no match, the answer has `already_paid: false` and the note "No receipts match this Sigil memory pointer." Returns an empty list when there are none. Anyone can check a receipt hash with `GET /api/v1/receipts/verify/{leaf}`, which shows no wallet and no job id.
 
 ```bash
 curl -s -H "Authorization: Bearer $TG_KEY" "$B/api/v1/receipts?limit=5"
@@ -398,7 +400,19 @@ The receipt fields, the stored leaf, a recomputed leaf and whether they match, a
 }
 ```
 
-The leaf is `keccak256` over the UTF-8 bytes of a JSON object with exactly these keys in this order: `v, job_id, quote_id, model, amount, asset, chain_id, payment_tx, payee, guard_attestation, model_request_id, completed_at`. Text jobs append `usage` (token counts) and QFlip jobs append `backend`, `shots`, `circuit_hash` and `result` (`flip` and `counts` as `[bits, count]` pairs sorted by bits, for example `[["00",1],["11",1]]`), in that order, only when they are present. Receipts made without those fields keep the same leaf. Anyone can recompute it from the fields. `guard_attestation` is a TensorGrid id (`tg-guard-` + 32 hex characters) for the spend check that allowed the payment.
+The leaf is `keccak256` over the UTF-8 bytes of a JSON object with exactly these keys in this order: `v, job_id, quote_id, model, amount, asset, chain_id, payment_tx, payee, guard_attestation, model_request_id, completed_at`. Text jobs append `usage` (token counts) and QFlip jobs append `backend`, `shots`, `circuit_hash` and `result` (`flip` and `counts` as `[bits, count]` pairs sorted by bits, for example `[["00",1],["11",1]]`), in that order, only when they are present. A receipt for a job sent with `sigil_memory` appends `sigil_memory` last. Receipts made without those fields keep the same leaf. Anyone can recompute it from the fields. `guard_attestation` is a TensorGrid id (`tg-guard-` + 32 hex characters) for the spend check that allowed the payment.
+
+A receipt for an optional market data job (0.19.11) appends `partner` (`provider`, `job`, `provider_payment_tx`, `result_hash`) before `sigil_memory`. Receipts of other jobs are unchanged.
+
+### Sigil pinned memory on a receipt
+
+Optional. An agent that pins a version of its memory in Sigil (sigilvault.fun, the `pin_memory` tool) can pass the pointer it gets back as `sigil_memory` in the body of a paid run or a GPU rental: `POST /api/v1/quote`, `POST /api/v1/quote/{quote_id}/commit`, `POST /api/v1/x402/{model}`, `POST /api/v1/jobs`, `POST /api/v1/gpu/quote`, `POST /api/v1/gpu/rentals`, `POST /api/v1/account/runs`, `POST /api/v1/account/gpu/rentals`, `POST /api/v1/images/generations`, `POST /api/v1/random/draw` and `POST /api/v1/route/run`. It is saved on the job, shown on the receipt as `sigil_memory` and included in the receipt hash. After a rollback to that memory version, the agent can call `GET /api/v1/receipts?sigil_memory=<pointer>` (or `GET /api/v1/account/jobs?sigil_memory=<pointer>`, or `GET /api/v1/account/gpu/rentals?sigil_memory=<pointer>`) with its own session or API key and see which jobs were already paid, so it does not pay twice. These lookups show only the caller's own jobs. There is no public lookup. A lookup with no match returns an empty list, `already_paid: false` and the note "No receipts match this Sigil memory pointer."
+
+The pointer is exactly the string Sigil's `pin_memory` returns: `sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>`. Host: a lowercase hostname or IPv4 address, or a bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of `A-Z a-z 0-9 _ -`. Version: digits only, no leading zeros, at most 12 digits. Hash: `sha256:` and 64 lowercase hex characters. At most 300 characters. Lookup is an exact string match, so TensorGrid never changes or lowercases the pointer for you. Spaces and line breaks around the pointer are removed first. Omitted, `null` or an empty string means no pointer; any other invalid value returns `400 bad_sigil_memory` (with `field: "sigil_memory"` and the rules in `message`) before anything is charged. The pointer is checked on every request that can carry it (quote, commit, the paid retry, credit runs, rentals), before the payment header is read and before anything is charged.
+
+A quote keeps the pointer it was made with. Repeating it when you commit or pay is fine, and leaving it out saves the quote's pointer. A different pointer, or a pointer added to a quote that was made without one, returns `400 sigil_memory_mismatch` and nothing is charged: ask for a new quote with the pointer you want. The public check `GET /api/v1/receipts/verify/{leaf}` shows the pointer too (no wallet, no job id). A GPU rental paid from credits has no anchored receipt: its pointer is saved on the rental record only (the rental view and `GET /api/v1/account/gpu/rentals`). The public proof of a draw (`GET /api/v1/random/draws/{leaf}` and the tensorgrid.run/draw page) shows the pointer when there is one (never a wallet), and `sigil_memory` is then listed in `receipt.fields_committed`. Free samples and free trial runs have no receipt, so they ignore the field.
+
+TensorGrid only stores and shows the string. It does not contact Sigil, does not check the pointer with Sigil and does not depend on Sigil being online. Sigil does not verify the receipt.
 
 ## Spend policy
 
@@ -580,9 +594,9 @@ Only public keys are stored. Pick one in the app when you rent a GPU; it is sent
 
 | Route | Description |
 |---|---|
-| `POST /api/v1/account/gpu/rentals` | `instance_type`, `cloud`, `region`, `ssh_public_key`, optional `max_minutes` and `idle_stop_minutes` (5 to 240). Needs credits for at least `TENSORGRID_CREDIT_GPU_MIN_MINUTES` (10). Holds up to `max_minutes` or what the balance covers, then launches |
-| `GET /api/v1/account/gpu/rentals` | Your rentals, newest first: credit rentals, and rentals this wallet paid over x402 (`billing: "x402"`, with `paid_usdc`, `payment_tx` and `refund`) |
-| `GET /api/v1/account/gpu/rentals/{id}` | `state` (`creating`, `active`, `terminated`), `connect.ssh`, `connect.jupyter_tunnel`, `meter` (`seconds`, `accrued_usdc`, `hold_usdc`, and after the end `charged_usdc` and `released_usdc`), `stops_at` (empty until the GPU is ready) |
+| `POST /api/v1/account/gpu/rentals` | `instance_type`, `cloud`, `region`, `ssh_public_key`, optional `max_minutes` and `idle_stop_minutes` (5 to 240). Needs credits for at least `TENSORGRID_CREDIT_GPU_MIN_MINUTES` (10). Holds up to `max_minutes` or what the balance covers, then launches. Optional `sigil_memory` (checked first, `400 bad_sigil_memory` even while rentals are not open) is saved on the rental record only |
+| `GET /api/v1/account/gpu/rentals` | Your rentals, newest first: credit rentals, and rentals this wallet paid over x402 (`billing: "x402"`, with `paid_usdc`, `payment_tx` and `refund`). Each rental shows `sigil_memory` when one was saved; optional `?sigil_memory=` keeps only those |
+| `GET /api/v1/account/gpu/rentals/{id}` | `state` (`creating`, `active`, `terminated`), `connect.ssh`, `connect.jupyter_tunnel`, `meter` (`seconds`, `accrued_usdc`, `hold_usdc`, and after the end `charged_usdc` and `released_usdc`), `stops_at` (empty until the GPU is ready), `sigil_memory` when one was saved |
 | `DELETE /api/v1/account/gpu/rentals/{id}` | Stop now and settle (also x402 rentals paid by this wallet) |
 | `POST /api/v1/account/gpu/rentals/{id}/keepalive` | Push back the inactivity stop |
 
@@ -631,22 +645,32 @@ Every error is JSON in one shape:
 
 | Code | HTTP | Meaning |
 |---|---|---|
-| `bad_json`, `body_too_large` | 400, 413 | Body is not a JSON object, or over 64 KB |
+| `bad_json`, `body_too_large` | 400, 413 | Body is not a JSON object, or over 64 KB (uploads: `/api/v1/uploads`). Always a JSON answer |
 | `payer_required` | 400 | `payer` must be a `0x` address |
 | `unknown_model`, `unknown_category` | 400 | See `GET /api/v1/models` |
 | `bad_prompt`, `bad_text`, `missing_input`, `bad_option`, `bad_number`, `bad_size`, `bad_num_images`, `bad_url` | 400 | Input error, with `field` |
 | `input_url_unreachable`, `input_url_bad_type`, `input_url_too_large` | 400 | The media URL could not be downloaded, is not the right kind of file, or is over the size limit. Checked before any hold or payment. Trailing markdown or punctuation is stripped first. `message` says what to do. Nothing was charged. |
 | `audio_unreachable`, `audio_too_large`, `audio_length_unknown` | 400 | Speech to text: the audio could not be measured |
+| `bad_sigil_memory` | 400 | `sigil_memory` is not a valid Sigil pointer (the `message` names the part that failed: prefix, host, port, folder, version, hash or length, then states the rules; `field` is `sigil_memory`). Checked first, before the payment header and before any charge. Omitted, `null` and an empty string are not errors: they mean no pointer |
+| `partner_job_unavailable` | 503 | An optional market data job (`strategy-backtest`, `market-scan`) whose provider did not answer, is closed, changed its price or cannot be paid by our payer wallet. Checked before payment. Nothing charged |
+| `bad_partner_input` | 400 | An optional market data job: an unknown market, a market that does not match the venue, or an input the provider would refuse. `field` names the input (for example `markets`). Checked before payment. Nothing charged |
+| `bad_markets` | 400 | `markets` must list 1 to 3 symbols, and perp markets (`-PERP`) need `venue` `perps` |
+| `bad_rules` | 400 | `rules` is only for `strategy` `custom`, and must be a JSON object |
+| `sigil_memory_mismatch` | 400 | The pointer on a commit or a paid request differs from the one its quote was made with (or was added to a quote made without one). Nothing was charged: ask for a new quote |
+| `bad_leaf` | 400 | A receipt hash must be 0x followed by 64 hex characters (`GET /api/v1/receipts/verify/{leaf}` and `GET /api/v1/random/draws/{leaf}`) |
 | `not_found` | 404 | No such route or object |
+| `method_not_allowed` | 405 | The route exists but not for this HTTP method. The `Allow` header and the `allow` field list the methods it takes |
 | `guard_<reason>`, `policy_<reason>` (for example `guard_budget_exceeded`) | 403 | Refused by the spend cap or policy before payment. Nothing charged |
 | `unknown_quote` | 404 | Send `quote_id` or `quote_token` |
 | `quote_not_committed` | 409 | Commit first |
-| `quote_already_used`, `payment_already_used`, `nonce_already_used` | 409 | A quote or payment can be used once |
+| `nonce_already_used` | 402 | A signed payment (the EIP-3009 nonce) was already used. Same for x402 v1 and v2 |
+| `quote_already_used`, `payment_already_used` | 409 | A quote or a transfer proof can be used once |
 | `commit_in_progress`, `settlement_in_progress` | 409 | Retry in a moment (`retryable`) |
 | `quote_expired` | 410 | Ask for a new quote |
 | `tx_not_found`, `not_enough_confirmations` | 402 | Retry after the tx is mined (`retryable`) |
 | `payer_mismatch` | 402 | The payment came from a different wallet than the quote's payer |
 | `authorization_required`, `bad_x_payment`, `unsupported_scheme_or_network` | 400 | Payment payload is malformed |
+| `payment_accepted_missing`, `payment_payload_missing`, `signature_required` | 400 | The payment header was read but a part is empty: v2 `accepted` (copy one entry of `accepts` from the 402), `payload` (the signed `authorization` plus `signature`), or the `signature`. Nothing was charged |
 | `invalid_signature` | 402 | The EIP-3009 signature does not match the payer |
 | `exact_scheme_not_enabled` | 400 | Signed payment settlement is not available on this host. Pay with credits |
 | `transfer_proof_not_accepted` | 400 | A plain transfer `tx_hash` is not accepted for runs on this host. Sign the payment (`exact`) or use credits. Nothing was charged |
@@ -671,12 +695,14 @@ A client is one IPv4 address or one IPv6 /48, taken from the Cloudflare connecti
 
 ## Idempotency
 
-Send `Idempotency-Key: <1 to 255 of A-Z a-z 0-9 _ - : .>` on `POST /api/v1/jobs`, the paid retry of `POST /api/v1/x402/{model}`, and `POST /api/v1/images/generations` with `X-PAYMENT`.
+Send `Idempotency-Key: <1 to 255 of A-Z a-z 0-9 _ - : .>` on `POST /api/v1/jobs`, the paid retry of `POST /api/v1/x402/{model}`, `POST /api/v1/images/generations` with `X-PAYMENT` or `PAYMENT-SIGNATURE`, and the credit runs `POST /api/v1/account/runs` and `POST /api/v1/account/qgrid-trial`.
 
 - Same key, same request: the stored answer comes back with `Idempotent-Replayed: true`. No second job is made.
 - Same key, different request: `422 idempotency_key_reused`.
 - Answers marked `retryable: true` are not stored, so you can retry with the same key.
 - Keys are kept for 24 hours.
+- On the credit runs a key belongs to the wallet: it still replays after you sign in again, or from an API key of the same wallet. Another wallet using the same key gets its own run.
+- Other routes scope the key to the session or API key sent (else the client address).
 
 ## Pagination
 
@@ -691,7 +717,7 @@ curl -s "$B/api/v1/gpu/offers?limit=1" | head -c 400
 - API routes answer browsers from the origins in `TENSORGRID_CORS_ORIGINS` (the hosted service allows the TensorGrid sites). No cookies are used.
 - Local development: `http://localhost` and `http://127.0.0.1` on any port also get CORS for public read routes and for calls with an API key (`Authorization: Bearer tgk_...`). They never get CORS for sign-in routes (`/api/v1/auth/*`), owner routes, or any request that carries a wallet session token, so a page on your machine cannot act with a browser session. `https://localhost` and look-alike hosts are not allowed.
 - `401` answers carry `WWW-Authenticate: Bearer realm="tensorgrid"`.
-- Exposed response headers: `X-PAYMENT-RESPONSE`, `X-Request-Id`, `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `WWW-Authenticate`, `Idempotent-Replayed`, `X-Api-Version`.
+- Exposed response headers: `PAYMENT-REQUIRED`, `PAYMENT-RESPONSE`, `X-PAYMENT-RESPONSE`, `X-Request-Id`, `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `WWW-Authenticate`, `Idempotent-Replayed`, `X-Api-Version`.
 - Every response sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`.
 
 ## Versioning and deprecations

@@ -27,6 +27,13 @@ const api: Api = async (method, path, { body, headers = {} } = {}) => {
     return { status: 503, body: { error: "api_unreachable", message: `Could not reach ${BASE}. Check TENSORGRID_API_URL.`, detail: (e as Error)?.name || "error" } };
   }
 };
+// Optional market data jobs (0.19.11) appear in the tool schemas only when this API has them switched on. One short
+// TensorGrid API read (the model categories); any problem means they stay out of the schemas.
+let partnerJobs = false;
+try {
+  const c = await Promise.race([api("GET", "/api/v1/models?category=market-data"), new Promise<{ status: number; body?: any }>((r) => setTimeout(() => r({ status: 0 }), 3000).unref())]);
+  partnerJobs = c.status === 200 && Array.isArray(c.body?.models) && c.body.models.length > 0;
+} catch { partnerJobs = false; }
 const server = new McpServer({ name: "tensorgrid", version: pkg.version });
-registerTools(server, api);
+registerTools(server, api, { partnerJobs });
 await server.connect(new StdioServerTransport());

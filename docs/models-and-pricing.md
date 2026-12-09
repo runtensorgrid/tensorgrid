@@ -48,6 +48,17 @@ The table below shows list prices. What you pay is the list price plus the margi
 
 Model names and trademarks belong to their owners. Categories for `GET /api/v1/models?category=`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`, `quantum`.
 
+## Optional market data jobs (0.19.11, live on the hosted API; off by default when self-hosting)
+
+Two optional jobs, `strategy-backtest` and `market-scan`, in the category `market-data` ("Market data (optional)"). They are computed by an outside market data provider (Zolva) over x402 in USDG on Robinhood Chain. You pay TensorGrid (x402 or credits); TensorGrid pays the provider from its own payer wallet after your payment is settled.
+
+| Model id | What it does | Inputs | Price you pay |
+|---|---|---|---|
+| `strategy-backtest` | Replays momentum, mean reversion or your own rules on 1 to 3 markets over the last 1 to 30 days of hourly prices, compared with holding | `strategy`, `markets` (1 to 3), optional `days`, `capital`, `max_position_pct`, `stop_loss_pct`, `venue`, `compact`, `rules` | 0.03 USDG per backtest (the provider's price, no margin) |
+| `market-scan` | Every market the provider tracks at the latest hourly close, with price, changes, z-score, RSI and trend | none | 0.02 USDG per scan (the provider's price, no margin) |
+
+Rules: opt-in only. They run only when you name the model id. They are never a default and the router never picks them unless `job.models` lists the id. They are available only when the operator sets `TENSORGRID_PARTNER_JOBS=1`; while off they are not listed, answer `unknown_model` and no page, spec or MCP schema mentions them. They are not part of the default model list or its total: list them with `GET /api/v1/models?category=market-data`. `markets` is a comma separated string or a list; an unknown market is refused before payment with `400 bad_partner_input` and `field` `markets`. Nothing contacts the provider at startup or on page load. If the provider is unavailable before you pay, the answer is `503 partner_job_unavailable` and nothing is charged. If it fails after you paid, the payment is refunded to your TensorGrid credits. The receipt adds a `partner` block (`provider`, `job`, `provider_payment_tx`, `result_hash`) before the optional `sigil_memory`. Paper results on past prices, not investment advice.
+
 ## Get a price
 
 Without a wallet:
@@ -117,5 +128,5 @@ Honest limits: the random draw is a measurement, not certified randomness. The M
 - Caps for every job: 8 qubits, 64 gates, 1,024 shots. Shots default to 256 on hardware models (QFlip included). Bits read c[n-1] ... c[0], the same order as Qiskit.
 - Output: `answer`, `counts`, `qubits`, `shots`, `backend` (the IBM device name), `circuit_hash` (sha256 of the canonical circuit string), `provider_job_id`, and preset stats such as `success_rate`, `agreement_rate` or `fidelity`.
 - Receipt: `backend`, `qubits`, `shots`, `circuit_hash` and `result` (`preset`, `answer` and `counts` as `[bits, count]` pairs) are committed to the receipt hash, added only when present, so earlier receipts still verify the same way. `provider_job_id` is committed too. `POST /api/v1/receipts/recompute` recomputes a leaf from its fields, and `GET /api/v1/receipts/verify/{leaf}` shows what ran.
-- Free before you pay: `GET /api/v1/quantum/presets` lists presets, prices and limits; `POST /api/v1/quantum/preview` parses a preset or a QASM circuit and returns the canonical circuit and its hash without running it.
+- Free before you pay: `GET /api/v1/quantum/presets` lists presets, prices and limits; `POST /api/v1/quantum/preview` parses a preset or a QASM circuit and returns the canonical circuit and its hash without running it (for example `{"model":"qgrid-qpu","preset":"bell"}`; `model` defaults to `qgrid-qpu`).
 - Same flow as every model: `POST /api/v1/quote`, then x402 `exact` or credits, then run, then `GET /api/v1/receipts/{job_id}`. A job that fails is refunded like any other. MCP: `list_quantum_presets` and `run_quantum_circuit` (default target is hardware).

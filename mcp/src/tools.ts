@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 export type ApiResult = { status: number; body: any; headers?: Record<string, string> };
-export type ApiOptions = { body?: unknown; headers?: Record<string, string> };
+export type ApiOptions = { body?: unknown; headers?: Record<string, any> };
 export type Api = (method: string, path: string, opts?: ApiOptions) => Promise<ApiResult>;
 type Args = Record<string, any>;
 
@@ -23,6 +23,16 @@ const out = (r: ApiResult) => {
 };
 const qs = (o: Args): string => { const p = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v)); const s = p.toString(); return s ? `?${s}` : ""; };
 const b64 = (o: unknown): string => Buffer.from(JSON.stringify(o)).toString("base64");
+// Optional Sigil pinned memory pointer (the string pin_memory returns). Stored on the receipt and committed to its hash. TensorGrid never calls Sigil.
+// Same pattern as server/sigil.js (SIGIL_MEMORY_SCHEMA_PATTERN; a test pins them equal). Omitted, null or "" means no pointer; any other invalid value is a 400.
+const SIGIL_MEMORY_SCHEMA_PATTERN = "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$";
+const SIGIL_FORMAT = "exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters";
+const SIGIL_NONE = "Spaces and line breaks around the pointer are removed first. Omitted, null or an empty string means no pointer; any other invalid value returns 400 bad_sigil_memory before anything is charged";
+const SIGIL_QUOTE = "A quote keeps the pointer it was made with: repeating it when you pay is fine, leaving it out saves the quote's pointer, and a different one returns 400 sigil_memory_mismatch with nothing charged";
+const sigilSchema = (lead: string, tail: string) => z.string().trim().max(300).regex(new RegExp(SIGIL_MEMORY_SCHEMA_PATTERN)).nullable().optional().describe(`${lead} ${SIGIL_FORMAT}. ${tail} TensorGrid does not contact Sigil and does not check the pointer with Sigil`);
+const SIGIL = sigilSchema("optional Sigil pinned memory pointer,", `${SIGIL_NONE}. It is saved on the receipt and is part of the receipt hash, so after a rollback you can list your receipts with the same pointer and see which jobs were already paid (a credit GPU rental has no anchored receipt, so it is saved on the rental record only). ${SIGIL_QUOTE}.`);
+const SIGIL_RENTAL = sigilSchema("optional Sigil pinned memory pointer,", `${SIGIL_NONE}. A credit GPU rental has no anchored receipt: the pointer is saved on the rental record only and shown in get_gpu_rental, so it is not part of a receipt hash here.`);
+const sigilLookup = (what: string) => sigilSchema(`only your ${what} saved with this Sigil pinned memory pointer (never other accounts),`, `Omitted, null or an empty string means no pointer (no filter); any other invalid value returns 400 bad_sigil_memory.`);
 // Model inputs (send the ones the chosen model lists in list_models; others are ignored).
 const INPUTS = {
   prompt: z.string().min(1).max(3000).optional().describe("image, video, music, sound and text models (text models take up to 3,000 characters, others up to 2,000)"),
@@ -37,6 +47,11 @@ const INPUTS = {
   shots: z.number().int().min(1).max(1024).optional().describe("quantum models: how many times the circuit is measured. qflip default 1 (the decision is the first shot), qgrid-sim and qgrid-qasm default 256, hardware models typically 256 or 1,024"),
   option_a: z.string().max(40).optional().describe("qflip: name of the 00 outcome, e.g. 'yes' or 'Team Red' (send both options or neither)"), option_b: z.string().max(40).optional().describe("qflip: name of the 11 outcome"),
   preset: z.enum(["ghz", "grover", "qrandom", "teleport", "bv", "dj", "qdraw", "optimize", "energy", "entangle"]).optional().describe("qgrid-sim or qgrid-qpu: ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle"),
+  qubits: z.number().int().min(3).max(5).optional().describe("qgrid-sim ghz: 3 to 5 qubits"), marked: z.number().int().min(0).max(3).optional().describe("qgrid-sim grover: hidden item 0 to 3"),
+  range_min: z.number().int().min(0).max(1000000).optional().describe("qgrid-sim qrandom: lowest number"), range_max: z.number().int().min(1).max(1000000).optional().describe("qgrid-sim qrandom: highest number (at most 65,536 numbers)"),
+  items: z.union([z.string().max(1000), z.array(z.string().min(1).max(48)).min(2).max(16)]).optional().describe("qgrid-sim qrandom: 2 to 16 items, as a list or one per line"), count: z.number().int().min(1).max(10).optional().describe("qgrid-sim qrandom: distinct picks, 1 to 10"),
+  state: z.enum(["0", "1", "+", "-", "+i", "-i"]).optional().describe("qgrid-sim teleport: state to send"),
+  qasm: z.string().max(4000).optional().describe("qgrid-qasm: OpenQASM 2 circuit, up to 8 qubits and 64 gates"),
   secret: z.union([z.string().max(8), z.number().int().min(1).max(127)]).optional().describe("bv: hidden bit string as bits (e.g. 101) or as an integer 1-127"),
   oracle: z.enum(["constant", "balanced"]).optional().describe("dj: constant or balanced oracle"),
   bits: z.number().int().min(1).max(8).optional().describe("qdraw: how many random bits to draw, 1 to 8"),
@@ -45,38 +60,32 @@ const INPUTS = {
   beta: z.union([z.string(), z.number()]).optional().describe("optimize: QAOA beta angle"),
   theta: z.union([z.string(), z.number()]).optional().describe("energy: first ansatz angle"),
   phi: z.union([z.string(), z.number()]).optional().describe("energy: second ansatz angle"),
-  qubits: z.number().int().min(3).max(5).optional().describe("qgrid-sim ghz: 3 to 5 qubits"), marked: z.number().int().min(0).max(3).optional().describe("qgrid-sim grover: hidden item 0 to 3"),
-  range_min: z.number().int().min(0).max(1000000).optional().describe("qgrid-sim qrandom: lowest number"), range_max: z.number().int().min(1).max(1000000).optional().describe("qgrid-sim qrandom: highest number (at most 65,536 numbers)"),
-  items: z.union([z.string().max(1000), z.array(z.string().min(1).max(48)).min(2).max(16)]).optional().describe("qgrid-sim qrandom: 2 to 16 items, as a list or one per line"), count: z.number().int().min(1).max(10).optional().describe("qgrid-sim qrandom: distinct picks, 1 to 10"),
-  state: z.enum(["0", "1", "+", "-", "+i", "-i"]).optional().describe("qgrid-sim teleport: state to send"),
-  qasm: z.string().max(4000).optional().describe("qgrid-qasm: OpenQASM 2 circuit, up to 8 qubits and 64 gates"),
   voice: z.string().optional(), scale: z.enum(["2", "4"]).optional(), instrumental: z.enum(["with vocals", "instrumental"]).optional(),
 };
-const pickInputs = (a: Args): Args => Object.fromEntries(Object.keys(INPUTS).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
+// Optional market data jobs (0.19.11): strategy-backtest and market-scan. These inputs and the market-data category are in the
+// tool schemas only when the server says the jobs are switched on (registerTools option partnerJobs). Otherwise there is no trace.
+const PARTNER_INPUTS = {
+  strategy: z.enum(["momentum", "mean_reversion", "custom"]).optional().describe("strategy-backtest: momentum, mean_reversion, or custom with rules"),
+  markets: z.union([z.string().max(120), z.array(z.string().min(1).max(42)).min(1).max(3)]).optional().describe("strategy-backtest: 1 to 3 market symbols, e.g. 'NVDA, ETH' or ['NVDA', 'ETH']"),
+  days: z.number().int().min(1).max(30).optional().describe("strategy-backtest: days of hourly prices to replay, 1 to 30 (default 30)"),
+  capital: z.number().int().min(1000).max(1000000).optional().describe("strategy-backtest: paper starting capital, 1000 to 1000000 (default 10000)"),
+  max_position_pct: z.number().int().min(10).max(100).optional().describe("strategy-backtest: largest share of capital in one market, 10 to 100 (default 33)"),
+  stop_loss_pct: z.number().int().min(2).max(25).optional().describe("strategy-backtest: stop loss in percent, 2 to 25 (default 8)"),
+  venue: z.enum(["spot", "perps"]).optional().describe("strategy-backtest: spot, or perps for markets ending in -PERP"),
+  compact: z.enum(["true", "false"]).optional().describe("strategy-backtest: 'true' (default) short answer for agents, 'false' every trade"),
+  rules: z.record(z.string(), z.any()).optional().describe("strategy-backtest with strategy custom: the custom entry and exit rules as a JSON object"),
+};
+export const PARTNER_INPUT_NAMES = Object.keys(PARTNER_INPUTS);
+const inputsFor = (partnerJobs: boolean): Args => (partnerJobs ? { ...INPUTS, ...PARTNER_INPUTS } : INPUTS);
+const pickInputs = (a: Args, inputs: Args = INPUTS): Args => Object.fromEntries(Object.keys(inputs).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
+const sigilField = (a: Args): Args => (a.sigil_memory !== undefined ? { sigil_memory: a.sigil_memory } : {});
 
 export const TOOL_NAMES: readonly string[] = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "stop_gpu_rental", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job"];
 export const RESOURCE_URIS: readonly string[] = ["tensorgrid://status", "tensorgrid://models", "tensorgrid://openapi", "tensorgrid://x402"];
 export const PROMPT_NAMES: readonly string[] = ["generate_image_paid", "compare_gpu_prices"];
 
-// x402 in two calls, shared by pay_and_run and run_quantum_circuit.
-const QUANTUM_MODELS = ["qflip", "qgrid-sim", "qgrid-qasm", "qflip-hw", "qgrid-qpu", "qgrid-qdraw-hw", "qgrid-optimize-hw", "qgrid-energy-hw", "qgrid-entangle-hw"];
-async function payAndRun(api: Api, a: Args): Promise<ReturnType<typeof out>> {
-    const path = `/api/v1/x402/${encodeURIComponent(a.model || "flux-schnell")}`;
-  if (!a.payment) {
-    // QGrid models need no input (every input has a default), so a payer alone is a valid step 1.
-    if (!a.payer || (!Object.keys(pickInputs(a)).length && !QUANTUM_MODELS.includes(a.model))) return out({ status: 400, body: { error: "payer_and_inputs_required_for_step_1", message: "Step 1 needs payer plus the model's inputs (see list_models). Quantum models need only payer." } });
-    const r = await api("POST", path, { body: { payer: a.payer, ...pickInputs(a) } });
-    if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), then call pay_and_run again with quote_token and payment { authorization, signature }." } });
-    return out(r);
-  }
-  const p = a.payment;
-  const scheme = p.scheme || (p.authorization ? "exact" : "usdg-transfer");
-  const payload = scheme === "exact" ? { signature: p.signature, authorization: p.authorization, ...(p.permit2612 ? { permit2612: p.permit2612, permit2612_signature: p.permit2612_signature } : {}) } : { tx_hash: p.tx_hash };
-  const hdr = b64({ x402Version: 1, scheme, network: "eip155:4663", payload: { ...payload, quote_id: a.quote_id, quote_token: a.quote_token } });
-  return out(await api("POST", path, { headers: { "x-payment": hdr, ...(a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {}) } }));
-}
-
-export function registerTools(server: McpServer, api: Api): void {
+export function registerTools(server: McpServer, api: Api, { partnerJobs = false }: { partnerJobs?: boolean } = {}): void {
+  const IN = inputsFor(partnerJobs);
   const ro = { readOnlyHint: true, openWorldHint: true };
 
   server.registerTool("get_service_status", {
@@ -90,37 +99,37 @@ export function registerTools(server: McpServer, api: Api): void {
     description: "Multi-cloud GPU hourly price ranges (min, median, max USD per GPU-hour, provider count) from weekly market price data (CC BY 4.0). Read-only. summary.gpu_types_tracked is the number of GPU types in this data set (not the GPU types you can rent; see list_gpu_offers summary).",
     inputSchema: { q: z.string().optional().describe("search, e.g. 'h100'"), tier: z.string().optional().describe("exact GPU label, e.g. H100"), sort: z.enum(["min", "median", "max", "providers"]).optional(),
       limit: z.number().int().min(1).max(500).optional().describe("page size"), cursor: z.string().optional().describe("next_cursor from the previous page") },
-  }, async (a) => out(await api("GET", "/api/v1/gpus" + qs(a))));
+  }, async (a: Args) => out(await api("GET", "/api/v1/gpus" + qs(a))));
 
   server.registerTool("list_gpu_offers", {
     title: "Live GPU offers", annotations: ro,
     description: "Live on-demand GPU instance offers (cloud, region, GPU, provider $/hour and our_usdc_per_hour, the credit rate). Rent one with rent_gpu_with_credits when GPU rental is operational (see get_service_status). Offers are paged; for counts use summary (gpu_types, gpu_types_rentable under the price cap, clouds, offers), counted over all offers, not this page.",
     inputSchema: { gpu: z.string().optional().describe("filter by GPU type, e.g. A4000"), max_usd_per_hour: z.number().optional(), limit: z.number().int().min(1).max(500).optional().describe("page size, default 50"), cursor: z.string().optional() },
-  }, async (a) => out(await api("GET", "/api/v1/gpu/offers" + qs({ gpu: a.gpu, max_usd_per_hour: a.max_usd_per_hour, limit: a.limit ?? 50, cursor: a.cursor }))));
+  }, async (a: Args) => out(await api("GET", "/api/v1/gpu/offers" + qs({ gpu: a.gpu, max_usd_per_hour: a.max_usd_per_hour, limit: a.limit ?? 50, cursor: a.cursor }))));
 
   server.registerTool("list_models", {
     title: "Output models and prices", annotations: ro,
     description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer: six IBM Quantum hardware catalog models) with their inputs, USDG price per output unit and an example request. Filter with category. Hardware prices are estimates from IBM official usage formulas plus our margin.",
-    inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d", "text", "quantum"]).optional() },
-  }, async (a) => out(await api("GET", "/api/v1/models" + qs({ category: a.category }))));
+    inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d", "text", "quantum", ...(partnerJobs ? ["market-data"] : [])]).optional() },
+  }, async (a: Args) => out(await api("GET", "/api/v1/models" + qs({ category: a.category }))));
 
   server.registerTool("get_quote", {
     title: "Get a price quote", annotations: { readOnlyHint: false, openWorldHint: true },
     description: "Price and policy check for one output. Does NOT count against the payer's spend cap and asks for no payment. Returns quote_id and quote_token.",
-    inputSchema: { model: z.string().default("flux-schnell").describe("model id from list_models"), payer: addr.describe("wallet that will pay in USDG"), ...INPUTS },
-  }, async (a) => out(await api("POST", "/api/v1/quote", { body: { model: a.model, payer: a.payer, ...pickInputs(a) } })));
+    inputSchema: { model: z.string().default("flux-schnell").describe("model id from list_models"), payer: addr.describe("wallet that will pay in USDG"), ...IN, sigil_memory: SIGIL },
+  }, async (a: Args) => out(await api("POST", "/api/v1/quote", { body: { model: a.model, payer: a.payer, ...pickInputs(a, IN), ...sigilField(a) } })));
 
   server.registerTool("check_spend_policy", {
     title: "Check spend policy", annotations: ro,
     description: "Payment guard (spend cap) policy for a payer: the opaque agent id we use, the cap rules, and whether a given amount fits (where it can be known). Read-only: does not count against the cap.",
     inputSchema: { payer: addr, amount_usdc: z.string().optional().describe("e.g. '0.003'") },
-  }, async (a) => out(await api("GET", "/api/v1/policy" + qs({ payer: a.payer, amount_usdc: a.amount_usdc }))));
+  }, async (a: Args) => out(await api("GET", "/api/v1/policy" + qs({ payer: a.payer, amount_usdc: a.amount_usdc }))));
 
   server.registerTool("pay_and_run", {
     title: "Pay (x402) and run", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-    description: "Two steps. 1) Call WITHOUT payment: the spend and policy checks run (the amount must fit the payer's daily cap, but nothing is counted until it is paid) and you get HTTP 402 payment requirements plus EIP-712 typed_data to sign. 2) Have the user's own wallet sign typed_data (EIP-3009 TransferWithAuthorization, scheme 'exact'), then call AGAIN with quote_token and payment. TensorGrid's relayer sends it and pays the gas. Do not send a plain USDG transfer: the hosted service does not accept a transfer tx_hash as payment for a run (transfer_proof_not_accepted). Without a signing wallet, use prepaid credits (run_with_credits). If the run fails after payment, the amount goes back to the payer's TensorGrid credits automatically. Returns the finished job. This tool never holds or asks for private keys.",
+    description: "Two steps. 1) Call WITHOUT payment: with a payer, the spend and policy checks run (the amount must fit the payer's daily cap, but nothing is counted until it is paid) and you get HTTP 402 payment requirements plus EIP-712 typed_data to sign. Without a payer you still get the 402 with the exact price (payTo, asset, network, amount) and no quote, which is enough to price or probe a model; name the payer to get the quote you can sign. The 402 follows x402 v1 (JSON body) and v2 (PAYMENT-REQUIRED header, CAIP-2 eip155:4663). 2) Have the user's own wallet sign typed_data (EIP-3009 TransferWithAuthorization, scheme 'exact'), then call AGAIN with quote_token and payment. TensorGrid's relayer sends it and pays the gas. Do not send a plain USDG transfer: the hosted service does not accept a transfer tx_hash as payment for a run (transfer_proof_not_accepted). Without a signing wallet, use prepaid credits (run_with_credits). If the run fails after payment, the amount goes back to the payer's TensorGrid credits automatically. Returns the finished job. This tool never holds or asks for private keys.",
     inputSchema: {
-      model: z.string().default("flux-schnell").describe("model id from list_models"), payer: addr.optional(), ...INPUTS,
+      model: z.string().default("flux-schnell").describe("model id from list_models"), payer: addr.optional(), ...IN, sigil_memory: SIGIL,
       quote_id: z.string().optional(), quote_token: z.string().optional().describe("from step 1 (accepts[].extra.quote_token)"),
       idempotency_key: z.string().max(255).optional().describe("step 2: any unique string; a retry with the same key never makes a second job"),
       payment: z.object({
@@ -132,19 +141,18 @@ export function registerTools(server: McpServer, api: Api): void {
         permit2612_signature: z.string().optional().describe("exact: signature of permit2612"),
       }).optional(),
     },
-  }, async (a) => payAndRun(api, a));
-
+  }, async (a: Args) => payAndRun(api, a, "pay_and_run", IN, partnerJobs));
   server.registerTool("get_quote_status", {
     title: "Quote status", annotations: ro,
     description: "Status of one quote (quoted, refused, open = committed and waiting for payment, paid, completed), its checks, price and expiry. The prompt is not returned.",
     inputSchema: { quote_id: z.string(), quote_token: z.string().optional().describe("from get_quote; lets any API host find the quote") },
-  }, async (a) => out(await api("GET", `/api/v1/quote/${encodeURIComponent(a.quote_id)}`, a.quote_token ? { headers: { "x-quote-token": a.quote_token } } : {})));
+  }, async (a: Args) => out(await api("GET", `/api/v1/quote/${encodeURIComponent(a.quote_id)}`, a.quote_token ? { headers: { "x-quote-token": a.quote_token } } : {})));
 
   server.registerTool("commit_quote", {
     title: "Commit to pay (spend cap check)", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     description: "Step between get_quote and payment. Checks that the amount fits the payer's daily spend cap and returns payment requirements (pay_to, amount and EIP-712 typed_data to sign). The amount counts toward the cap only once the payment is verified. A refusal means nothing is asked and nothing is charged.",
     inputSchema: { quote_id: z.string(), quote_token: z.string().optional().describe("from get_quote; lets any API host accept the quote") },
-  }, async (a) => out(await api("POST", `/api/v1/quote/${encodeURIComponent(a.quote_id)}/commit`, { body: { quote_token: a.quote_token } })));
+  }, async (a: Args) => out(await api("POST", `/api/v1/quote/${encodeURIComponent(a.quote_id)}/commit`, { body: { quote_token: a.quote_token } })));
 
   server.registerTool("submit_payment", {
     title: "Submit payment and run the job", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
@@ -156,7 +164,7 @@ export function registerTools(server: McpServer, api: Api): void {
       permit2612: PERMIT2612.optional(), permit2612_signature: z.string().optional(),
       idempotency_key: z.string().max(255).optional(),
     },
-  }, async (a) => {
+  }, async (a: Args) => {
     const { idempotency_key, ...body } = a;
     if (!body.quote_id && !body.quote_token) return out({ status: 400, body: { error: "quote_id_or_quote_token_required" } });
     return out(await api("POST", "/api/v1/jobs", { body, headers: idempotency_key ? { "idempotency-key": idempotency_key } : {} }));
@@ -165,111 +173,54 @@ export function registerTools(server: McpServer, api: Api): void {
   server.registerTool("list_receipts", {
     title: "List receipts", annotations: ro,
     description: "Your own receipts, newest first: amount, payment tx, receipt leaf and anchor status. Receipts are private: needs a TensorGrid API key on the MCP connection (Authorization: Bearer tgk_...). Returns an empty list (with a note) when there are none.",
-    inputSchema: { payer: addr.optional(), limit: z.number().int().min(1).max(100).optional(), cursor: z.string().optional() },
-  }, async (a) => out(await api("GET", "/api/v1/receipts" + qs(a))));
+    inputSchema: { payer: addr.optional(), limit: z.number().int().min(1).max(100).optional(), cursor: z.string().optional(), sigil_memory: sigilLookup("receipts") },
+  }, async (a: Args) => out(await api("GET", "/api/v1/receipts" + qs(a))));
 
   registerExtras(server, api);
-  registerCreditTools(server, api);
+  registerCreditTools(server, api, IN);
 
   server.registerTool("verify_payment", {
     title: "Verify a signed payment", annotations: ro,
     description: "Check a signed USDG payment (EIP-3009 authorization) against a quote: fields, EIP-712 signatures, balance and a dry run. Moves no money.",
     inputSchema: { quote_token: z.string().optional(), quote_id: z.string().optional(), signature: z.string(), authorization: AUTH, permit2612: PERMIT2612.optional(), permit2612_signature: z.string().optional() },
-  }, async (a) => out(await api("POST", "/api/v1/x402/verify", { body: a })));
+  }, async (a: Args) => out(await api("POST", "/api/v1/x402/verify", { body: a })));
 
   server.registerTool("get_job", {
     title: "Get job", annotations: ro,
     description: "Status, steps (checks, payment, output) and output of one of your jobs. Runs are private: send your API key, or exp and sig from the run's signed links.job_url. For IBM Quantum jobs, poll this while status is queued or running; the receipt is written when the job completes.",
     inputSchema: { job_id: z.string(), exp: z.union([z.string(), z.number()]).optional(), sig: z.string().optional() },
-  }, async (a) => out(await api("GET", `/api/v1/jobs/${encodeURIComponent(a.job_id)}` + qs({ exp: a.exp, sig: a.sig }))));
+  }, async (a: Args) => out(await api("GET", `/api/v1/jobs/${encodeURIComponent(a.job_id)}${linkQs(a)}`)));
 
   server.registerTool("get_receipt", {
     title: "Get receipt", annotations: ro,
     description: "Receipt for one of your finished jobs: canonical fields, keccak256 leaf (recomputed and compared), and the on-chain anchor if written. Send your API key, or exp and sig from the run's signed links.",
     inputSchema: { job_id: z.string(), exp: z.union([z.string(), z.number()]).optional(), sig: z.string().optional() },
-  }, async (a) => out(await api("GET", `/api/v1/receipts/${encodeURIComponent(a.job_id)}` + qs({ exp: a.exp, sig: a.sig }))));
-}
-
-// Read-only resources and two guided prompts.
-function registerExtras(server: McpServer, api: Api): void {
-  const res = (uri: string, name: string, description: string, path: string) => server.registerResource(name, uri, { title: name, description, mimeType: "application/json" }, async () => {
-    const r = await api("GET", path);
-    return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(r.body, null, 2) }] };
-  });
-  res("tensorgrid://status", "status", "The state of each part right now", "/api/v1/status");
-  res("tensorgrid://models", "models", "Output models and USDG prices", "/api/v1/models");
-  res("tensorgrid://openapi", "openapi", "OpenAPI 3.1 document of the HTTP API", "/openapi.json");
-  res("tensorgrid://x402", "x402", "x402 discovery: network, asset, schemes, resources", "/.well-known/x402");
-
-  server.registerPrompt("generate_image_paid", {
-    title: "Make one paid image",
-    description: "Walks an agent through a paid image: status, quote, user OK, commit, pay with the user's wallet, result and receipt.",
-    argsSchema: { prompt: z.string().describe("what to draw"), payer: z.string().describe("the user's 0x wallet") },
-  }, ({ prompt, payer }) => ({ messages: [{ role: "user", content: { type: "text", text:
-    `Make one image with TensorGrid for this prompt: "${prompt}". Payer wallet: ${payer}.\n` +
-    "1. Call get_service_status and tell me plainly which parts are operational and which are disabled or scheduled.\n" +
-    "2. Call get_quote and show me the price in USDG. Ask me before going on.\n" +
-    "3. Only after I say yes, call commit_quote (this checks my spend cap).\n" +
-    "4. Ask my wallet to sign the typed_data from the 402 (EIP-3009, scheme exact). TensorGrid pays the gas.\n" +
-    "5. Call submit_payment with authorization and signature and an idempotency_key, then show me the image and get_receipt.\n" +
-    "Never ask me for a private key." } }] }));
-
-  server.registerPrompt("compare_gpu_prices", {
-    title: "Compare GPU prices",
-    description: "Price ranges for one GPU across clouds, plus live on-demand offers.",
-    argsSchema: { gpu: z.string().describe("e.g. H100, A100, RTX 4090") },
-  }, ({ gpu }) => ({ messages: [{ role: "user", content: { type: "text", text:
-    `Compare prices for ${gpu}. Call list_gpu_prices with q="${gpu}" and list_gpu_offers with gpu="${gpu}". ` +
-    "Show min, median and max per GPU-hour with the data source and date, then the 5 lowest priced live offers. Mention that they can rent one in the TensorGrid app and pay in USDG." } }] }));
-}
-
-// Pay from prepaid credits with a TensorGrid API key (create one in the app: Account, API keys).
-function registerCreditTools(server: McpServer, api: Api): void {
-  const ro = { readOnlyHint: true, openWorldHint: true };
-  const keyNote = " Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.";
-  server.registerTool("get_credit_balance", {
-    title: "Credit balance", annotations: ro,
-    description: "Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals, open holds and the token holder status and cashback tier of the wallet (compute cashback in credits)." + keyNote,
-    inputSchema: {},
-  }, async () => out(await api("GET", "/api/v1/account")));
-
-  server.registerTool("run_with_credits", {
-    title: "Run a model, pay from credits", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
-    description: "Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). Spends real credits: show the user the price from list_models first and get their OK. A failed run is not charged. Refused with key_daily_cap, key_disabled or keys_paused when the key's limits say no." + keyNote,
-    inputSchema: { model: z.string().describe("model id from list_models"), ...INPUTS, idempotency_key: z.string().max(255).optional().describe("same key = same job, never charged twice") },
-  }, async (a: Args) => out(await api("POST", "/api/v1/account/runs", { body: { model: a.model, ...pickInputs(a) }, headers: a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {} })));
-
-  server.registerTool("list_my_jobs", {
-    title: "My jobs", annotations: ro,
-    description: "Jobs and receipts paid by the API key's account (credits or x402), newest first." + keyNote,
-    inputSchema: {},
-  }, async () => out(await api("GET", "/api/v1/account/jobs")));
-
-  server.registerTool("rent_gpu_with_credits", {
-    title: "Rent a GPU from credits", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
-    description: "Start a GPU from list_gpu_offers, paid per second from credits. Needs credit for the minimum rental time (accounts.gpu_min_minutes in GET /api/v1/config); holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start is refunded in full. Spends real credits: confirm with the user first." + keyNote,
-    inputSchema: { instance_type: z.string(), cloud: z.string(), region: z.string(), ssh_public_key: z.string().describe("the user's SSH public key"), max_minutes: z.number().int().min(1).max(1440).optional().describe("the server checks it against accounts.gpu_min_minutes and gpu_max_minutes in GET /api/v1/config"), idle_stop_minutes: z.number().int().min(5).max(240).optional().describe("stop after this many minutes without keepalive_gpu_rental") },
-  }, async (a: Args) => out(await api("POST", "/api/v1/account/gpu/rentals", { body: a })));
-
-  server.registerTool("get_gpu_rental", {
-    title: "GPU rental status", annotations: ro,
-    description: "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx and refund; a GPU that never became ready is refunded in full into the wallet's account credits as cash credit). stops_at is empty until the GPU is ready." + keyNote,
-    inputSchema: { job_id: z.string() },
-  }, async (a: Args) => out(await api("GET", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
-
-  server.registerTool("stop_gpu_rental", {
-    title: "Stop a GPU rental", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true },
-    description: "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the rest goes back to the balance; an x402 rental stopped before it is ready is refunded in full into the paying wallet's account credits as cash credit." + keyNote,
-    inputSchema: { job_id: z.string() },
-  }, async (a: Args) => out(await api("DELETE", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
+  }, async (a: Args) => out(await api("GET", `/api/v1/receipts/${encodeURIComponent(a.job_id)}${linkQs(a)}`)));
 
   registerQuantumTools(server, api);
   registerDrawTools(server, api);
   registerRouteTools(server, api);
 }
 
-// QGrid, the quantum layer of TensorGrid: circuits on IBM Quantum hardware,
-// paid per job, receipt onchain. QFlip (qflip-hw) is the Bell-pair decision tool.
+// x402 two-step pay and run (shared by pay_and_run and run_quantum_circuit).
+// Quantum models need no input (every field has a default), so a payer alone is a valid step 1 for them.
+const QUANTUM_MODELS = ["qflip", "qgrid-sim", "qgrid-qasm", "qflip-hw", "qgrid-qpu", "qgrid-qdraw-hw", "qgrid-optimize-hw", "qgrid-energy-hw", "qgrid-entangle-hw"];
+async function payAndRun(api: Api, a: Args, toolName = "pay_and_run", IN: Args = INPUTS, partnerJobs = false) {
+  const path = `/api/v1/x402/${encodeURIComponent(a.model || "flux-schnell")}`;
+  if (!a.payment) {
+    if (!Object.keys(pickInputs(a, IN)).length && !QUANTUM_MODELS.includes(a.model) && !(partnerJobs && a.model === "market-scan")) return out({ status: 400, body: { error: "inputs_required_for_step_1", message: "Step 1 needs the model's inputs (see list_models) and, to get a quote you can sign, the payer. Quantum models need no inputs." } });
+    const r = await api("POST", path, { body: { ...(a.payer ? { payer: a.payer } : {}), ...pickInputs(a, IN), ...sigilField(a) } });
+    if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: a.payer ? `Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), then call ${toolName} again with quote_token and payment { authorization, signature }.` : `This is the price only. Call ${toolName} again with payer (the wallet that will pay) to get the quote and the typed_data to sign.` } });
+    return out(r);
+  }
+  const p = a.payment;
+  const scheme = p.scheme || (p.authorization ? "exact" : "usdg-transfer");
+  const payload = scheme === "exact" ? { signature: p.signature, authorization: p.authorization, ...(p.permit2612 ? { permit2612: p.permit2612, permit2612_signature: p.permit2612_signature } : {}) } : { tx_hash: p.tx_hash };
+  const hdr = b64({ x402Version: 1, scheme, network: "eip155:4663", payload: { ...payload, quote_id: a.quote_id, quote_token: a.quote_token } });
+  return out(await api("POST", path, { ...(a.sigil_memory ? { body: sigilField(a) } : {}), headers: { "x-payment": hdr, ...(a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {}) } }));
+}
+
+// QGrid: quantum circuits on IBM Quantum hardware, paid per job, receipt on chain.
 function registerQuantumTools(server: McpServer, api: Api): void {
   server.registerTool("list_quantum_presets", {
     title: "QGrid tools and presets", annotations: { readOnlyHint: true, openWorldHint: true },
@@ -284,25 +235,29 @@ function registerQuantumTools(server: McpServer, api: Api): void {
       preset: z.enum(["bell", "ghz", "grover", "qrandom", "teleport", "bv", "dj", "qdraw", "optimize", "energy", "entangle", "custom"]).describe("bell = qflip / qflip-hw, custom = qgrid-qasm or qgrid-qpu, application presets can use their own hardware model"),
       target: z.enum(["simulator", "hardware"]).optional().default("hardware").describe("hardware (default, IBM Quantum) or unlisted target. Hardware prices are estimates. No silent fallback."),
       option_a: INPUTS.option_a, option_b: INPUTS.option_b, qubits: INPUTS.qubits, marked: INPUTS.marked, range_min: INPUTS.range_min, range_max: INPUTS.range_max, items: INPUTS.items, count: INPUTS.count, state: INPUTS.state, qasm: INPUTS.qasm, shots: INPUTS.shots, secret: INPUTS.secret, oracle: INPUTS.oracle, bits: INPUTS.bits, nodes: INPUTS.nodes, gamma: INPUTS.gamma, beta: INPUTS.beta, theta: INPUTS.theta, phi: INPUTS.phi,
+      sigil_memory: SIGIL,
       dry_run: z.boolean().optional().describe("true: free preview of the canonical circuit and circuit_hash, nothing is run or paid"),
-      pay_with: z.enum(["x402", "credits"]).optional().describe("x402 (default when payer is set) or credits (API key)"),
+      pay_with: z.enum(["x402", "credits", "trial"]).optional().describe("x402 (default when payer is set), credits (API key), or trial (one of the first 2 free QGrid runs per wallet, then paid)"),
       payer: addr.optional(), quote_id: z.string().optional(), quote_token: z.string().optional(),
       idempotency_key: z.string().max(255).optional(),
       payment: z.object({ scheme: z.enum(["exact"]).optional(), signature: z.string().optional(), authorization: AUTH.optional(), permit2612: PERMIT2612.optional(), permit2612_signature: z.string().optional() }).optional(),
     },
   }, async (a: Args) => {
     const hw = a.target !== "simulator";
-    const HW_APP: Record<string, string> = { qdraw: "qgrid-qdraw-hw", optimize: "qgrid-optimize-hw", energy: "qgrid-energy-hw", entangle: "qgrid-entangle-hw" };
+    const HW_APP = { qdraw: "qgrid-qdraw-hw", optimize: "qgrid-optimize-hw", energy: "qgrid-energy-hw", entangle: "qgrid-entangle-hw" };
     const model = hw
-      ? (a.preset === "bell" ? "qflip-hw" : (HW_APP[a.preset] || "qgrid-qpu"))
+      ? (a.preset === "bell" ? "qflip-hw" : ((HW_APP as Record<string, string>)[a.preset] || "qgrid-qpu"))
       : (a.preset === "bell" ? "qflip" : a.preset === "custom" ? "qgrid-qasm" : "qgrid-sim");
     if ((a.preset === "custom") && !a.qasm && !a.payment && !a.dry_run) return out({ status: 400, body: { error: "missing_input", field: "qasm", message: "preset custom needs qasm (OpenQASM 2)." } });
-    const { preset, dry_run, pay_with, payer, quote_id, quote_token, idempotency_key, payment, target, ...rest } = a;
+    if (hw && a.pay_with === "trial") return out({ status: 400, body: { error: "not_qgrid_model", message: "Free trials do not apply to hardware models." } });
+    const { preset, dry_run, pay_with, payer, quote_id, quote_token, idempotency_key, payment, target, sigil_memory, ...rest } = a;
     const usesPreset = model === "qgrid-sim" || model === "qgrid-qpu";
     const inputs = { ...pickInputs(rest), ...(usesPreset && (preset !== "custom" || model === "qgrid-qpu") ? { preset } : {}) };
+    const withSigil = { ...inputs, ...sigilField({ sigil_memory }) }; // the free preview and trial runs have no receipt, so they never get it
     if (dry_run) return out(await api("POST", "/api/v1/quantum/preview", { body: { model, ...inputs } }));
-    if (pay_with === "credits" || (!payer && !payment)) return out(await api("POST", "/api/v1/account/runs", { body: { model, ...inputs }, headers: idempotency_key ? { "idempotency-key": idempotency_key } : {} }));
-    return payAndRun(api, { model, payer, quote_id, quote_token, idempotency_key, payment, ...inputs });
+    if (pay_with === "trial") return out(await api("POST", "/api/v1/account/qgrid-trial", { body: { model, ...inputs }, headers: idempotency_key ? { "idempotency-key": idempotency_key } : {} }));
+    if (pay_with === "credits" || (!payer && !payment)) return out(await api("POST", "/api/v1/account/runs", { body: { model, ...withSigil }, headers: idempotency_key ? { "idempotency-key": idempotency_key } : {} }));
+    return payAndRun(api, { model, payer, quote_id, quote_token, idempotency_key, payment, ...withSigil }, "run_quantum_circuit");
   });
 }
 
@@ -331,7 +286,7 @@ function registerDrawTools(server: McpServer, api: Api): void {
     title: "Run a random draw", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     description: "Run a random draw for a raffle, giveaway, game outcome or NFT reveal order. 8 qubits are measured (1,024 shots by default) and the published SHA-256 mapping turns every measured bit plus the request_hash into the outcome. The result has draw.outcome, the bits, and a public verify link anyone can open. Hardware jobs return status queued; poll get_job until completed. Pays like pay_and_run (x402, two steps) or from credits (pay_with credits and an API key). Spends real USDG: show the price from quote_random_draw and get the user's OK first. Not certified randomness: the verify page shows exactly what can be checked.",
     inputSchema: {
-      ...DRAW,
+      ...DRAW, sigil_memory: SIGIL,
       pay_with: z.enum(["x402", "credits"]).optional().describe("x402 (default when payer is set) or credits (API key on the MCP connection)"),
       payer: addr.optional(), quote_id: z.string().optional(), quote_token: z.string().optional(),
       idempotency_key: z.string().max(255).optional(),
@@ -339,13 +294,13 @@ function registerDrawTools(server: McpServer, api: Api): void {
     },
   }, async (a: Args) => {
     const model = a.backend === "simulator" ? "qgrid-draw" : "qgrid-draw-hw";
-    const body = drawBody(a);
+    const body = { ...drawBody(a), ...sigilField(a) };
     if (a.pay_with === "credits" || (!a.payer && !a.payment)) return out(await api("POST", "/api/v1/account/runs", { body: { model, ...body }, headers: a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {} }));
-    const headers: Record<string, string> = a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {};
+    const headers = a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {};
     if (a.payment) {
       const p = a.payment;
       const hdr = b64({ x402Version: 1, scheme: p.scheme || "exact", network: "eip155:4663", payload: { signature: p.signature, authorization: p.authorization, ...(p.permit2612 ? { permit2612: p.permit2612, permit2612_signature: p.permit2612_signature } : {}), quote_id: a.quote_id, quote_token: a.quote_token } });
-      return out(await api("POST", "/api/v1/random/draw", { headers: { "x-payment": hdr, ...headers } }));
+      return out(await api("POST", "/api/v1/random/draw", { ...(a.sigil_memory ? { body: sigilField(a) } : {}), headers: { "x-payment": hdr, ...headers } }));
     }
     const r = await api("POST", "/api/v1/random/draw", { body: { backend: a.backend || "hardware", payer: a.payer, ...body }, headers });
     if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), then call random_draw again with quote_token and payment { authorization, signature }." } });
@@ -385,19 +340,101 @@ function registerRouteTools(server: McpServer, api: Api): void {
     description: "Same choice as quote_route, then runs the chosen target through the normal paid flow: credits (API key) in one call, or x402 in two steps like pay_and_run. GPU rentals are not started here (they need an SSH key; use rent_gpu_with_credits with the offer quote_route picked). Spends real USDG: show the chosen price from quote_route and get the user's OK first.",
     inputSchema: {
       job: ROUTE_JOB, constraints: ROUTE_LIMITS,
-      pay_with: z.enum(["x402", "credits"]).optional(), payer: addr.optional(), quote_id: z.string().optional(), quote_token: z.string().optional(), idempotency_key: z.string().max(255).optional(),
+      pay_with: z.enum(["x402", "credits"]).optional(), payer: addr.optional(), quote_id: z.string().optional(), quote_token: z.string().optional(), idempotency_key: z.string().max(255).optional(), sigil_memory: SIGIL,
       payment: z.object({ scheme: z.enum(["exact"]).optional(), signature: z.string().optional(), authorization: AUTH.optional(), permit2612: PERMIT2612.optional(), permit2612_signature: z.string().optional() }).optional(),
     },
   }, async (a: Args) => {
-    const headers: Record<string, string> = a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {};
+    const headers = a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {};
     if (a.payment) {
       const p = a.payment;
       const hdr = b64({ x402Version: 1, scheme: p.scheme || "exact", network: "eip155:4663", payload: { signature: p.signature, authorization: p.authorization, ...(p.permit2612 ? { permit2612: p.permit2612, permit2612_signature: p.permit2612_signature } : {}), quote_id: a.quote_id, quote_token: a.quote_token } });
-      return out(await api("POST", "/api/v1/route/run", { headers: { "x-payment": hdr, ...headers } }));
+      return out(await api("POST", "/api/v1/route/run", { ...(a.sigil_memory ? { body: sigilField(a) } : {}), headers: { "x-payment": hdr, ...headers } }));
     }
-    const body = { job: a.job, constraints: a.constraints || {}, ...(a.pay_with !== "credits" && a.payer ? { payer: a.payer } : {}) };
+    const body = { job: a.job, constraints: a.constraints || {}, ...(a.pay_with !== "credits" && a.payer ? { payer: a.payer } : {}), ...sigilField(a) };
     const r = await api("POST", "/api/v1/route/run", { body, headers });
     if (r.status === 402) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), then call route_job again with quote_token and payment { authorization, signature }." } });
     return out(r);
   });
+}
+
+// Read-only resources and two guided prompts.
+// Signed-link query for get_job / get_receipt (exp + sig from the run's links).
+const linkQs = (a: Args): string => (a.exp != null && a.sig ? `?exp=${encodeURIComponent(String(a.exp))}&sig=${encodeURIComponent(String(a.sig))}` : "");
+
+function registerExtras(server: McpServer, api: Api): void {
+  const res = (uri: string, name: string, description: string, path: string) => server.registerResource(name, uri, { title: name, description, mimeType: "application/json" }, async () => {
+    const r = await api("GET", path);
+    return { contents: [{ uri, mimeType: "application/json", text: JSON.stringify(r.body, null, 2) }] };
+  });
+  res("tensorgrid://status", "status", "The state of each part right now", "/api/v1/status");
+  res("tensorgrid://models", "models", "Output models and USDG prices", "/api/v1/models");
+  res("tensorgrid://openapi", "openapi", "OpenAPI 3.1 document of the HTTP API", "/openapi.json");
+  res("tensorgrid://x402", "x402", "x402 discovery: network, asset, schemes, resources", "/.well-known/x402");
+
+  server.registerPrompt("generate_image_paid", {
+    title: "Make one paid image",
+    description: "Walks an agent through a paid image: status, quote, user OK, commit, pay with the user's wallet, result and receipt.",
+    argsSchema: { prompt: z.string().describe("what to draw"), payer: z.string().describe("the user's 0x wallet") },
+  }, ({ prompt, payer }: Args) => ({ messages: [{ role: "user", content: { type: "text", text:
+    `Make one image with TensorGrid for this prompt: "${prompt}". Payer wallet: ${payer}.\n` +
+    "1. Call get_service_status and tell me plainly which parts are operational and which are disabled or scheduled.\n" +
+    "2. Call get_quote and show me the price in USDG. Ask me before going on.\n" +
+    "3. Only after I say yes, call commit_quote (this counts toward my spend cap).\n" +
+    "4. Ask my wallet to pay: sign the typed_data if signed payments are on, otherwise send the exact USDG amount to pay_to on Robinhood Chain.\n" +
+    "5. Call submit_payment with the proof and an idempotency_key, then show me the image and get_receipt.\n" +
+    "Never ask me for a private key." } }] }));
+
+  server.registerPrompt("compare_gpu_prices", {
+    title: "Compare GPU prices",
+    description: "Price ranges for one GPU across clouds, plus live on-demand offers.",
+    argsSchema: { gpu: z.string().describe("e.g. H100, A100, RTX 4090") },
+  }, ({ gpu }: Args) => ({ messages: [{ role: "user", content: { type: "text", text:
+    `Compare prices for ${gpu}. Call list_gpu_prices with q="${gpu}" and list_gpu_offers with gpu="${gpu}". ` +
+    "Show min, median and max per GPU-hour with the data source and date, then the 5 lowest priced live offers. Mention that they can rent one in the TensorGrid app and pay in USDG." } }] }));
+}
+
+// Account tools: spend from prepaid credits with a TensorGrid API key. The key is never a tool argument:
+// hosted MCP reads it from the Authorization: Bearer header of the MCP request, the stdio package from TENSORGRID_API_KEY.
+// Each key has its own daily spend cap and can be switched off from the account page.
+function registerCreditTools(server: McpServer, api: Api, IN: Args): void {
+  const ro = { readOnlyHint: true, openWorldHint: true };
+  // No key (or a bad one) on this connection: say exactly where the key goes for each way of running the MCP server.
+  const KEY_HINT = "No valid TensorGrid API key on this MCP connection. Hosted MCP (https://mcp.tensorgrid.run/mcp): add the header Authorization: Bearer tgk_... to the connection. Local stdio (npx -y tensorgrid-mcp): set TENSORGRID_API_KEY=tgk_... in the MCP server env. Create a key at https://app.tensorgrid.run/account/keys (sign in with your wallet there first).";
+  const cout = (r: ApiResult) => out(r.status === 401 ? { ...r, body: { ...(r.body && typeof r.body === "object" ? r.body : {}), message: KEY_HINT, how_to_fix: KEY_HINT } } : r);
+  const keyNote = " Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.";
+  server.registerTool("get_credit_balance", {
+    title: "Credit balance", annotations: ro,
+    description: "Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals, open holds and the token holder status and cashback tier of the wallet (compute cashback in credits)." + keyNote,
+    inputSchema: {},
+  }, async () => cout(await api("GET", "/api/v1/account")));
+
+  server.registerTool("run_with_credits", {
+    title: "Run a model, pay from credits", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
+    description: "Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). Spends real credits: show the user the price from list_models first and get their OK. A failed run is not charged. Refused with key_daily_cap, key_disabled or keys_paused when the key's limits say no." + keyNote,
+    inputSchema: { model: z.string().describe("model id from list_models"), ...IN, sigil_memory: SIGIL, idempotency_key: z.string().max(255).optional().describe("same key = same job, never charged twice") },
+  }, async (a: Args) => cout(await api("POST", "/api/v1/account/runs", { body: { model: a.model, ...pickInputs(a, IN), ...sigilField(a) }, headers: a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {} })));
+
+  server.registerTool("list_my_jobs", {
+    title: "My jobs", annotations: ro,
+    description: "Jobs and receipts paid by the API key's account (credits or x402), newest first. Send sigil_memory to list only the jobs saved with that Sigil pinned memory pointer." + keyNote,
+    inputSchema: { sigil_memory: sigilLookup("jobs") },
+  }, async (a: Args) => cout(await api("GET", "/api/v1/account/jobs" + qs({ sigil_memory: a.sigil_memory }))));
+
+  server.registerTool("rent_gpu_with_credits", {
+    title: "Rent a GPU from credits", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
+    description: "Start a GPU from list_gpu_offers, paid per second from credits. Needs credit for the minimum rental time (accounts.gpu_min_minutes in GET /api/v1/config); holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start is refunded in full. Spends real credits: confirm with the user first." + keyNote,
+    inputSchema: { instance_type: z.string(), cloud: z.string(), region: z.string(), ssh_public_key: z.string().describe("the user's SSH public key"), max_minutes: z.number().int().min(1).max(1440).optional().describe("the server checks it against accounts.gpu_min_minutes and gpu_max_minutes in GET /api/v1/config"), idle_stop_minutes: z.number().int().min(5).max(240).optional().describe("stop after this many minutes without keepalive_gpu_rental"), sigil_memory: SIGIL_RENTAL },
+  }, async (a: Args) => cout(await api("POST", "/api/v1/account/gpu/rentals", { body: a })));
+
+  server.registerTool("get_gpu_rental", {
+    title: "GPU rental status", annotations: ro,
+    description: "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx and refund; a GPU that never became ready is refunded in full into the wallet's account credits as cash credit). stops_at is empty until the GPU is ready." + keyNote,
+    inputSchema: { job_id: z.string() },
+  }, async (a: Args) => cout(await api("GET", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
+
+  server.registerTool("stop_gpu_rental", {
+    title: "Stop a GPU rental", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true },
+    description: "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the rest goes back to the balance; an x402 rental stopped before it is ready is refunded in full into the paying wallet's account credits as cash credit." + keyNote,
+    inputSchema: { job_id: z.string() },
+  }, async (a: Args) => cout(await api("DELETE", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
 }

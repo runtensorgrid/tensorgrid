@@ -37,6 +37,12 @@ No. Tx hashes, EIP-3009 nonces and quotes are claimed atomically in a shared sto
 **What is in a receipt?**
 A keccak256 leaf over fixed job fields (job, quote, model, amount, asset, chain, payment tx, payee, guard attestation, provider request id, completion time). The owner sees the full receipt with `GET /api/v1/receipts/{job_id}`. Anyone can check a receipt hash with `GET /api/v1/receipts/verify/{leaf}`, which shows no wallet and no job id. Each receipt is anchored by a 0-value transaction from the relayer wallet `0x893D3cC53d2Ab9B96Ab638Be1125DB0c0158FCe7` to itself, with input `TGR1` followed by the hash. There is no receipt contract.
 
+**Can my agent save a Sigil memory pointer on a receipt?**
+Yes, it is optional. Pass `sigil_memory`, exactly the pointer that Sigil's `pin_memory` returns (`sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>`, host: lowercase hostname, IPv4 address or bracketed IPv6 address, with an optional port; at most 300 characters), when you run a paid job or rent a GPU. It is saved on the receipt and included in the receipt hash. Spaces and line breaks around the pointer are removed first. Omitted, `null` or an empty string means no pointer; any other invalid value returns `400 bad_sigil_memory` and nothing is charged. A quote keeps the pointer it was made with: repeating it when you pay is fine, leaving it out on pay keeps the quote's pointer, and a different one returns `400 sigil_memory_mismatch` and nothing is charged. A GPU rental paid from credits has no anchored receipt, so its pointer is saved on the rental record only. After a rollback, `GET /api/v1/receipts?sigil_memory=...` with your own API key shows which jobs were already paid, so your agent does not pay twice. TensorGrid only stores and shows the string. It does not contact Sigil, and Sigil does not verify the receipt.
+
+**What are the optional market data jobs?**
+Strategy backtest and Market scan, in a separate category "Market data (optional)". They are computed by an outside market data provider (Zolva). They run only when you choose them by name: they are never a default and auto-route never picks them on its own. They are available only when switched on by the operator (`TENSORGRID_PARTNER_JOBS=1`). If the provider is unavailable, the job is refused before you pay and nothing is charged. If it fails after you paid, the payment is refunded to your TensorGrid credits. Price: 0.03 USDG per backtest, 0.02 USDG per scan (the provider's price, no margin). Paper results on past prices, not investment advice.
+
 ## GPU prices
 
 **Where do the GPU prices come from?**
@@ -54,7 +60,7 @@ The API is plain HTTP with an OpenAPI 3.1 spec, so any OpenAPI generator works. 
 No. TensorGrid runs the hosted API. This repository has what you need to use it: docs, the OpenAPI spec, examples and the MCP client.
 
 **Is `tensorgrid-mcp` on npm?**
-Yes. Run `npx -y tensorgrid-mcp` (version 0.18.9, Node.js 20 or newer): [npmjs.com/package/tensorgrid-mcp](https://www.npmjs.com/package/tensorgrid-mcp). The same server is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp). You can also use the hosted endpoint `https://mcp.tensorgrid.run/mcp`, which needs no install, or run `npm install && npm run mcp:start` from a clone of this repository.
+Yes. Run `npx -y tensorgrid-mcp` (version 0.19.11, Node.js 20 or newer): [npmjs.com/package/tensorgrid-mcp](https://www.npmjs.com/package/tensorgrid-mcp). The same server is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp). You can also use the hosted endpoint `https://mcp.tensorgrid.run/mcp`, which needs no install, or run `npm install && npm run mcp:start` from a clone of this repository.
 
 **How do I report a bug or a security problem?**
 Bugs: [open an issue](https://github.com/runtensorgrid/tensorgrid/issues/new/choose). Security: send a direct message to [@runtensorgrid](https://x.com/runtensorgrid) on X as described in [SECURITY.md](../SECURITY.md), and please do not open a public issue.

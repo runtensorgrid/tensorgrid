@@ -191,7 +191,8 @@
               "speech-to-text",
               "3d",
               "text",
-              "quantum"
+              "quantum",
+              "market-data"
             ]
           }
         }
@@ -235,7 +236,7 @@
             "maxLength": 5000
           },
           "image_url": {
-            "description": "https URL: image edit, upscale, background removal, image to video, image to 3D",
+            "description": "https URL: image edit, upscale, background removal, image to video, image to 3D. Leftover markdown or punctuation is stripped, and the link is checked before any payment. If it cannot be downloaded, is not an image, or is too large, the tool returns an error message and nothing is charged.",
             "type": "string",
             "format": "uri"
           },
@@ -459,6 +460,95 @@
             "enum": [
               "with vocals",
               "instrumental"
+            ]
+          },
+          "strategy": {
+            "description": "strategy-backtest: momentum, mean_reversion, or custom with rules",
+            "type": "string",
+            "enum": [
+              "momentum",
+              "mean_reversion",
+              "custom"
+            ]
+          },
+          "markets": {
+            "description": "strategy-backtest: 1 to 3 market symbols, e.g. 'NVDA, ETH' or ['NVDA', 'ETH']",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "minItems": 1,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 42
+                }
+              }
+            ]
+          },
+          "days": {
+            "description": "strategy-backtest: days of hourly prices to replay, 1 to 30 (default 30)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "capital": {
+            "description": "strategy-backtest: paper starting capital, 1000 to 1000000 (default 10000)",
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 1000000
+          },
+          "max_position_pct": {
+            "description": "strategy-backtest: largest share of capital in one market, 10 to 100 (default 33)",
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 100
+          },
+          "stop_loss_pct": {
+            "description": "strategy-backtest: stop loss in percent, 2 to 25 (default 8)",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 25
+          },
+          "venue": {
+            "description": "strategy-backtest: spot, or perps for markets ending in -PERP",
+            "type": "string",
+            "enum": [
+              "spot",
+              "perps"
+            ]
+          },
+          "compact": {
+            "description": "strategy-backtest: 'true' (default) short answer for agents, 'false' every trade",
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ]
+          },
+          "rules": {
+            "description": "strategy-backtest with strategy custom: the custom entry and exit rules as a JSON object",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "sigil_memory": {
+            "description": "optional Sigil pinned memory pointer, exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters. Spaces and line breaks around the pointer are removed first. Omitted, null or an empty string means no pointer; any other invalid value returns 400 bad_sigil_memory before anything is charged. It is saved on the receipt and is part of the receipt hash, so after a rollback you can list your receipts with the same pointer and see which jobs were already paid (a credit GPU rental has no anchored receipt, so it is saved on the rental record only). A quote keeps the pointer it was made with: repeating it when you pay is fine, leaving it out saves the quote's pointer, and a different one returns 400 sigil_memory_mismatch with nothing charged. TensorGrid does not contact Sigil and does not check the pointer with Sigil",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -506,7 +596,7 @@
     {
       "name": "pay_and_run",
       "title": "Pay (x402) and run",
-      "description": "Two steps. 1) Call WITHOUT payment: the spend and policy checks run (the amount must fit the payer's daily cap, but nothing is counted until it is paid) and you get HTTP 402 payment requirements plus EIP-712 typed_data to sign. 2) Have the user's own wallet sign typed_data (EIP-3009 TransferWithAuthorization, scheme 'exact'), then call AGAIN with quote_token and payment. TensorGrid's relayer sends it and pays the gas. Do not send a plain USDG transfer: the hosted service does not accept a transfer tx_hash as payment for a run (transfer_proof_not_accepted). Without a signing wallet, use prepaid credits (run_with_credits). If the run fails after payment, the amount goes back to the payer's TensorGrid credits automatically. Returns the finished job. This tool never holds or asks for private keys.",
+      "description": "Two steps. 1) Call WITHOUT payment: with a payer, the spend and policy checks run (the amount must fit the payer's daily cap, but nothing is counted until it is paid) and you get HTTP 402 payment requirements plus EIP-712 typed_data to sign. Without a payer you still get the 402 with the exact price (payTo, asset, network, amount) and no quote, which is enough to price or probe a model; name the payer to get the quote you can sign. The 402 follows x402 v1 (JSON body) and v2 (PAYMENT-REQUIRED header, CAIP-2 eip155:4663). 2) Have the user's own wallet sign typed_data (EIP-3009 TransferWithAuthorization, scheme 'exact'), then call AGAIN with quote_token and payment. TensorGrid's relayer sends it and pays the gas. Do not send a plain USDG transfer: the hosted service does not accept a transfer tx_hash as payment for a run (transfer_proof_not_accepted). Without a signing wallet, use prepaid credits (run_with_credits). If the run fails after payment, the amount goes back to the payer's TensorGrid credits automatically. Returns the finished job. This tool never holds or asks for private keys.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -533,7 +623,7 @@
             "maxLength": 5000
           },
           "image_url": {
-            "description": "https URL: image edit, upscale, background removal, image to video, image to 3D",
+            "description": "https URL: image edit, upscale, background removal, image to video, image to 3D. Leftover markdown or punctuation is stripped, and the link is checked before any payment. If it cannot be downloaded, is not an image, or is too large, the tool returns an error message and nothing is charged.",
             "type": "string",
             "format": "uri"
           },
@@ -757,6 +847,95 @@
             "enum": [
               "with vocals",
               "instrumental"
+            ]
+          },
+          "strategy": {
+            "description": "strategy-backtest: momentum, mean_reversion, or custom with rules",
+            "type": "string",
+            "enum": [
+              "momentum",
+              "mean_reversion",
+              "custom"
+            ]
+          },
+          "markets": {
+            "description": "strategy-backtest: 1 to 3 market symbols, e.g. 'NVDA, ETH' or ['NVDA', 'ETH']",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "minItems": 1,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 42
+                }
+              }
+            ]
+          },
+          "days": {
+            "description": "strategy-backtest: days of hourly prices to replay, 1 to 30 (default 30)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "capital": {
+            "description": "strategy-backtest: paper starting capital, 1000 to 1000000 (default 10000)",
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 1000000
+          },
+          "max_position_pct": {
+            "description": "strategy-backtest: largest share of capital in one market, 10 to 100 (default 33)",
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 100
+          },
+          "stop_loss_pct": {
+            "description": "strategy-backtest: stop loss in percent, 2 to 25 (default 8)",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 25
+          },
+          "venue": {
+            "description": "strategy-backtest: spot, or perps for markets ending in -PERP",
+            "type": "string",
+            "enum": [
+              "spot",
+              "perps"
+            ]
+          },
+          "compact": {
+            "description": "strategy-backtest: 'true' (default) short answer for agents, 'false' every trade",
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ]
+          },
+          "rules": {
+            "description": "strategy-backtest with strategy custom: the custom entry and exit rules as a JSON object",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "sigil_memory": {
+            "description": "optional Sigil pinned memory pointer, exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters. Spaces and line breaks around the pointer are removed first. Omitted, null or an empty string means no pointer; any other invalid value returns 400 bad_sigil_memory before anything is charged. It is saved on the receipt and is part of the receipt hash, so after a rollback you can list your receipts with the same pointer and see which jobs were already paid (a credit GPU rental has no anchored receipt, so it is saved on the rental record only). A quote keeps the pointer it was made with: repeating it when you pay is fine, leaving it out saves the quote's pointer, and a different one returns 400 sigil_memory_mismatch with nothing charged. TensorGrid does not contact Sigil and does not check the pointer with Sigil",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "quote_id": {
@@ -995,6 +1174,19 @@
           },
           "cursor": {
             "type": "string"
+          },
+          "sigil_memory": {
+            "description": "only your receipts saved with this Sigil pinned memory pointer (never other accounts), exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters. Omitted, null or an empty string means no pointer (no filter); any other invalid value returns 400 bad_sigil_memory. TensorGrid does not contact Sigil and does not check the pointer with Sigil",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1074,7 +1266,7 @@
             "maxLength": 5000
           },
           "image_url": {
-            "description": "https URL: image edit, upscale, background removal, image to video, image to 3D",
+            "description": "https URL: image edit, upscale, background removal, image to video, image to 3D. Leftover markdown or punctuation is stripped, and the link is checked before any payment. If it cannot be downloaded, is not an image, or is too large, the tool returns an error message and nothing is charged.",
             "type": "string",
             "format": "uri"
           },
@@ -1300,6 +1492,95 @@
               "instrumental"
             ]
           },
+          "strategy": {
+            "description": "strategy-backtest: momentum, mean_reversion, or custom with rules",
+            "type": "string",
+            "enum": [
+              "momentum",
+              "mean_reversion",
+              "custom"
+            ]
+          },
+          "markets": {
+            "description": "strategy-backtest: 1 to 3 market symbols, e.g. 'NVDA, ETH' or ['NVDA', 'ETH']",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "minItems": 1,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 42
+                }
+              }
+            ]
+          },
+          "days": {
+            "description": "strategy-backtest: days of hourly prices to replay, 1 to 30 (default 30)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "capital": {
+            "description": "strategy-backtest: paper starting capital, 1000 to 1000000 (default 10000)",
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 1000000
+          },
+          "max_position_pct": {
+            "description": "strategy-backtest: largest share of capital in one market, 10 to 100 (default 33)",
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 100
+          },
+          "stop_loss_pct": {
+            "description": "strategy-backtest: stop loss in percent, 2 to 25 (default 8)",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 25
+          },
+          "venue": {
+            "description": "strategy-backtest: spot, or perps for markets ending in -PERP",
+            "type": "string",
+            "enum": [
+              "spot",
+              "perps"
+            ]
+          },
+          "compact": {
+            "description": "strategy-backtest: 'true' (default) short answer for agents, 'false' every trade",
+            "type": "string",
+            "enum": [
+              "true",
+              "false"
+            ]
+          },
+          "rules": {
+            "description": "strategy-backtest with strategy custom: the custom entry and exit rules as a JSON object",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "sigil_memory": {
+            "description": "optional Sigil pinned memory pointer, exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters. Spaces and line breaks around the pointer are removed first. Omitted, null or an empty string means no pointer; any other invalid value returns 400 bad_sigil_memory before anything is charged. It is saved on the receipt and is part of the receipt hash, so after a rollback you can list your receipts with the same pointer and see which jobs were already paid (a credit GPU rental has no anchored receipt, so it is saved on the rental record only). A quote keeps the pointer it was made with: repeating it when you pay is fine, leaving it out saves the quote's pointer, and a different one returns 400 sigil_memory_mismatch with nothing charged. TensorGrid does not contact Sigil and does not check the pointer with Sigil",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "idempotency_key": {
             "description": "same key = same job, never charged twice",
             "type": "string",
@@ -1322,11 +1603,25 @@
     {
       "name": "list_my_jobs",
       "title": "My jobs",
-      "description": "Jobs and receipts paid by the API key's account (credits or x402), newest first. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
+      "description": "Jobs and receipts paid by the API key's account (credits or x402), newest first. Send sigil_memory to list only the jobs saved with that Sigil pinned memory pointer. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
-        "properties": {}
+        "properties": {
+          "sigil_memory": {
+            "description": "only your jobs saved with this Sigil pinned memory pointer (never other accounts), exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters. Omitted, null or an empty string means no pointer (no filter); any other invalid value returns 400 bad_sigil_memory. TensorGrid does not contact Sigil and does not check the pointer with Sigil",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "annotations": {
         "readOnlyHint": true,
@@ -1368,6 +1663,19 @@
             "type": "integer",
             "minimum": 5,
             "maximum": 240
+          },
+          "sigil_memory": {
+            "description": "optional Sigil pinned memory pointer, exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters. Spaces and line breaks around the pointer are removed first. Omitted, null or an empty string means no pointer; any other invalid value returns 400 bad_sigil_memory before anything is charged. A credit GPU rental has no anchored receipt: the pointer is saved on the rental record only and shown in get_gpu_rental, so it is not part of a receipt hash here. TensorGrid does not contact Sigil and does not check the pointer with Sigil",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1793,6 +2101,19 @@
               "number"
             ]
           },
+          "sigil_memory": {
+            "description": "optional Sigil pinned memory pointer, exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters. Spaces and line breaks around the pointer are removed first. Omitted, null or an empty string means no pointer; any other invalid value returns 400 bad_sigil_memory before anything is charged. It is saved on the receipt and is part of the receipt hash, so after a rollback you can list your receipts with the same pointer and see which jobs were already paid (a credit GPU rental has no anchored receipt, so it is saved on the rental record only). A quote keeps the pointer it was made with: repeating it when you pay is fine, leaving it out saves the quote's pointer, and a different one returns 400 sigil_memory_mismatch with nothing charged. TensorGrid does not contact Sigil and does not check the pointer with Sigil",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "dry_run": {
             "description": "true: free preview of the canonical circuit and circuit_hash, nothing is run or paid",
             "type": "boolean"
@@ -2068,6 +2389,19 @@
             "type": "integer",
             "minimum": 32,
             "maximum": 1024
+          },
+          "sigil_memory": {
+            "description": "optional Sigil pinned memory pointer, exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters. Spaces and line breaks around the pointer are removed first. Omitted, null or an empty string means no pointer; any other invalid value returns 400 bad_sigil_memory before anything is charged. It is saved on the receipt and is part of the receipt hash, so after a rollback you can list your receipts with the same pointer and see which jobs were already paid (a credit GPU rental has no anchored receipt, so it is saved on the rental record only). A quote keeps the pointer it was made with: repeating it when you pay is fine, leaving it out saves the quote's pointer, and a different one returns 400 sigil_memory_mismatch with nothing charged. TensorGrid does not contact Sigil and does not check the pointer with Sigil",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pay_with": {
             "description": "x402 (default when payer is set) or credits (API key on the MCP connection)",
@@ -2467,6 +2801,19 @@
             "type": "string",
             "maxLength": 255
           },
+          "sigil_memory": {
+            "description": "optional Sigil pinned memory pointer, exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters. Spaces and line breaks around the pointer are removed first. Omitted, null or an empty string means no pointer; any other invalid value returns 400 bad_sigil_memory before anything is charged. It is saved on the receipt and is part of the receipt hash, so after a rollback you can list your receipts with the same pointer and see which jobs were already paid (a credit GPU rental has no anchored receipt, so it is saved on the rental record only). A quote keeps the pointer it was made with: repeating it when you pay is fine, leaving it out saves the quote's pointer, and a different one returns 400 sigil_memory_mismatch with nothing charged. TensorGrid does not contact Sigil and does not check the pointer with Sigil",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "payment": {
             "type": "object",
             "properties": {
@@ -2535,5 +2882,5 @@
       }
     }
   ],
-  "version": "0.19.1"
+  "version": "0.19.11"
 }

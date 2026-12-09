@@ -30,7 +30,7 @@ Pick winners, shuffle a reveal order, roll dice or flip coins for raffles, givea
 |---|---|---|---|
 | POST | `/api/v1/random/quote` | Normalized request, `request_hash`, exact price per backend | none |
 | POST | `/api/v1/random/draw` | Run a draw. `backend`: `hardware` or `simulator`. x402 with `payer` (402 first, then `X-PAYMENT`), or credits with an API key | payer's wallet or credits |
-| GET | `/api/v1/random/draws/{leaf}` | Public verify view by receipt hash: request, every bit, mapping, outcome, recomputation, device, IBM job id, anchor. No wallet, no job id | none |
+| GET | `/api/v1/random/draws/{leaf}` | Public verify view by receipt hash: request, every bit, mapping, outcome, recomputation, device, IBM job id, anchor, and the Sigil memory pointer when the draw was paid with one (then `sigil_memory` is listed in `receipt.fields_committed`). No wallet, no job id | none |
 
 ```bash
 curl -X POST https://api.tensorgrid.run/api/v1/random/quote \
@@ -72,7 +72,7 @@ The receipt leaf of a draw adds `draw: { v, request_hash, bits_hash, seed, outco
 
 ### What it proves
 
-The verify page proves that the outcome follows from the published request and the bits shown, by the published mapping, and that the receipt committing to them was anchored after the run. It does not by itself prove which device produced the bits: the IBM device name and IBM job id are recorded for that. Every paid draw gets its own receipt, so a host should publish the request hash before the draw and the verify link of the one draw that counts. This is not certified randomness.
+Both draw routes take the optional `sigil_memory` described in [api-reference.md](api-reference.md#sigil-pinned-memory-on-a-receipt); the pointer is on the receipt and on the verify page. The verify page proves that the outcome follows from the published request and the bits shown, by the published mapping, and that the receipt committing to them was anchored after the run. It does not by itself prove which device produced the bits: the IBM device name and IBM job id are recorded for that. Every paid draw gets its own receipt, so a host should publish the request hash before the draw and the verify link of the one draw that counts. This is not certified randomness.
 
 ### Onchain apps
 
@@ -120,6 +120,8 @@ The GPU price in the answer follows the live offers, so it changes. The answer l
   ]
 }
 ```
+
+Optional market data jobs (0.19.11): `strategy-backtest` and `market-scan` are opt-in only. The router never picks them on its own, and a category alone never selects them. They are candidates only when the caller lists the model id in `job.models`, for example `{ "job": { "type": "model", "models": ["market-scan"] } }`. While the provider is unavailable the candidate is `eligible: false` with a reason (same lazy, cached check as a quote).
 
 ## MCP tools
 

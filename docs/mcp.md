@@ -17,7 +17,7 @@ TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) ser
 | Endpoint | `https://mcp.tensorgrid.run/mcp` | `npx -y tensorgrid-mcp` |
 | Transport | Streamable HTTP, stateless | stdio |
 | Install | None | `npx -y tensorgrid-mcp` ([npm](https://www.npmjs.com/package/tensorgrid-mcp), Node.js 20 or newer), or a checkout of this repository |
-| Status | **Live**, version 0.19.1 | **Live** on npm, version 0.18.9 |
+| Status | **Live**, version 0.19.11 | **Live** on npm, version 0.19.11 |
 
 The same package is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp); all three run the same server. These three names are the only npm packages TensorGrid publishes.
 
@@ -95,12 +95,12 @@ To use a local image, upload it first with `POST /api/v1/uploads` (API key, mult
 | `get_quote_status` | One quote's status and checks | `quote_id` | none |
 | `check_spend_policy` | The payer's spend rules, and whether an amount fits when known | `payer` | none |
 | `commit_quote` | Spend cap check. Returns what to pay | `quote_id` | checks the cap; counts only once paid |
-| `pay_and_run` | x402 in two calls: get the 402 requirements, then send the wallet's payment proof | none | the user's wallet pays |
+| `pay_and_run` | x402 in two calls: get the 402 requirements (the price alone if you name no payer), then send the wallet's payment proof | none | the user's wallet pays |
 | `submit_payment` | Send an EIP-3009 signature (`authorization` and `signature`) for a committed quote and run the job. A plain transfer `tx_hash` is not accepted | none | the user's wallet pays |
 | `verify_payment` | Check an EIP-3009 signature against a quote without moving money | `authorization`, `signature` | none |
 | `get_job` | Job status, steps and output of one of your runs | `job_id` (plus `exp`, `sig` from the run's signed `links.job_url` without an API key) | API key or signed link |
 | `get_receipt` | Receipt fields, recomputed keccak256 leaf, and anchor | `job_id` (plus `exp`, `sig` without an API key) | API key or signed link |
-| `list_receipts` | Your own receipts, newest first (receipts are private) | none | API key |
+| `list_receipts` | Your own receipts, newest first (receipts are private). Optional `sigil_memory` keeps only receipts saved with that Sigil pointer | none | API key |
 | `check_token_holder` | Token balance and cashback tier (0 to 3) of any wallet on Robinhood Chain (read only) | `address` | none |
 | `get_credit_balance` | Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals, and the wallet's holder tier | none | API key |
 | `run_with_credits` | Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). A failed run is not charged | `model` | API key (spends credits) |
@@ -142,6 +142,10 @@ Read-only tools carry the MCP `readOnlyHint` annotation, so clients can auto-app
 5. Have the **user's wallet** sign `typed_data` (EIP-3009, scheme `exact`). Do not send a plain USDG transfer: the hosted service does not accept a transfer `tx_hash` as payment for a run. Without a signing wallet, use credits (`run_with_credits`). The MCP server never sees a private key.
 6. `pay_and_run` (step 2) or `submit_payment` with the proof and an `idempotency_key`. Reuse the same key on retries so a retry never makes a second job.
 7. `get_receipt` and show the result.
+
+Optional: if your agent pins its memory in Sigil (`pin_memory`), pass the pointer as `sigil_memory` to `get_quote`, `pay_and_run`, `run_with_credits`, `run_quantum_circuit`, `random_draw`, `route_job` or `rent_gpu_with_credits`. It must be exactly what `pin_memory` returns: `sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>` (host: lowercase hostname, IPv4 address or bracketed IPv6 address, with an optional port 1 to 65535, folder 8 to 64 characters of `A-Z a-z 0-9 _ -`, version digits only without leading zeros, at most 300 characters). Spaces and line breaks around the pointer are removed first. Omitted, `null` or an empty string means no pointer. Any other invalid value is refused before anything is charged. The tool schema has the same `pattern` and `maxLength`, so MCP clients reject a bad pointer before calling the API: the client answers with its own schema error (JSON-RPC `-32602`) and no request reaches TensorGrid. A pointer that gets past the schema, or is sent over HTTP, gets `400 bad_sigil_memory` from the API. It is saved on the receipt and included in the receipt hash. A quote keeps the pointer it was made with: in the two-step tools you may repeat it on the paid step, leaving it out keeps the quote's pointer, and a different one returns `400 sigil_memory_mismatch` with nothing charged. A GPU rental paid from credits has no anchored receipt, so its pointer is saved on the rental record only. After a rollback, `list_receipts` with the same `sigil_memory` (or `list_my_jobs`) shows which jobs were already paid. TensorGrid does not contact Sigil.
+
+- Optional market data jobs (0.19.11, live on the hosted API; off by default when self-hosting): name `strategy-backtest` or `market-scan` as the model in get_quote, pay_and_run or run_with_credits. Inputs for a backtest: `strategy`, `markets` (1 to 3), optional `days`, `capital`, `max_position_pct`, `stop_loss_pct`, `venue`, `compact`, `rules`. A scan needs no inputs. Opt-in only: quote_route and route_job never pick them unless `job.models` lists the id. Computed by an outside market data provider (Zolva). No new tools (29 on the hosted server, 27 in the npm package).
 
 The same rules, written for agents, are served at [`/skill.md`](https://api.tensorgrid.run/skill.md).
 

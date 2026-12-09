@@ -2,6 +2,96 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.19.11] - 2026-12-09
+
+- Added: two optional market data jobs, `strategy-backtest` and `market-scan`, in a new category "Market data (optional)". A strategy backtest replays momentum, mean reversion or your own rules on 1 to 3 markets over the last 1 to 30 days of hourly prices and compares it with simply holding. A market scan lists the markets the provider tracks at the latest hourly close with price, 1 hour and 24 hour change, 48 hour z-score, 14 hour RSI and trend. Both are computed by an outside market data provider (Zolva). Paper results on past prices, not investment advice.
+- Price: no margin. 0.03 USDG per backtest and 0.02 USDG per scan, the same as the provider's price per call. You pay TensorGrid in USDG (x402 or credits); TensorGrid then pays the provider over x402 from its own payer wallet.
+- Opt-in only: these jobs run only when you name `strategy-backtest` or `market-scan`. They are never a default and never preselected. The router and auto mode never pick them unless the caller lists the model id in `job.models`.
+- Isolated and off by default: switched on only with `TENSORGRID_PARTNER_JOBS=1`. While off they are not listed and answer `unknown_model`. Nothing contacts the provider at startup or on page load. Before you pay, TensorGrid checks the provider with a short timeout; if it is down, slow, closed, changed its price or our payer wallet is low, the job is refused with `503 partner_job_unavailable` and nothing is charged. If the provider fails, times out or returns an unreadable answer after you paid, the payment is refunded automatically to your TensorGrid credits.
+- Receipt: a finished optional job adds a `partner` block to the receipt (`provider`, `job`, `provider_payment_tx`, `result_hash`) before the optional `sigil_memory`. `result_hash` is the keccak256 of the provider's JSON answer exactly as received. Receipts of other jobs are unchanged.
+- No new MCP tools (29 on the hosted server, 27 in the npm package), no new routes. While the jobs are on, the existing run tools accept the new optional inputs `strategy`, `markets`, `days`, `capital`, `max_position_pct`, `stop_loss_pct`, `venue`, `compact` and `rules`.
+- Catalog: the two jobs are not part of the default model list, its `total` or the "All" count (core stays 27 models in 9 categories). They are returned only for `GET /api/v1/models?category=market-data` and show in the app as a separate "Market data (optional)" group. `margin_bps` is 0 for both jobs in quotes and price previews, and `/.well-known/x402` describes them as the provider's price with no margin.
+- Flag off means no trace: the landing, FAQ, developers page, docs, changelog, llms.txt, skill.md, OpenAPI (enums, fields, errors), `/.well-known/x402`, MCP `list_models` and the MCP tool inputs do not mention the jobs. With the flag on they are filled in at request time.
+- Inputs: `markets` may be a comma separated string or a list of 1 to 3 symbols. An unknown market, or one that does not match the venue, is refused before payment with `400 bad_partner_input` and `field` `markets` (checked against the provider's free market list, read lazily and cached; if the list is unavailable the provider's own check still runs). The provider's own error text and URLs are never passed through.
+- Availability: `route/quote`, `quote_route` and `/api/v1/price` use the same lazy, cached provider check as a quote: while the provider is unavailable the job is `eligible: false` (price preview: 503 `partner_job_unavailable`).
+- The receipt `partner.job` is the model id (`strategy-backtest` or `market-scan`). `sigil_memory` stays the last receipt key.
+- npm: `tensorgrid-mcp`, `tensorgrid` and `@tensorgrid/mcp` 0.19.11 carry the 0.19.2 to 0.19.11 tool text, the optional `sigil_memory` inputs and, when the API has the market data jobs switched on, their optional inputs.
+
+## [0.19.10] - 2026-12-09
+
+- Added: an optional `sigil_memory` field on paid runs and GPU rentals. An agent that pins its memory in Sigil (the `pin_memory` tool) can pass exactly the pointer it gets back: `sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>` (host: lowercase hostname, IPv4 address or bracketed IPv6 address, with an optional port 1 to 65535, folder 8 to 64 characters of `A-Z a-z 0-9 _ -`, version digits only without leading zeros, at most 300 characters). It is saved on the job, shown on the receipt and in the app as Sigil memory, and included in the receipt hash. It works on the quote, commit, x402, jobs, credit run, image generation, random draw, route and GPU rental calls, and as an optional argument on the MCP tools `get_quote`, `pay_and_run`, `run_with_credits`, `run_quantum_circuit`, `random_draw`, `route_job` and `rent_gpu_with_credits` (their schemas carry the same `pattern` and `maxLength`).
+- Added: your own receipts can be looked up by that pointer: `GET /api/v1/receipts?sigil_memory=<pointer>` (also `GET /api/v1/account/jobs` and `GET /api/v1/account/gpu/rentals`, and `list_receipts` and `list_my_jobs` in MCP). After a rollback, an agent can see which jobs were already paid. These lookups need the owner's session or API key and show only that owner's jobs. There is no public lookup. The answer to the receipts lookup also has `already_paid`, and a lookup with no match says "No receipts match this Sigil memory pointer."
+- Added: the public proof of a random draw (`GET /api/v1/random/draws/{leaf}` and the draw page) shows the pointer when there is one, and `receipt.fields_committed` lists `sigil_memory`. No wallet is shown.
+- Changed: the pointer is checked on every request that can carry it (quote, commit, the paid retry, credit runs and rentals), before the payment header is read and before anything is charged. Spaces and line breaks around the pointer are removed first. Omitted, `null` or an empty string means no pointer; any other invalid value is `400 bad_sigil_memory` (with `field` and the rules in `message`), even with a bad payment header or while GPU rental is not open. A quote keeps the pointer it was made with: repeating it when you commit or pay is fine, leaving it out saves the quote's pointer, and a different one (or one added to a quote made without) is `400 sigil_memory_mismatch` with nothing charged.
+- Changed: TensorGrid only stores and shows the string. It does not contact Sigil, does not check the pointer with Sigil and does not need Sigil to be online.
+- Unchanged: a receipt for a job sent without `sigil_memory` has exactly the same fields and the same hash as before. Free samples and free trial runs have no receipt and ignore the field. A GPU rental paid from credits has no anchored receipt, so its pointer is saved on the rental record only.
+- No new MCP tools (29 on the hosted server, 27 in the npm package), no new routes. Prices unchanged.
+
+## [0.19.9] - 2026-12-07
+
+- Fixed: if a gift link is not available, the page says so and does not show "Sign in to claim your gift" or a Sign in button. A gift that can still be claimed is unchanged.
+- Fixed: the browser title on an invite link matches the page: Checking this invite, You are invited, or Invite not valid.
+- Changed: `/build.json` reports the git commit written at deploy (`public/build-commit`), so it matches the release that is live. When that file is not present, it still uses a hash of the app page.
+- Prices unchanged.
+
+## [0.19.8] - 2026-12-07
+
+- Added: when an invite link is not valid, the page offers a Join without invite button. It opens the usual sign-in flow and does not keep or use the bad invite code. A valid invite is unchanged.
+- Prices unchanged.
+
+## [0.19.7] - 2026-12-07
+
+- Fixed: a gift link on the app host (`/gift/{token}`) now serves the app page with HTTP 200, the same as an invite link, even when the token is short or unused. Before, a token that was not exactly 22 characters returned HTTP 404 (JSON for curl and other non-browser clients, or the app page with a 404 status for browsers). The page still shows whether the gift can be claimed.
+- Fixed: an invite link with capital letters (`/invite/ABCD2345`) now opens the app page. The invite API already treated codes as case-insensitive.
+- Fixed: the invite page calls `GET /api/v1/invite/{code}` when it loads and, if the code is not valid, shows that before any sign-in prompt. Signing in with a new wallet starts the 7-day join window, so a bad link must not ask for a wallet first.
+- Prices unchanged.
+
+## [0.19.6] - 2026-12-07
+
+- Fixed: a field that was only ever null in test samples is no longer typed as only null. The generator takes the shape the code returns (or a real object sample from another route): `anchor_check` (`verified`, `input_matches`, `sender`, `block`, `error`), `newest_anchor` (`tx_hash`, `explorer_url`, `at`), GPU rental `meter` / `refund` / `connect`, and `steps[].relayer` (a string). The OpenAPI document itself is not mined for field types. A test fails if any field is typed only as null, and it checks hosted-shape samples. After deploy, a read-only live GET pass on public routes is run against the live spec (`TG_LIVE_VALIDATE=1`).
+- Added: `GET /api/v1/receipts/verify/{leaf}` and `GET /api/v1/random/draws/{leaf}` document `400 bad_leaf`. Every documented route lists `405` (wrong method). Every documented POST, PUT or PATCH lists `413` (body too large). These use the shared Error schema; the MCP endpoint keeps its JSON-RPC error shape.
+- Changed: replaying a signed payment returns `402 nonce_already_used` for both x402 v1 and v2, including a v1 retry that still has the same `quote_token`. The x402 HTTP spec (coinbase/x402, `specs/transports-v1/http.md` and `transports-v2/http.md` at commit 0e6e8c5) maps Payment Failed to 402. Before, that v1 retry could return `409 quote_already_used`. A reused transfer proof stays `409 payment_already_used`.
+- Prices unchanged.
+
+## [0.19.5] - 2026-12-07
+
+- Fixed: OpenAPI field types taken from real answers now keep every type seen, and a field that is null in any sample (or left out of some answers) is nullable with that type when a type was seen. That covered test/hosted flips such as receipt explorer URLs, output and step labels, and draw indexes. Fields that were only null in tests, with no non-null sample, were still typed as only null (for example `anchor_check` and `newest_anchor`); 0.19.6 fixes those.
+- Added: a test calls every documented route and checks the JSON against the served spec, including the hosted shape of job answers. 114 of 114 operations are checked.
+- Prices unchanged.
+
+## [0.19.4] - 2026-12-07
+
+- Fixed: the pricing calculator says what it did when it puts a value back in range, for example "Jobs: 999999999 is outside the range, so it was set to 100,000. Allowed: 1 to 100,000." The note goes away on the next edit.
+- Fixed: OpenAPI success answers on the legacy and alias routes (`/api/jobs`, `/api/jobs/{job_id}`, `/api/x402/inference/{model}`, `/api/v1/generate`), and on receipts, random draws, auto-route runs, GPU stop, free sample and QGrid trial status, now list their fields. Before, a generator rule turned any field named `job_*` into an open object. File downloads (outputs, uploads) name their content type.
+- Fixed: `POST /api/v1/quantum/preview` for a flip or Bell circuit shows only the inputs it uses (`preset`, `shots`, and the options when sent). It no longer echoes unused defaults such as `marked`, `secret` and `oracle`.
+- Prices unchanged.
+
+## [0.19.3] - 2026-12-07
+
+- Fixed: an x402 call whose body could not run (for example `{}` with no prompt) now answers `400` with the input error and the `field`, before any price or payment, with or without a payment header. Before, it answered `402` priced at the model example. The no-payer price probe from 0.19.2 still works for a body that can run; `extra.assumed_inputs` is gone from the 402. Applies to `/api/v1/x402/{model}` and `/api/v1/images/generations`.
+- Fixed: a payment header that is read but has an empty part gets its own `400`: `payment_accepted_missing` (x402 v2 with an empty `accepted`), `payment_payload_missing` (empty `payload`) or `signature_required`. Before, these could show `transfer_proof_not_accepted`. `bad_x_payment` names the header that could not be read.
+- Fixed: a known API route called with the wrong HTTP method answers `405 method_not_allowed` with an `Allow` header, not `404`.
+- Fixed: `Idempotency-Key` on `POST /api/v1/account/runs` and `POST /api/v1/account/qgrid-trial` belongs to the wallet, so the same key replays the first answer after signing in again or from an API key of the same wallet (one run, one charge). Before, a new sign-in session could run and charge the same key a second time. Another wallet with the same key still gets its own run.
+- Fixed: a request body over the edge limit gets a JSON `413 body_too_large` answer, and edge error pages no longer show the web server version.
+- Fixed: `POST /api/v1/quantum/preview` works without `model` (defaults to `qgrid-qpu`), and llms.txt shows a working body.
+- Fixed: OpenAPI success answers have real schemas (taken from real answers), error answers no longer say "OK", and every route that needs sign-in lists `401`.
+- Fixed: each host has its own sitemap with only its own URLs (website, app and docs); robots.txt on the app and docs hosts points at their own sitemap.
+- Fixed: MCP credit tools called without an API key say how to add one. This is live on the hosted server (`https://mcp.tensorgrid.run/mcp`: add the `Authorization: Bearer tgk_...` header). The local stdio package on npm is still 0.18.9 and keeps its old message; the stdio fix (`TENSORGRID_API_KEY`) ships with the next npm publish.
+- Fixed: the developers page shows 29 MCP tools; llms.txt and the docs say the npm package has 27 of them for now (`check_token_holder` and `keepalive_gpu_rental` are on the hosted server only).
+- Fixed: the pricing calculator shows the USDG price with the margin in its basis line (wraps on phones), and an out-of-range input shows a message instead of being changed silently.
+- Fixed: the draw verify box shows its own message for a bad receipt id (no browser tooltip), clears it as you type, and hides an old result. On phones the receipt box is full height again.
+- Fixed: on the app's GPU list, the price cap check uses our whole-machine price per hour (the same number the server checks), and the row price comes from an offer you can rent when there is one. A GPU type with no rentable offer says "per GPU, not rentable".
+- Fixed: the Compare page and other model lists render as soon as the catalog loads (or show the error) instead of waiting for a timed check. GPU price and offer lookups have timeouts and reuse one request at a time, so a slow provider no longer holds a page.
+- Fixed: the models search on small screens no longer leaves an empty gap.
+- Prices unchanged.
+
+## [0.19.2] - 2026-12-07
+
+- Changed: an unpaid call to an x402 route that names no payer now answers `402` with the price (`payTo`, `asset`, `network`, `maxAmountRequired`), not `400 payer_required`. The answer has `extra.quote: "per_payer"` and no quote id; inputs left out are priced at the model's example and listed in `extra.assumed_inputs`. Name `payer` (body or `X-Payer`) for a quote bound to that wallet, or sign and retry the same request: the signer in the authorization becomes the payer and the price is worked out again from the same body. A payer that is sent but is not a wallet address is still `400 payer_required`, and inputs that are sent are still checked. Applies to `/api/v1/x402/{model}`, `/api/v1/images/generations`, `/api/v1/random/draw`, `/api/v1/route/run` and `/api/v1/gpu/rentals`.
+- Added: x402 v2 next to v1 on the same routes. Every 402 now has the v1 JSON body (`x402Version: 1`, `error: "X-PAYMENT header is required"`, `accepts[]` as in the v1 spec) and the v2 `PAYMENT-REQUIRED` header (base64 JSON, `x402Version: 2`, `resource`, `accepts[]` with `amount` and the CAIP-2 network `eip155:4663`). Pay with `X-PAYMENT` (v1) or `PAYMENT-SIGNATURE` (v2); the success answer carries the matching `X-PAYMENT-RESPONSE` or `PAYMENT-RESPONSE`. A v2 payment can leave the quote to the server: the quote id and token are read from `accepted.extra` when the client echoes it.
+- Note: x402 v1 has no network name for Robinhood Chain (chain 4663), and the v1 reference clients only know a fixed list of names, so the v1 body keeps the CAIP-2 id `eip155:4663`. v2 clients read the header and use CAIP-2 as is.
+- Prices unchanged. `/.well-known/x402` lists `x402Versions: [1, 2]` and the header names. OpenAPI, llms.txt, skill.md, the docs and the MCP tool text describe both versions. MCP `pay_and_run` step 1 works without a payer (price only).
+
 ## [0.19.1] - 2026-12-07
 
 - Image and media URLs are cleaned before use: leftover markdown and punctuation (for example a trailing `**` from a pasted link) is stripped, then the link is checked (reachable, the right kind of file, within size limits) before any hold or payment. A dead or wrong link returns 400 (`input_url_unreachable`, `input_url_bad_type`, or `input_url_too_large`) with a plain message, and nothing is charged.

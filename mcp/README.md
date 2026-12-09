@@ -68,7 +68,7 @@ To use a local image with `run_with_credits` or `get_quote`, upload it first wit
 | `get_quote_status` | One quote's status and checks | none |
 | `check_spend_policy` | Payer's spend rules, and whether an amount fits where known | none |
 | `commit_quote` | Payment guard (spend cap) check. Returns what to pay | checks the cap; counts only once paid |
-| `pay_and_run` | x402 in two calls: get the 402 requirements, then send the wallet's payment proof | the user's wallet pays |
+| `pay_and_run` | x402 in two calls: get the 402 requirements (the price alone if you name no payer), then send the wallet's payment proof | the user's wallet pays |
 | `submit_payment` | Send an EIP-3009 signature (`authorization` and `signature`) for a committed quote, run the job. A plain `tx_hash` is not accepted | the user's wallet pays |
 | `verify_payment` | Check a EIP-3009 signature against a quote without moving money | none |
 | `get_job` | Job status, steps and output (API key, or the signed `exp` and `sig` from the run's job link) | API key or signed link |
@@ -79,7 +79,7 @@ To use a local image with `run_with_credits` or `get_quote`, upload it first wit
 | `rent_gpu_with_credits` | Start a GPU from `list_gpu_offers`, paid per second from credits. A GPU that fails to start is refunded in full | API key (spends credits) |
 | `get_gpu_rental` | State, SSH and Jupyter details and live meter of one rental (credits or x402) | API key |
 | `stop_gpu_rental` | Stop a rental now: used seconds are charged, the rest goes back to the balance | API key |
-| `list_receipts` | Your own receipts, newest first (receipts are private) | API key |
+| `list_receipts` | Your own receipts, newest first (receipts are private). Optional `sigil_memory` keeps only receipts saved with that Sigil pointer | API key |
 | `list_quantum_presets` | QGrid tools and presets with prices and limits, for IBM Quantum hardware | none |
 | `run_quantum_circuit` | Run a QGrid preset or OpenQASM 2 circuit on IBM Quantum hardware (queued job, poll `get_job`; no free trial on hardware), or preview it for free with `dry_run` | the user's wallet (x402) or API key |
 | `quote_random_draw` | Free price and request hash for a random draw (pick, shuffle, dice, coin) | none |
@@ -98,6 +98,8 @@ Prompts: `generate_image_paid` (asks the user before committing or paying), `com
 - Never ask for a private key or seed phrase. The user's wallet signs.
 - Pass `idempotency_key` on `pay_and_run` (step 2) and `submit_payment`, and reuse it on retries, so a retry never makes a second job.
 - If `get_service_status` says paid runs (`output`) are not `operational`, tell the user and stop.
+- Optional `sigil_memory` (get_quote, pay_and_run, run_with_credits, run_quantum_circuit, random_draw, route_job, rent_gpu_with_credits; lookups in list_receipts and list_my_jobs): exactly the pointer Sigil's `pin_memory` returns, `sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>` (host: lowercase hostname, IPv4 address or bracketed IPv6 address, with an optional port 1 to 65535; folder 8 to 64 characters of `A-Z a-z 0-9 _ -`, version digits only without leading zeros, at most 300 characters). Spaces and line breaks around the pointer are removed first. Omitted, `null` or an empty string means no pointer; any other invalid value is refused before anything is charged (`400 bad_sigil_memory`). A quote keeps the pointer it was made with: repeating it on the paid step is fine, leaving it out on pay keeps the quote's pointer, and a different one returns `400 sigil_memory_mismatch` and nothing is charged. A credit GPU rental has no anchored receipt, so its pointer is saved on the rental record only. TensorGrid does not contact Sigil.
+- Optional market data jobs (0.19.11, live on the hosted API; off by default when self-hosting): name `strategy-backtest` or `market-scan` as the model in get_quote, pay_and_run or run_with_credits. Inputs for a backtest: `strategy`, `markets` (1 to 3), optional `days`, `capital`, `max_position_pct`, `stop_loss_pct`, `venue`, `compact`, `rules`. A scan needs no inputs. Opt-in only: quote_route and route_job never pick them unless `job.models` lists the id. Computed by an outside market data provider (Zolva). No new tools (29 on the hosted server, 27 in the npm package).
 
 ## Status
 

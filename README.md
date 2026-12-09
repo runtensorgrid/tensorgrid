@@ -96,7 +96,9 @@ Every example in TypeScript, curl and Python is listed in [`examples/`](https://
 
 1. `POST /api/v1/x402/{model}` with your wallet address answers `402 Payment Required` with the price in USDG, who to pay and a quote that expires.
 2. Your wallet signs an EIP-3009 authorization (`exact`) and our relayer pays the gas, or you pay from prepaid credits with an API key. A plain USDG transfer tx hash is not accepted as payment for a run (`transfer_proof_not_accepted`); transfers are used only to add credits.
-3. Send the same request again with the `X-PAYMENT` header. TensorGrid checks the payment on chain, runs the job once and returns the output with a receipt.
+3. Send the same request again with the `X-PAYMENT` header (x402 v1) or the `PAYMENT-SIGNATURE` header (x402 v2). TensorGrid checks the payment on chain, runs the job once and returns the output with a receipt.
+
+Every 402 has the v1 JSON body and the v2 `PAYMENT-REQUIRED` header (CAIP-2 `eip155:4663`; v1 has no name for chain 4663, so its body uses the CAIP-2 id). A call that names no payer gets the price only; a standard client can sign and resend the same request and the signer becomes the payer.
 
 The payment examples read **your own wallet key** from the `PRIVATE_KEY` environment variable. It stays on your machine, is used only to sign, and is never printed or sent to TensorGrid. Use a wallet that holds only what you want to spend. The full flow is in the [x402 guide](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/x402.md).
 
@@ -115,7 +117,7 @@ Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.19.1:
+`GET /api/v1/status` always shows the current state. As of version 0.19.11:
 
 | Part | State |
 |---|---|
@@ -138,7 +140,9 @@ Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob
 | GPU rental (from credits or x402, billed per second; unused time refunded to credits) | Operational |
 | Refunds to credits when a paid run fails, or when a paid GPU never becomes ready | Operational |
 | Plain USDG transfer hash as payment for a run (`transfer_proof_not_accepted`) | Not accepted (use `exact` or credits; a transfer adds credits) |
-| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.18.9 (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
+| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.19.11, 27 tools (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
+| Optional Sigil pinned memory pointer (`sigil_memory`) saved on the receipt and part of its hash, with lookup of your own receipts by pointer | Operational |
+| Optional market data jobs, opt-in only: `strategy-backtest` (0.03 USDG) and `market-scan` (0.02 USDG), computed by an outside market data provider at its price with no margin | Operational |
 | Image and audio upload (`POST /api/v1/uploads`), used as `image_url` or `audio_url`; files deleted after 24 hours | Operational |
 | Web app ([app.tensorgrid.run](https://app.tensorgrid.run)) | Operational |
 
