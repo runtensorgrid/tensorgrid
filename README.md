@@ -122,7 +122,7 @@ Details: [Accounts and credits](https://github.com/runtensorgrid/tensorgrid/blob
 | Part | State |
 |---|---|
 | GPU price ranges across clouds (weekly market price data, CC BY 4.0) | Operational |
-| Live on-demand GPU offers, with our rate (cloud price plus 10%) | Operational |
+| Live on-demand GPU offers, with our rate (cloud price plus 10%), VRAM, chip generation and compute class (a vendor spec rating, not a benchmark) | Operational |
 | Model catalog, price previews and quotes | Operational |
 | Spend cap checked before any payment | Operational |
 | x402 payment requirements and EIP-3009 signature check | Operational |

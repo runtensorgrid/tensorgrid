@@ -15,7 +15,7 @@ TensorGrid gives you multi-cloud GPU prices and pay-per-output AI. Payment is US
 ## GPU prices (read only)
 
 - `GET /api/v1/gpus?q=h100&sort=min` (MCP: `list_gpu_prices`): price range per GPU type across providers, from the weekly market price data (CC BY 4.0). Credit the source when you show it.
-- `GET /api/v1/gpu/offers` (MCP: `list_gpu_offers`): live on-demand offers. Offer to rent one only when `gpu_launch` is operational in `GET /api/v1/status` (MCP: `get_service_status`).
+- `GET /api/v1/gpu/offers` (MCP: `list_gpu_offers`): live on-demand offers. Each has `vram_gb` (as the cloud lists it), `generation` and `compute_class` (`Entry`, `Mid`, `High`, `Top` or `Not rated`, by `spec_tflops_bf16`, the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU). It is a spec rating, not a benchmark: say "up to" and do not use it alone to rank real speed. Offer to rent one only when `gpu_launch` is operational in `GET /api/v1/status` (MCP: `get_service_status`).
 - `GET /api/v1/gpu/summary`: the GPU counts, from one place. `market.gpu_types_tracked` is the GPU types in the weekly market data; `live.gpu_types` is the GPU types with live offers now and `live.gpu_types_rentable` how many are under the rental price cap. Quote these numbers with their label and never mix them.
 
 ## Pick a model

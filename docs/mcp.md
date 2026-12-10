@@ -89,7 +89,7 @@ To use a local image, upload it first with `POST /api/v1/uploads` (API key, mult
 |---|---|---|---|
 | `get_service_status` | State of every component right now. Call it first | none | none |
 | `list_gpu_prices` | GPU price ranges across clouds (weekly market price data, CC BY 4.0), paged | none | none |
-| `list_gpu_offers` | Live on-demand offers, filter by GPU and max hourly price. Listing only | none | none |
+| `list_gpu_offers` | Live on-demand offers, filter by GPU and max hourly price. Each offer has VRAM, chip generation and compute class (a vendor spec rating, not a benchmark). Listing only | none | none |
 | `list_models` | Model catalog with inputs and USDG prices, optional `category` | none | none |
 | `get_quote` | Price and policy check for one output. Pass the model's inputs | `payer` | none, no cap effect |
 | `get_quote_status` | One quote's status and checks | `quote_id` | none |

@@ -319,6 +319,14 @@
                     },
                     "summary": {
                       "$ref": "#/components/schemas/GpuLiveSummary"
+                    },
+                    "compute_class_note": {
+                      "type": "string",
+                      "description": "What compute_class means and what it does not"
+                    },
+                    "gpu_specs": {
+                      "type": "object",
+                      "description": "Spec sheet for every known GPU type, keyed by the raw GPU type: generation, compute_class, spec_tflops_bf16, spec_approx, spec_vram_gb (vendor spec VRAM per GPU) and spec_source. A GPU page uses it when that GPU has no live offer right now."
                     }
                   }
                 }
@@ -13692,6 +13700,12 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "compute_class_note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "fetched_at": {
                       "type": [
                         "string",
@@ -13747,6 +13761,15 @@
                           "cloud": {
                             "type": "string"
                           },
+                          "compute_class": {
+                            "type": "string"
+                          },
+                          "generation": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "gpu": {
                             "type": "string"
                           },
@@ -13788,6 +13811,21 @@
                           },
                           "rentable": {
                             "type": "boolean"
+                          },
+                          "spec_approx": {
+                            "type": "boolean"
+                          },
+                          "spec_source": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "spec_tflops_bf16": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "vram_gb": {
                             "type": "integer"
@@ -22247,6 +22285,49 @@
           },
           "num_gpus": {
             "type": "integer"
+          },
+          "vram_gb": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "VRAM per GPU as reported by the cloud"
+          },
+          "generation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Chip generation from our spec table, e.g. Ampere, Ada, Hopper, Blackwell; null when the GPU type is not in the table"
+          },
+          "compute_class": {
+            "type": "string",
+            "enum": [
+              "Entry",
+              "Mid",
+              "High",
+              "Top",
+              "Not rated"
+            ],
+            "description": "Groups GPUs by the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU: Entry under 100, Mid 100 to 249, High 250 to 699, Top 700 and up. A spec rating, not a benchmark. Not rated when no verified vendor figure is in the table"
+          },
+          "spec_tflops_bf16": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Vendor peak dense BF16/FP16 tensor TFLOPS per GPU (no sparsity); when one GPU type mixes form factors with different figures (H100 SXM 989, H100 PCIe 756), the figure of the form factor the catalog names, or the lower figure when the form factor is not named, so it is never too high; read it as up to"
+          },
+          "spec_approx": {
+            "type": "boolean",
+            "description": "true when spec_tflops_bf16 is derived from a vendor figure (half of a with-sparsity figure, or FP8 sparse divided by 4)"
+          },
+          "spec_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Vendor spec page or datasheet for the figure"
           },
           "cloud": {
             "type": "string"
