@@ -2,6 +2,14 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.19.12] - 2026-12-10
+
+- Added: B200 and B300 GPUs can now be rented, one GPU per rental, from a new cloud shown as `securecloud` (display name Secure Cloud) in `GET /api/v1/gpu/offers` (MCP `list_gpu_offers`), rentals and receipts. Only data centers with stock right now are listed as regions. These two GPU types use the per-GPU rental cap (up to $15 per GPU per hour, our rate); every other GPU keeps the $2.00/hr cap.
+- Paid time starts when the machine answers on SSH, so boot time is free. A rental that never becomes ready in the start window is ended and refunded in full. The machine is ended (not just stopped) at the paid end.
+- Added: `cap_overrides_usd_per_hour` in the live offers summary (`GET /api/v1/gpu/offers` `summary` and `GET /api/v1/gpu/summary` `live`): the GPU types with their own higher rental cap, in USD per GPU per hour. Empty when there are none.
+- Fixed: when a GPU rental paid from credits ended early or never started, unused bonus credit now goes back as bonus credit. Before, it went back as withdrawable balance.
+- No new MCP tools, no new routes. Prices of other GPUs and of AI models unchanged. The npm packages are unchanged (0.19.11).
+
 ## [0.19.11] - 2026-12-09
 
 - Added: two optional market data jobs, `strategy-backtest` and `market-scan`, in a new category "Market data (optional)". A strategy backtest replays momentum, mean reversion or your own rules on 1 to 3 markets over the last 1 to 30 days of hourly prices and compares it with simply holding. A market scan lists the markets the provider tracks at the latest hourly close with price, 1 hour and 24 hour change, 48 hour z-score, 14 hour RSI and trend. Both are computed by an outside market data provider (Zolva). Paper results on past prices, not investment advice.

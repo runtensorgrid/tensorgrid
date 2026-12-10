@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.19.11",
+    "version": "0.19.12",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -13839,6 +13839,12 @@
                     "summary": {
                       "type": "object",
                       "properties": {
+                        "cap_overrides_usd_per_hour": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
                         "cap_usd_per_hour": {
                           "type": "number"
                         },
@@ -22264,6 +22270,13 @@
           },
           "cap_usd_per_hour": {
             "type": "number"
+          },
+          "cap_overrides_usd_per_hour": {
+            "type": "object",
+            "description": "Higher rental cap for named GPU types only (GPU type to USD per GPU per hour, our rate). Empty when none.",
+            "additionalProperties": {
+              "type": "number"
+            }
           },
           "fetched_at": {
             "type": "string"

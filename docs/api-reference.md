@@ -168,7 +168,7 @@ Each offer has `gpu`, `gpu_name` (display name), `num_gpus`, `vram_gb`, `generat
 Every GPU count TensorGrid shows comes from here. There are two different counts, always shown with their label:
 
 - `market`: the weekly market price data. `gpu_types_tracked` is how many GPU types that data set covers (a fixed list), `providers_max` the most providers listing one GPU type, `providers_h100` the providers listing the H100, `week` the data week.
-- `live`: live cloud offers. `offers` is the number of offers (one per cloud, instance type and GPU count), `gpu_types` the GPU types among them, `gpu_types_rentable` the GPU types with at least one offer under the rental price cap (`cap_usd_per_hour`), `clouds` the clouds listing them, `fetched_at` when the offers were read.
+- `live`: live cloud offers. `offers` is the number of offers (one per cloud, instance type and GPU count), `gpu_types` the GPU types among them, `gpu_types_rentable` the GPU types with at least one offer under the rental price cap (`cap_usd_per_hour`, or for the GPU types named in `cap_overrides_usd_per_hour` their own higher cap, for example B200 and B300 up to $15 per GPU per hour), `clouds` the clouds listing them, `fetched_at` when the offers were read.
 
 ```bash
 curl -s "$B/api/v1/gpu/summary"
