@@ -1,6 +1,6 @@
 # MCP guide
 
-TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **29 tools on the hosted server (27 in the stdio package), 4 resources and 2 prompts**, and it holds no keys.
+TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **33 tools (the same on the hosted server and in the stdio package), 4 resources and 2 prompts**, and it holds no keys.
 
 - [Two ways to connect](#two-ways-to-connect)
 - [Client setup](#client-setup)
@@ -17,11 +17,11 @@ TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) ser
 | Endpoint | `https://mcp.tensorgrid.run/mcp` | `npx -y tensorgrid-mcp` |
 | Transport | Streamable HTTP, stateless | stdio |
 | Install | None | `npx -y tensorgrid-mcp` ([npm](https://www.npmjs.com/package/tensorgrid-mcp), Node.js 20 or newer), or a checkout of this repository |
-| Status | **Live**, version 0.19.11 | **Live** on npm, version 0.19.11 |
+| Status | **Live**, version 0.19.14 | **Live** on npm, version 0.19.14 |
 
 The same package is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp); all three run the same server. These three names are the only npm packages TensorGrid publishes.
 
-The hosted server has 29 tools. The stdio package has the same tools except `check_token_holder` and `keepalive_gpu_rental`, which are hosted only for now. The stdio server is a thin wrapper that calls the HTTP API at `TENSORGRID_API_URL` (default: the public host).
+The hosted server and the stdio package both have 33 tools, including the four Strike tools (`place_gpu_bid`, `get_gpu_bid`, `list_gpu_bids`, `cancel_gpu_bid`). The stdio server is a thin wrapper that calls the HTTP API at `TENSORGRID_API_URL` (default: the public host).
 
 ## Client setup
 
@@ -107,8 +107,12 @@ To use a local image, upload it first with `POST /api/v1/uploads` (API key, mult
 | `list_my_jobs` | Jobs and receipts paid by the API key's account (credits or x402), newest first | none | API key |
 | `rent_gpu_with_credits` | Start a GPU from `list_gpu_offers`, paid per second from credits, with `max_minutes` and an optional `idle_stop_minutes`. A GPU that fails to start is refunded in full | `instance_type`, `cloud`, `region`, `ssh_public_key` | API key (spends credits) |
 | `get_gpu_rental` | State, SSH and Jupyter details and the live per-second meter of one rental, from credits or paid over x402 | `job_id` | API key |
-| `keepalive_gpu_rental` | Reset the inactivity timer of a credit rental started with `idle_stop_minutes`. Hosted only for now | `job_id` | API key |
+| `keepalive_gpu_rental` | Reset the inactivity timer of a credit rental started with `idle_stop_minutes`. | `job_id` | API key |
 | `stop_gpu_rental` | Stop a rental now: the used seconds are charged and the rest goes back to the balance | `job_id` | API key |
+| `place_gpu_bid` | Place a Strike, a standing GPU order paid from credits: holds max per hour times duration, fills at the live lowest matching offer at or under the max. One GPU per order | `gpu` (exact name), `min_vram_gb`, `min_compute_class`, `duration_minutes`, `max_usdg_per_hour`, `ssh_public_key` and more | API key (spends credits) |
+| `get_gpu_bid` | One Strike: status, hold, why it waits, fill, settlement and receipt | `bid_id` | API key |
+| `list_gpu_bids` | Your Strike orders, newest first | `status`, `limit`, `cursor` | API key |
+| `cancel_gpu_bid` | Cancel an open Strike and release the whole hold. Charges nothing | `bid_id` | API key |
 | `list_quantum_presets` | QGrid tools and presets, including IBM Quantum hardware prices (estimates), plus whether hardware is configured | none | none |
 | `run_quantum_circuit` | Run a QGrid preset (`bell`, `ghz`, `grover`, `qrandom`, `teleport`, `bv`, `dj`, `qdraw`, `optimize`, `energy`, `entangle`) or OpenQASM 2 (`custom`). Default `target` is hardware, which uses the matching IBM Quantum catalog model. `dry_run: true` previews for free. Hardware jobs return `queued`; poll `get_job`. No silent fallback | `preset` | the user's wallet (x402) or credits (API key). Default target is hardware |
 | `quote_random_draw` | Free price and request hash for a random draw (pick, shuffle, dice, coin) | `mode`, plus `items` or `min` and `max` | none |

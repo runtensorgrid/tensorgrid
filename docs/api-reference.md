@@ -54,7 +54,7 @@ curl -s $B/api/v1/status
 {
   "ok": true,
   "service": "tensorgrid",
-  "version": "0.9.3",
+  "version": "0.19.14",
   "mode": "live",
   "components": {
     "gpu_prices":           { "status": "operational", "note": "Weekly GPU market price data (CC BY 4.0), served from cache." },
@@ -157,7 +157,7 @@ Live on-demand offers. When `gpu_launch` status is `operational`, signed-in acco
 curl -s "$B/api/v1/gpu/offers?limit=2"
 ```
 
-Each offer has `gpu`, `gpu_name` (display name), `num_gpus`, `vram_gb`, `generation`, `compute_class`, `spec_tflops_bf16`, `spec_approx`, `spec_source`, `cloud`, `regions`, `hourly_usd`, `boot_min`, `boot_max`, `our_usdc_per_hour` and `rentable`. The answer also has `summary`, the counts over all offers before any filter or page (see below). `rentable` is `false` when the offer is above the per-hour price cap for rentals (`gpu_launch.caps.max_usd_per_hour` in `GET /api/config`); renting it returns `403 over_price_cap` and nothing is charged.
+Each offer has `gpu`, `gpu_name` (display name), `num_gpus`, `vram_gb`, `generation`, `compute_class`, `spec_tflops_bf16`, `spec_approx`, `spec_source`, `cloud`, `regions`, `hourly_usd`, `boot_min`, `boot_max`, `our_usdc_per_hour` and `rentable`. The answer also has `summary`, the counts over all offers before any filter or page (see below). `rentable` is `false` when the offer is above the per-hour price cap for rentals (`gpu_launch.caps.max_usd_per_hour` in `GET /api/config`); renting it returns `403 over_price_cap` and nothing is charged. B200 and B300 have their own higher cap and are rented one GPU per rental: a multi-GPU B200 or B300 offer has `rentable: false` and `not_rentable_reason: "one_gpu_per_rental"` (quote and rent answer `403 one_gpu_per_rental`). Offers carry `max_minutes_now`, the longest rental the cloud account behind the offer can cover right now; a quote longer than that answers `409 gpu_minutes_over_limit` with `max_minutes`, and an offer that cannot cover the minimum is `rentable: false` with `not_rentable_reason: "capacity"`. Secure Cloud region ids and instance types are neutral TensorGrid ids such as `eu-6350` and `b200-1x`.
 
 `vram_gb` is the VRAM per GPU as the cloud lists it. `generation` (for example Ampere, Ada, Hopper, Blackwell) and `compute_class` come from our GPU spec table: `compute_class` is `Entry` (under 100), `Mid` (100 to 249), `High` (250 to 699) or `Top` (700 and up), by `spec_tflops_bf16`, the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU without sparsity. When one GPU type mixes form factors with different figures (H100 SXM 989 and H100 PCIe 756, H200 SXM 989 and H200 NVL 835), the offer gets the figure of its form factor only when the catalog names say it. Otherwise it gets the lower figure, so the figure is never too high. Read it as "up to". A100 SXM and PCIe have the same figure (312), and A100 40GB and A100 80GB are separate GPU types. `spec_approx` is `true` when the figure is worked out from a vendor number (half of a with-sparsity figure, or FP8 sparse divided by 4). `spec_source` links the vendor page or datasheet. A GPU type that is not in the table has `generation: null`, `compute_class: "Not rated"` and `spec_tflops_bf16: null`. The answer's `compute_class_note` says: "Compute class groups GPUs by the vendor's peak dense BF16/FP16 tensor throughput per GPU. It is a spec rating, not a benchmark we ran. Real speed depends on your model, memory bandwidth, how many GPUs are linked, and the cloud."
 
@@ -603,6 +603,19 @@ Only public keys are stored. Pick one in the app when you rent a GPU; it is sent
 | `GET /api/v1/account/gpu/rentals/{id}` | `state` (`creating`, `active`, `terminated`), `connect.ssh`, `connect.jupyter_tunnel`, `meter` (`seconds`, `accrued_usdc`, `hold_usdc`, and after the end `charged_usdc` and `released_usdc`), `stops_at` (empty until the GPU is ready), `sigil_memory` when one was saved |
 | `DELETE /api/v1/account/gpu/rentals/{id}` | Stop now and settle (also x402 rentals paid by this wallet) |
 | `POST /api/v1/account/gpu/rentals/{id}/keepalive` | Push back the inactivity stop |
+
+### Strike: standing GPU orders (credits)
+
+| Route | Description |
+|---|---|
+| `POST /api/v1/account/gpu/bids` | Place a Strike: `duration_minutes`, `max_usdg_per_hour`, `ssh_public_key` and one of `gpu` (an exact GPU name from the live list, any case), `min_vram_gb` or `min_compute_class`. `num_gpus` must be 1. Holds max times duration from credits and fills at the live lowest matching offer at or under the max |
+| `GET /api/v1/account/gpu/bids` | Your orders, newest first (`?status=`) |
+| `GET /api/v1/account/gpu/bids/{bid_id}` | Status, hold, why it waits, fill and settlement (`charged_usdg`, `released_usdg`) |
+| `DELETE /api/v1/account/gpu/bids/{bid_id}` | Cancel an open order and release the whole hold |
+| `GET /api/v1/gpu/bids/book` | Public: open order counts and the lowest rentable offer per GPU, no wallets |
+| `GET /api/v1/bids/verify/{id}` | Public receipt check for a fill or a settlement |
+
+Full guide: [STRIKE.md](STRIKE.md). A sent but invalid SSH key answers `400 bad_ssh_public_key`; a missing one stays `ssh_public_key_required`.
 
 Billing is per second from the moment the machine is ready (`active_at`), so boot time is free: `ceil(rate_per_hour × seconds / 3600)`, never more than the hold. The held minutes and the inactivity window also start at ready; until then `stops_at` and `ends_at` are empty and `start_deadline` shows when an unready machine is given up. A rental that never became ready is refunded in full (credit rentals: the hold is released; x402 rentals: the payment goes into the paying wallet's account credits as cash credit). One active rental per account (`409 rental_limit_reached`). The rental's SSH key is removed from the cloud account when it ends. A rental stops when its held time is used up (`credits_used_up` or `time_limit_reached`), when no keep-alive arrives within `idle_stop_minutes` (`inactive`), or by the operator's kill switch. If the machine never becomes ready within `TENSORGRID_LAUNCH_START_TIMEOUT_MIN` (25), it is deleted and the whole hold is released (`start_timeout`). While GPU launch is not Operational, `POST` answers `503 gpu_launch_unavailable` before anything is held.
 

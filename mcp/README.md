@@ -2,9 +2,9 @@
 
 MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices, and pay-per-output AI paid in USDG on Robinhood Chain (chain id 4663) over x402. The payer's policy and spend cap are checked before any payment is asked for.
 
-**This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. Six credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `stop_gpu_rental`) use a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry. `get_gpu_rental` and `stop_gpu_rental` also cover GPUs this wallet paid over x402; a GPU that never becomes ready is refunded in full into account credits.
+**This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. The credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `keepalive_gpu_rental`, `stop_gpu_rental` and the Strike tools) use a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry. `get_gpu_rental` and `stop_gpu_rental` also cover GPUs this wallet paid over x402; a GPU that never becomes ready is refunded in full into account credits.
 
-- 29 tools on the hosted server (`keepalive_gpu_rental` and `check_token_holder` are hosted only for now; this package has the other 27, including the QGrid tools `list_quantum_presets` and `run_quantum_circuit`, the random draw tools `quote_random_draw`, `random_draw` and `verify_random_draw`, and the auto-route tools `quote_route` and `route_job`), 4 resources, 2 prompts
+- 33 tools, the same on the hosted server and in this package (including the Strike tools `place_gpu_bid`, `get_gpu_bid`, `list_gpu_bids` and `cancel_gpu_bid`, `check_token_holder`, `keepalive_gpu_rental`, the QGrid tools `list_quantum_presets` and `run_quantum_circuit`, the random draw tools `quote_random_draw`, `random_draw` and `verify_random_draw`, and the auto-route tools `quote_route` and `route_job`), 4 resources, 2 prompts
 - stdio transport, a thin client of the TensorGrid HTTP API
 - Node.js 20 or newer, MIT licensed, on npm as [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp)
 
@@ -73,12 +73,18 @@ To use a local image with `run_with_credits` or `get_quote`, upload it first wit
 | `verify_payment` | Check a EIP-3009 signature against a quote without moving money | none |
 | `get_job` | Job status, steps and output (API key, or the signed `exp` and `sig` from the run's job link) | API key or signed link |
 | `get_receipt` | Receipt fields, keccak256 leaf (recomputed) and anchor (API key, or signed `exp` and `sig`) | API key or signed link |
+| `check_token_holder` | Token balance and cashback tier (0 to 3) of any wallet on Robinhood Chain (read only) | none |
 | `get_credit_balance` | Prepaid credit balance of the API key's account and the wallet's holder tier | API key |
 | `run_with_credits` | Run one model and pay from prepaid credits in one call. A failed run is not charged | API key (spends credits) |
 | `list_my_jobs` | Jobs and receipts paid by the key's account, newest first | API key |
 | `rent_gpu_with_credits` | Start a GPU from `list_gpu_offers`, paid per second from credits. A GPU that fails to start is refunded in full | API key (spends credits) |
 | `get_gpu_rental` | State, SSH and Jupyter details and live meter of one rental (credits or x402) | API key |
+| `keepalive_gpu_rental` | Reset the inactivity timer of a credit rental started with `idle_stop_minutes` | API key |
 | `stop_gpu_rental` | Stop a rental now: used seconds are charged, the rest goes back to the balance | API key |
+| `place_gpu_bid` | Place a Strike: a standing GPU order paid from credits, filled at the live lowest matching offer at or under your max. One GPU per order | API key (spends credits) |
+| `get_gpu_bid` | One Strike: status, hold, fill, settlement and receipt | API key |
+| `list_gpu_bids` | Your Strike orders, newest first | API key |
+| `cancel_gpu_bid` | Cancel an open Strike and release the whole hold. Charges nothing | API key |
 | `list_receipts` | Your own receipts, newest first (receipts are private). Optional `sigil_memory` keeps only receipts saved with that Sigil pointer | API key |
 | `list_quantum_presets` | QGrid tools and presets with prices and limits, for IBM Quantum hardware | none |
 | `run_quantum_circuit` | Run a QGrid preset or OpenQASM 2 circuit on IBM Quantum hardware (queued job, poll `get_job`; no free trial on hardware), or preview it for free with `dry_run` | the user's wallet (x402) or API key |
@@ -103,7 +109,7 @@ Prompts: `generate_image_paid` (asks the user before committing or paying), `com
 
 ## Status
 
-Paid AI runs are operational with signed `exact` (EIP-3009) payments and prepaid credits; a plain transfer `tx_hash` is not accepted for runs. GPU rentals from credits are operational, and the hosted `keepalive_gpu_rental` keeps a rental with an idle stop running. `get_service_status` always reports the current state of each part; the status page is [status.tensorgrid.run](https://status.tensorgrid.run).
+Paid AI runs are operational with signed `exact` (EIP-3009) payments and prepaid credits; a plain transfer `tx_hash` is not accepted for runs. GPU rentals from credits are operational, and `keepalive_gpu_rental` keeps a rental with an idle stop running. `get_service_status` always reports the current state of each part; the status page is [status.tensorgrid.run](https://status.tensorgrid.run).
 
 ## Links
 

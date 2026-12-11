@@ -80,7 +80,7 @@ const inputsFor = (partnerJobs: boolean): Args => (partnerJobs ? { ...INPUTS, ..
 const pickInputs = (a: Args, inputs: Args = INPUTS): Args => Object.fromEntries(Object.keys(inputs).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
 const sigilField = (a: Args): Args => (a.sigil_memory !== undefined ? { sigil_memory: a.sigil_memory } : {});
 
-export const TOOL_NAMES: readonly string[] = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "stop_gpu_rental", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job"];
+export const TOOL_NAMES: readonly string[] = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "check_token_holder", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "keepalive_gpu_rental", "stop_gpu_rental", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job", "place_gpu_bid", "get_gpu_bid", "list_gpu_bids", "cancel_gpu_bid"];
 export const RESOURCE_URIS: readonly string[] = ["tensorgrid://status", "tensorgrid://models", "tensorgrid://openapi", "tensorgrid://x402"];
 export const PROMPT_NAMES: readonly string[] = ["generate_image_paid", "compare_gpu_prices"];
 
@@ -178,6 +178,7 @@ export function registerTools(server: McpServer, api: Api, { partnerJobs = false
 
   registerExtras(server, api);
   registerCreditTools(server, api, IN);
+  registerBidTools(server, api);
 
   server.registerTool("verify_payment", {
     title: "Verify a signed payment", annotations: ro,
@@ -402,6 +403,12 @@ function registerCreditTools(server: McpServer, api: Api, IN: Args): void {
   const KEY_HINT = "No valid TensorGrid API key on this MCP connection. Hosted MCP (https://mcp.tensorgrid.run/mcp): add the header Authorization: Bearer tgk_... to the connection. Local stdio (npx -y tensorgrid-mcp): set TENSORGRID_API_KEY=tgk_... in the MCP server env. Create a key at https://app.tensorgrid.run/account/keys (sign in with your wallet there first).";
   const cout = (r: ApiResult) => out(r.status === 401 ? { ...r, body: { ...(r.body && typeof r.body === "object" ? r.body : {}), message: KEY_HINT, how_to_fix: KEY_HINT } } : r);
   const keyNote = " Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.";
+  server.registerTool("check_token_holder", {
+    title: "Token holder check", annotations: ro,
+    description: "Read-only token balance of any wallet on Robinhood Chain. Returns balance, holder (true from the first cashback tier), tier (0 to 3) and tier_name, cashback_bps for that wallet (200, 500 or 1000: 2%, 5% or 10% of the net fee, credits only, never USDG), min_balance (the Tier 1 minimum), next_tier with tokens_needed, tiers (the full list) and balance_units. No key, no payment, no gas.",
+    inputSchema: { address: addr.describe("wallet address to check") },
+  }, async (a: Args) => cout(await api("GET", "/api/v1/token/holder" + qs({ address: a.address }))));
+
   server.registerTool("get_credit_balance", {
     title: "Credit balance", annotations: ro,
     description: "Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals, open holds and the token holder status and cashback tier of the wallet (compute cashback in credits)." + keyNote,
@@ -432,9 +439,57 @@ function registerCreditTools(server: McpServer, api: Api, IN: Args): void {
     inputSchema: { job_id: z.string() },
   }, async (a: Args) => cout(await api("GET", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
 
+  server.registerTool("keepalive_gpu_rental", {
+    title: "Keep a GPU rental running", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: true },
+    description: "Reset the inactivity timer of a credit rental started with idle_stop_minutes, so it is not stopped for inactivity. Call it while the user is still working. Spends nothing by itself; the rental keeps billing per second." + keyNote,
+    inputSchema: { job_id: z.string() },
+  }, async (a: Args) => cout(await api("POST", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}/keepalive`)));
+
   server.registerTool("stop_gpu_rental", {
     title: "Stop a GPU rental", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true },
     description: "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the rest goes back to the balance; an x402 rental stopped before it is ready is refunded in full into the paying wallet's account credits as cash credit." + keyNote,
     inputSchema: { job_id: z.string() },
   }, async (a: Args) => cout(await api("DELETE", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
+}
+
+// Strike: standing GPU orders. Same credit key as rent_gpu_with_credits. Paid from credits only in this version.
+function registerBidTools(server: McpServer, api: Api): void {
+  const ro = { readOnlyHint: true, openWorldHint: true };
+  const keyNote = " Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.";
+  server.registerTool("place_gpu_bid", {
+    title: "Place a GPU limit order (Strike)", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
+    description: "Place a Strike: a standing GPU order paid from credits. TensorGrid holds max_usdg_per_hour times duration_minutes, then starts the live lowest matching offer at or under that max. The user pays the offer rate at fill time, not the max, and the unused hold comes back to their balance. Send gpu (a whole name such as A4000 or L40S; A100 matches every A100 size), min_vram_gb, or min_compute_class (Entry, Mid, High or Top, a spec rating from list_gpu_offers, not a benchmark). The max is capped by the rental price cap and duration by the rental time limit (get_service_status, gpu_launch.caps). A machine that never becomes ready is not charged and the order closes as failed_launch. The same open order is returned if this is sent twice. Spends real credits: confirm with the user first." + keyNote,
+    inputSchema: {
+      gpu: z.string().optional().describe("exact name of a GPU on the live offer list, any case, for example A4000, L40S or A100. Other names, and B200 or B300, are refused (400 bad_gpu with the allowed list)"),
+      min_vram_gb: z.number().positive().max(1024).optional().describe("minimum VRAM in GB"),
+      min_compute_class: z.enum(["Entry", "Mid", "High", "Top"]).optional().describe("minimum compute class (spec rating, not a benchmark)"),
+      num_gpus: z.number().int().min(1).max(1).optional().describe("1: Strike books one GPU per order"),
+      clouds: z.array(z.string()).max(20).optional(),
+      regions: z.array(z.string()).max(20).optional(),
+      duration_minutes: z.number().int().min(1).max(240).describe("within the rental minimum and gpu_launch.caps.max_minutes"),
+      max_usdg_per_hour: z.union([z.string(), z.number()]).describe("most the user pays per hour in USDG, at or under gpu_launch.caps.max_usd_per_hour"),
+      ssh_public_key: z.string().describe("the user's SSH public key"),
+      idle_stop_minutes: z.number().int().min(5).max(240).optional(),
+      expires_in_minutes: z.number().int().min(1).max(10080).optional().describe("default 1440 (24 hours), max 10080 (7 days)"),
+      idempotency_key: z.string().max(255).optional().describe("same key and same request returns the same order"),
+    },
+  }, async (a: Args) => out(await api("POST", "/api/v1/account/gpu/bids", { body: { gpu: a.gpu, min_vram_gb: a.min_vram_gb, min_compute_class: a.min_compute_class, num_gpus: a.num_gpus, clouds: a.clouds, regions: a.regions, duration_minutes: a.duration_minutes, max_usdg_per_hour: a.max_usdg_per_hour, ssh_public_key: a.ssh_public_key, idle_stop_minutes: a.idle_stop_minutes, expires_in_minutes: a.expires_in_minutes, pay_with: "credits" }, headers: a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {} })));
+
+  server.registerTool("get_gpu_bid", {
+    title: "Get a GPU limit order", annotations: ro,
+    description: "One Strike: status (open, filled, expired, cancelled, failed_launch), the hold, why it is waiting (last_skip_reason), and on a fill the rental job id, cloud, GPU with VRAM, generation and compute class, the max, the fill rate, settlement (charged and released) and the receipt verify URL." + keyNote,
+    inputSchema: { bid_id: z.string() },
+  }, async (a: Args) => out(await api("GET", `/api/v1/account/gpu/bids/${encodeURIComponent(a.bid_id)}`)));
+
+  server.registerTool("list_gpu_bids", {
+    title: "List GPU limit orders", annotations: ro,
+    description: "Strike orders on the API key's account, newest first. Optional status filter." + keyNote,
+    inputSchema: { status: z.enum(["open", "filled", "expired", "cancelled", "failed_launch"]).optional(), limit: z.number().int().min(1).max(100).optional(), cursor: z.string().optional() },
+  }, async (a: Args) => out(await api("GET", "/api/v1/account/gpu/bids" + qs({ status: a.status, limit: a.limit, cursor: a.cursor }))));
+
+  server.registerTool("cancel_gpu_bid", {
+    title: "Cancel a GPU limit order", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: true },
+    description: "Cancel an open Strike and release its whole hold back to the balance. Charges nothing. Safe to repeat. Refused with already_filled once a rental has started (stop it with stop_gpu_rental), or fill_in_progress while a GPU is starting." + keyNote,
+    inputSchema: { bid_id: z.string() },
+  }, async (a: Args) => out(await api("DELETE", `/api/v1/account/gpu/bids/${encodeURIComponent(a.bid_id)}`)));
 }

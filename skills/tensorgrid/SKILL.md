@@ -11,6 +11,8 @@ TensorGrid gives you multi-cloud GPU prices and pay-per-output AI. Payment is US
 
 1. `GET /api/v1/health` and read `components`. Tell the user which parts are `operational` and which are `disabled`, `scheduled` or `restricted`. If `components.output.status` is not `operational`, paid AI runs are not enabled yet: quotes work, and run calls answer 503 `runs_opening_soon` before any payment.
 2. Use the MCP server if you can (`POST /mcp`, Streamable HTTP, or `npx -y tensorgrid-mcp` with `TENSORGRID_API_URL`). Otherwise use the HTTP API below. Full reference: https://docs.tensorgrid.run and `/openapi.json`.
+## Strike: a standing GPU order (credits, API key)
+
 
 ## GPU prices (read only)
 

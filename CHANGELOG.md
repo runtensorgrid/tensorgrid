@@ -2,6 +2,25 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.19.14] - 2026-12-11
+
+- Fixed: multi-GPU B200 and B300 offers are no longer rentable (one GPU per rental, as in 0.19.12). `GET /api/v1/gpu/offers`, MCP `list_gpu_offers`, the app and the site mark them `rentable: false` with `not_rentable_reason: "one_gpu_per_rental"`; quote and rent answer `403 one_gpu_per_rental` before any payment.
+- Fixed: the longest rental now matches what the cloud account behind an offer can cover. Offers under the cap carry `max_minutes_now`; an offer that cannot cover the minimum is `rentable: false` (`not_rentable_reason: "capacity"`); a quote or x402 rental longer than that answers `409 gpu_minutes_over_limit` with `max_minutes`, and `503 gpu_capacity_unavailable` only when the offer cannot be booked at all. Balance reads are cached for 30 s for listings, read fresh for payments, and a failed read falls back to the last good value (at most 5 min old) instead of 0. The Secure Cloud reserve now counts only 1-GPU types.
+- Changed: Secure Cloud region ids and instance types are neutral TensorGrid ids (for example `eu-6350`, `b200-1x`, `b300-1x`). The provider's own ids stay inside the server.
+- Changed: Strike accepts only the exact name (any case or spacing) of a GPU on the live list that Strike can book; other names and B200/B300 answer `400 bad_gpu` with `allowed`. `num_gpus` must be 1. An invalid `sigil_memory` is `400`. Closed orders have `released_usdg` (also at the top level of GET) and a closed-order note; `hold.funding` says what paid for the hold.
+- Changed: a sent but invalid SSH key answers `400 bad_ssh_public_key` (a missing key stays `ssh_public_key_required`).
+- Changed: `key_daily_cap` says when an amount is larger than the key's whole daily cap.
+- Fixed: site prices use 2 decimals like the app; the app GPU list fits 360 px; the status page names `qgrid_hardware`; `/gpus/strike` is in the app sitemap; the Zolva market help lists PONS; OpenAPI documents more error codes; the docs mark Strike tools as credits only and the FAQ names the B200/B300 cap.
+- npm: `tensorgrid-mcp`, `tensorgrid` and `@tensorgrid/mcp` 0.19.14 now carry all 33 tools: the four Strike tools plus `check_token_holder` and `keepalive_gpu_rental`, which were hosted only until now.
+
+## [0.19.13] - 2026-12-11
+
+- Added: Strike, a standing GPU order paid from credits (`POST /api/v1/account/gpu/bids`, `GET /api/v1/account/gpu/bids`, `GET` and `DELETE /api/v1/account/gpu/bids/{bid_id}`). You set `max_usdg_per_hour` and `duration_minutes`, TensorGrid holds max times duration and fills at the live lowest offer at or under your max. You pay the offer rate at fill time, billed per second once the GPU is ready, and the rest of the hold comes back. Filter by a whole GPU name (`A100` matches every A100 size, `A10` never matches `A100`), `min_vram_gb` or `min_compute_class`. The hourly price cap and the rental time range apply. Up to 5 open orders per account. Guide: docs/STRIKE.md.
+- Added: `GET /api/v1/gpu/bids/book` (open Strike counts and the lowest rentable offer per GPU, with VRAM, generation and compute class, no wallets) and `GET /api/v1/bids/verify/{id}` (public receipt check for a fill or a settlement; the wallet is a salted commitment, not the address).
+- Added: four MCP tools on the hosted server, `place_gpu_bid`, `get_gpu_bid`, `list_gpu_bids` and `cancel_gpu_bid` (33 tools in total).
+- Added: a Strike view in the app at /gpus/strike (form, live estimate of the hold and the lowest matching offer, your orders with Cancel), on desktop and mobile.
+- Fixed: a GPU rental started from a hold now checks that the account is not stopped or frozen first.
+
 ## [0.19.12] - 2026-12-10
 
 - Added: B200 and B300 GPUs can now be rented, one GPU per rental, from a new cloud shown as `securecloud` (display name Secure Cloud) in `GET /api/v1/gpu/offers` (MCP `list_gpu_offers`), rentals and receipts. Only data centers with stock right now are listed as regions. These two GPU types use the per-GPU rental cap (up to $15 per GPU per hour, our rate); every other GPU keeps the $2.00/hr cap.

@@ -10,6 +10,7 @@ The same guides are published at [docs.tensorgrid.run](https://docs.tensorgrid.r
 | Run checkable random draws or let TensorGrid pick where a job runs | [Random draws and auto-route](random-draws-and-routing.md) |
 | Know what each model costs and how billing units work | [Models and pricing](models-and-pricing.md) |
 | Copy a ready client | [Examples](../examples/README.md) |
+| Place a standing GPU order that fills at your price | [Strike](STRIKE.md) |
 | Get a quick answer | [FAQ](faq.md) |
 
 ## Conventions used in these docs
