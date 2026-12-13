@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.19.16",
+    "version": "0.19.17",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Strike is a standing GPU order: set a max USDG per hour and TensorGrid fills it from the lowest matching offer, with the unused hold released. Site: https://tensorgrid.run . Announcements: https://x.com/runtensorgrid . MCP: https://mcp.tensorgrid.run/mcp . Docs: https://docs.tensorgrid.run . Check /api/v1/health for the state of each part."
   },
   "servers": [

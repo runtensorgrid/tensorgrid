@@ -2,6 +2,10 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.19.17] - 2026-12-13
+
+- Changed: Direct GPUs page removed from the website; renting stays in the API and MCP. The npm packages stay at 0.19.16.
+
 ## [0.19.16] - 2026-12-13
 
 - Added: Direct GPUs is public. SSH GPUs from an outside GPU market, rented through TensorGrid over x402 and paid in USDG on Robinhood Chain, at the price the market quotes. Six tools on the hosted MCP server (41 tools in total), the API routes in the OpenAPI document under the tag Direct GPUs, and a section on the GPUs page and in llms.txt. It is never the default and never picked by the router: it is used only when you or your agent choose it.
