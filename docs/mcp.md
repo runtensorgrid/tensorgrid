@@ -1,6 +1,6 @@
 # MCP guide
 
-TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **33 core tools (the same list on the hosted server and in the npm stdio package), 4 resources and 2 prompts**, and it holds no keys. An optional route can add its own tools on a host only while that route is switched on there; the npm package then lists them too, so `tools/list` always shows exactly what your host serves.
+TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **35 core tools (the same list on the hosted server and in the published npm stdio package), 4 resources and 2 prompts**, and it holds no keys. An optional route can add its own tools on a host only while that route is switched on there; the npm package then lists them too, so `tools/list` always shows exactly what your host serves.
 
 - [Two ways to connect](#two-ways-to-connect)
 - [Client setup](#client-setup)
@@ -18,11 +18,11 @@ TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) ser
 | Endpoint | `https://mcp.tensorgrid.run/mcp` | `npx -y tensorgrid-mcp` |
 | Transport | Streamable HTTP, stateless | stdio |
 | Install | None | `npx -y tensorgrid-mcp` ([npm](https://www.npmjs.com/package/tensorgrid-mcp), Node.js 20 or newer), or a checkout of this repository |
-| Status | **Live** | **Live** on npm (`npx -y tensorgrid-mcp` runs the latest published version, 0.19.15 on 13 Dec 2026) |
+| Status | **Live** | **Live** on npm (`npx -y tensorgrid-mcp` runs the latest published version, 0.19.16 on 13 Dec 2026) |
 
 The same package is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp); all three run the same server. These three names are the only npm packages TensorGrid publishes.
 
-The hosted server and the stdio package both have 33 tools, including the four Strike tools (`place_gpu_bid`, `get_gpu_bid`, `list_gpu_bids`, `cancel_gpu_bid`). The stdio server is a thin wrapper that calls the HTTP API at `TENSORGRID_API_URL` (default: the public host).
+The hosted server and the stdio package both have 35 tools, including the four Strike tools (`place_gpu_bid`, `get_gpu_bid`, `list_gpu_bids`, `cancel_gpu_bid`). The stdio server is a thin wrapper that calls the HTTP API at `TENSORGRID_API_URL` (default: the public host).
 
 ## Client setup
 
@@ -121,6 +121,8 @@ To use a local image, upload it first with `POST /api/v1/uploads` (API key, mult
 | `get_gpu_bid` | One Strike: status, hold, why it waits, fill and receipt | `bid_id` | API key |
 | `list_gpu_bids` | Your Strike orders, newest first | none | API key |
 | `cancel_gpu_bid` | Cancel an open Strike and release the whole hold. Charges nothing | `bid_id` | API key |
+| `quote_tgrd_topup` | Quote credits paid with TGRD at 10% off compute (live pool price, no fallback). Returns tgrd_amount, pay_to, a transfer call and a Permit2 message | `credit_usdc` (and `wallet` when no API key) | none yet |
+| `submit_tgrd_topup` | Pay a TGRD credit quote with a transfer tx hash or a Permit2 signature. The user's wallet signs or sends; this tool holds no keys | `quote_id`, then `tx_hash` or `authorization` + `signature` | the user's wallet pays TGRD |
 
 Read-only tools carry the MCP `readOnlyHint` annotation, so clients can auto-approve them. Every tool that moves USDG or credits carries `destructiveHint: true`, so clients ask the user before it runs.
 

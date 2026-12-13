@@ -200,7 +200,7 @@ Each model carries a `maker` object (`id`, `name`, `logo_url`). `logo_url` is th
 
 ### `GET /api/v1/models/{model}/stats`
 
-Measured numbers for one model from finished runs on this host (free samples excluded): `runs`, `succeeded`, `failed`, `success_rate`, `p50_ms`, `p90_ms`, `timed_runs`, `last_run_at`, plus `paid_runs` (finished runs paid in USDG) and `credit_funded_runs` (finished runs paid with bonus credits). `enough_data` is `false` until there are at least `min_runs` (5) runs; timing and success rate are `null` until then. Test outputs are not counted on a live host.
+Measured numbers for one model from finished runs on this host (free samples excluded): `runs`, `succeeded`, `failed`, `success_rate`, `p50_ms`, `p90_ms`, `timed_runs`, `last_run_at`, plus `paid_runs` (finished runs paid in USDG) and `credit_funded_runs` (finished runs paid with bonus credits). `enough_data` is `false` until there are at least `min_runs` (5) runs; timing and success rate are `null` until then. Test outputs are not counted on a live host. `reliability` is a score from 0 to 100 from measured runs only (80% success rate, 20% run time steadiness, p50 divided by p90), with a label (high, medium, low); below 20 finished runs it is `{"score": null, "label": "not enough data"}`.
 
 ```bash
 curl -s $B/api/v1/models/flux-schnell/stats
@@ -208,7 +208,7 @@ curl -s $B/api/v1/models/flux-schnell/stats
 
 ### `GET /api/v1/stats/public`
 
-Aggregate counts only, with no wallets and no prompts. Two separate run numbers, never mixed: `paid_runs` is finished runs paid with USDG (a direct payment, or credits the user deposited; split into `paid_runs_direct` and `paid_runs_from_deposited_credits`), and `credit_funded_runs` is finished runs paid with bonus credits (granted by the platform, invite rewards, gifts, cashback), where no USDG moved. A run that used any bonus credit counts as credit funded. `total_runs` is both together, and `unclassified_runs` is credit runs without a funding record (0 once every record is classified; never counted as paid). `receipts_anchored` covers every finished run, because each gets a receipt on chain; `receipts_anchored_paid` is the paid subset. Also `newest_anchor` (`tx_hash`, `explorer_url`, `at`), `per_day` (14 UTC days of `runs` (paid), `credit_runs` and `anchored`), `runs_by_model` (every finished run) and `paid_runs_by_model` (paid only), both for 7 and 30 days and all time. `most_run_visible` turns `true` only after `most_run_threshold` (200) paid runs; until then clients should not rank models by use. Cached for 60 seconds.
+Aggregate counts only, with no wallets and no prompts. Two separate run numbers, never mixed: `paid_runs` is finished runs paid with USDG (a direct payment, or credits the user deposited; split into `paid_runs_direct` and `paid_runs_from_deposited_credits`), and `credit_funded_runs` is finished runs paid with bonus credits (granted by the platform, invite rewards, gifts, cashback), where no USDG moved. `tgrd_paid_runs` is finished runs paid with TGRD (a direct x402 TGRD payment or TGRD credits; `tgrd_paid_runs_direct` is the direct part) and is never in `paid_runs` or `credit_funded_runs`. A run that used any bonus credit counts as credit funded. `total_runs` is both together, and `unclassified_runs` is credit runs without a funding record (0 once every record is classified; never counted as paid). `receipts_anchored` covers every finished run, because each gets a receipt on chain; `receipts_anchored_paid` is the paid subset. Also `newest_anchor` (`tx_hash`, `explorer_url`, `at`), `per_day` (14 UTC days of `runs` (paid), `credit_runs` and `anchored`), `runs_by_model` (every finished run) and `paid_runs_by_model` (paid only), both for 7 and 30 days and all time. `most_run_visible` turns `true` only after `most_run_threshold` (200) paid runs; until then clients should not rank models by use. Cached for 60 seconds.
 
 ```bash
 curl -s $B/api/v1/stats/public
@@ -481,6 +481,10 @@ Signs the current session out. Safe to repeat: with no token, or a token that al
 
 Read-only token balance and cashback tier for a wallet on Robinhood Chain. Query `address=0x...`. No sign-in, no payment, no gas. The response has `balance` (commas, at most two decimals), `balance_units` (exact, 18 decimals), `holder` (true from Tier 1), `tier` (0 to 3) and `tier_name`, `cashback_bps` for this wallet (200, 500 or 1000: 2%, 5% or 10% of the net fee, paid as credits only), `min_balance` (the Tier 1 minimum, 500K), `balance_compact` (for example `16.25M` or `730.2K`, for tight spots; `balance` stays exact), `next_tier` (with `tokens_needed`, `tokens_needed_compact`, `progress_pct` from your tier minimum to the next one, or `null` at the top), `tiers` (the full list) and `available` (false when the chain read failed). Tier 1 is from 500K tokens, Tier 2 from 2 million, Tier 3 from 10 million; the highest tier the balance reaches applies. `400 bad_address` for a bad address. This does not move money.
 
+### `GET /api/v1/tiers/snapshot`
+
+The daily public tier snapshot: how many wallets hold enough $TGRD for each cashback tier. Counts only, never an address or a balance. No sign-in, no payment. It is built once a day (UTC) from the token's Transfer logs on Robinhood Chain, so it covers every holder, not only wallets that used TensorGrid. Each wallet is counted once, in its highest tier, by its balance at the block shown. A wallet with an EIP-7702 delegation counts as a wallet. Contracts such as pools are left out of the tier counts and shown only as one number, `contracts_left_out`. The answer has `date`, `taken_at`, `block`, `tiers` (`tier`, `name`, `min_tgrd`, `wallets`), `wallets_in_a_tier`, `contracts_left_out` and `history` (up to 30 days of counts). `?date=YYYY-MM-DD` reads one past day (`404 not_found` when there is none, `400 bad_date` for a bad day). Before the first snapshot it answers `503 tier_snapshot_unavailable`. A host can turn it off with `TENSORGRID_TIER_SNAPSHOT=0`.
+
 ### `GET /api/v1/account`
 
 
@@ -498,6 +502,10 @@ Read-only token balance and cashback tier for a wallet on Robinhood Chain. Query
 ### `GET /api/v1/account/ledger`
 
 Append-only entries, newest first, 100 per page. `?page=` goes back. Each entry has `id`, `seq`, `at`, `type` (`deposit`, `hold`, `spend`, `release`, `refund`, `cashback`, `withdraw`, `sample`). A QGrid free trial is a `sample` entry with amount 0 and kind `qgrid_trial`, `amount`, `amount_usdc`, `available_after`, `held_after`, `ref` and type-specific fields such as `tx_hash` or `model`. `GET /api/v1/account/ledger.csv` returns every entry as CSV. `GET /api/v1/account/invoices/{entry_id}` returns an HTML invoice (`?format=json` for the entry).
+
+### `GET /api/v1/account/cashback.csv`
+
+Your own cashback and bonus-credit statement as CSV (session or API key; only the signed-in account, never another wallet). One row for each credit that was added without a deposit, oldest first: `holder_cashback`, `invite_reward`, `gift` (a gift link you claimed), `grant` and `refund_credit`. Columns: `date_utc`, `type`, `source_id` (run, rental, gift, grant or payment id), `amount` (six decimals), `currency` (`USDG`), `bucket` (`bonus_credit`, which is never withdrawn, or `cash_credit`), `running_balance` (that bucket's balance after the row, for the whole account; empty on very old entries), `ledger_entry_id` and `details`. `?from=YYYY-MM-DD` and `?to=YYYY-MM-DD` filter by UTC day, both days included, either optional (`400 bad_date`, `400 bad_date_range`). The file ends with one `total` row per currency and bucket for the range (0 when there are no events). Cells that start with `=`, `+`, `-` or `@` get a leading apostrophe. Spends, deposits, withdrawals and gifts you send are not rows; `ledger.csv` has everything.
 
 ### `DELETE /api/v1/account` (session)
 
@@ -534,6 +542,16 @@ Body is the model (`qflip`, `qgrid-sim` or `qgrid-qasm`) and its inputs, the sam
 ### `POST /api/v1/account/deposits` (session)
 
 Body `{"tx_hash":"0x..."}`: a USDG transfer on chain 4663 from the signed-in wallet to `deposit.pay_to`, at least `TENSORGRID_MIN_DEPOSIT_USDC` (0.1 USDG on live) and at most `TENSORGRID_DEPOSIT_MAX_AGE_SEC` old (7 days). `201` with `amount_usdc` and `entry_id`. A smaller transfer is kept, not lost: `202` with `kept: true`, `credited: false`, `kept_total_usdc` and `kept_count`. Kept transfers from the same wallet add up and are credited as one deposit once they reach 0.1 USDG, or together with that wallet's next deposit; until then `GET /api/v1/account` shows them in `deposit.below_minimum`. Transfers mined before the 1 USDG minimum started keep the old 0.01 USDG minimum (below it: `400 amount_too_low`). Not mined or not confirmed yet: `409` with `retryable: true`. Already used for a deposit or a payment: `409 payment_already_used`. From another wallet: `400 deposit_from_other_wallet`.
+
+### Pay with $TGRD, 10% off compute
+
+Every product can be paid in TGRD (`0x9aa68a205954083361669187e79809b459658c14`, 18 decimals) at 10% less than the USDG price. The TGRD amount uses the latest live pool price on Robinhood Chain (the Uniswap v4 TGRD/ETH pool times the WETH/USDG pool, read at one block). There is no cached, averaged or fallback price.
+
+- `GET /api/v1/tgrd/price` (no sign-in): `usd_per_tgrd`, `tgrd_per_usd`, `eth_usd`, `liquidity_usd`, `block`, `block_time`, `discount_bps` and `settings` (every TGRD setting). `503 tgrd_price_unavailable` when the price can't be read or the block is too old, `503 tgrd_paused` when the price guard paused TGRD payments (a jump beyond `guard.jump_bps` within `guard.window_min`, or pool liquidity under `guard.min_liquidity_usd`), `503 tgrd_pay_off` when the host switched it off.
+- `POST /api/v1/tgrd/topups/quote` with `{credit_usdc}` (signed in) or `{credit_usdc, wallet}`: `201` with `quote_id`, `quote_token`, `tgrd_amount`, `tgrd_units`, `pay_to`, `expires_at` (60 to 120 seconds, default 90) and `pay.transfer` (call to send) and `pay.permit2` (`typed_data` to sign, and `approve_if_needed`).
+- `POST /api/v1/tgrd/topups` with `{quote_id, quote_token, tx_hash}` or `{quote_id, quote_token, authorization, signature}`: `201` with `credited_usdc`, `tgrd_paid`, `tx_hash`, `repriced`. A transfer is checked for token, receiver, sender, amount and confirmations; each tx counts once; `202` while it confirms. A transfer that arrives late, or after the price moved beyond `price_tolerance_bps`, is credited at the lower of the quote and the live price (`repriced: true`). A Permit2 payment is refused before any TGRD moves with `409 tgrd_price_moved`, or `412 permit2_allowance_required` with the approve call.
+- x402: every `402` lists USDG first, then an `exact` entry for TGRD (`extra.symbol: "TGRD"`, Permit2, its own `typed_data`). Sign it and send it like any signed payment. When the price can't be read, there is no TGRD entry and `requirements.tgrd_status` says why.
+- Refunds of TGRD payments go back as TGRD credit (`tgrd_refund`), shown as `tgrd_credit` in `GET /api/v1/account`. TGRD credits can't be withdrawn or used for gift links.
 
 ### `POST /api/v1/account/runs`
 

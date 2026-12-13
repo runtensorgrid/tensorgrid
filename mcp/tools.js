@@ -137,7 +137,7 @@ const inputsFor = (partnerJobs) => (partnerJobs ? { ...INPUTS, ...PARTNER_INPUTS
 const pickInputs = (a, inputs = INPUTS) => Object.fromEntries(Object.keys(inputs).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
 const sigilField = (a) => (a.sigil_memory !== undefined ? { sigil_memory: a.sigil_memory } : {});
 
-export const TOOL_NAMES = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "check_token_holder", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "keepalive_gpu_rental", "stop_gpu_rental", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job", "place_gpu_bid", "get_gpu_bid", "list_gpu_bids", "cancel_gpu_bid"];
+export const TOOL_NAMES = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "check_token_holder", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "keepalive_gpu_rental", "stop_gpu_rental", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job", "place_gpu_bid", "get_gpu_bid", "list_gpu_bids", "cancel_gpu_bid", "quote_tgrd_topup", "submit_tgrd_topup"];
 export const RESOURCE_URIS = ["tensorgrid://status", "tensorgrid://models", "tensorgrid://openapi", "tensorgrid://x402"];
 export const PROMPT_NAMES = ["generate_image_paid", "compare_gpu_prices"];
 
@@ -295,7 +295,7 @@ async function payAndRun(api, a, toolName = "pay_and_run", IN = INPUTS, partnerJ
   return out(await api("POST", path, { ...(a.sigil_memory ? { body: sigilField(a) } : {}), headers: { "x-payment": hdr, ...idemHdr(k) } }), { paid: true, idem: k });
 }
 
-// QGrid: quantum circuits on IBM Quantum hardware, paid per job, receipt on chain.
+// QGrid: quantum circuits on IBM Quantum hardware, limited preview, receipt on chain.
 function registerQuantumTools(server, api) {
   server.registerTool("list_quantum_presets", {
     title: "QGrid tools and presets", annotations: { readOnlyHint: true, openWorldHint: true },
@@ -507,6 +507,18 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
     inputSchema: { address: addr.describe("wallet address to check") },
   }, async (a) => cout(await api("GET", "/api/v1/token/holder" + qs({ address: a.address }))));
 
+  server.registerTool("quote_tgrd_topup", {
+    title: "Quote credits paid with $TGRD", annotations: ro,
+    description: "Pay with $TGRD, 10% off compute. Quote a credit top-up paid in TGRD on Robinhood Chain: credit_usdc is the credit the wallet gets (runs, GPUs and QPU jobs), and it pays 90% of that value in TGRD at the latest live pool price. Returns tgrd_amount, the TGRD receiving wallet (pay_to), a transfer call to send, and a Permit2 message to sign instead. The quote lasts 60 to 120 seconds. If the price can't be read or the price guard paused TGRD payments, it answers tgrd_price_unavailable or tgrd_paused and nothing is charged (there is never a fallback price). TGRD credits can't be withdrawn as USDG. With an API key the key's account wallet is used; without one, send wallet. Moves nothing by itself.",
+    inputSchema: { credit_usdc: z.string().regex(/^[0-9]{1,7}(\.[0-9]{1,6})?$/).describe("credit wanted, e.g. \"10\""), wallet: addr.optional().describe("paying wallet (when no API key is on this connection)") },
+  }, async (a) => cout(await api("POST", "/api/v1/tgrd/topups/quote", { body: { credit_usdc: a.credit_usdc, ...(a.wallet ? { wallet: a.wallet } : {}) } })));
+
+  server.registerTool("submit_tgrd_topup", {
+    title: "Pay a $TGRD credit quote", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false },
+    description: "Pay a quote from quote_tgrd_topup. Either tx_hash of the TGRD transfer from the quote wallet to pay_to (checked on chain: token, receiver, sender, amount, confirmations; each tx counts once), or authorization (the Permit2 typed_data.message) plus signature: our relayer settles it after reading the live price again (refused with tgrd_price_moved if it moved too much, nothing charged; 412 permit2_allowance_required means approve Permit2 for TGRD once with the returned call). The user's own wallet signs or sends; this tool never holds keys. Spends real TGRD: show the user tgrd_amount first and get their OK.",
+    inputSchema: { quote_id: z.string(), quote_token: z.string().optional(), tx_hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional(), authorization: AUTH.optional(), signature: z.string().optional() },
+  }, async (a) => cout(await api("POST", "/api/v1/tgrd/topups", { body: a })));
+
   server.registerTool("get_credit_balance", {
     title: "Credit balance", annotations: ro,
     description: "Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals, open holds and the token holder status and cashback tier of the wallet (compute cashback in credits)." + keyNote,
@@ -602,7 +614,7 @@ export function registerDirectTools(server, api) {
   }, async (a) => dout(await api("GET", `/api/v1/gpu/direct/rentals/${a.job_id}`, hdr(a.rental_token))));
   const t4 = server.registerTool("stop_direct_gpu_rental", {
     title: "Stop a direct GPU rental", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    description: "Ends the rental at the market now. Unused time after the GPU started is not refunded; a stop before it started is refunded in full. Confirm with the user first.",
+    description: "Ends the rental now. Billing is per second from the time the GPU is running: the unused part of the booked time goes back to the payer's TensorGrid credits at once (see rental.billing), and a stop before it started is refunded in full. Confirm with the user first.",
     inputSchema: { job_id: z.string().regex(/^[A-Za-z0-9_-]{4,64}$/), rental_token: tok },
   }, async (a) => dout(await api("DELETE", `/api/v1/gpu/direct/rentals/${a.job_id}`, hdr(a.rental_token))));
   const t5 = server.registerTool("get_direct_gpu_receipts", {

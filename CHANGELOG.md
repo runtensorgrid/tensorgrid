@@ -2,6 +2,24 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.19.16] - 2026-12-13
+
+- Added: Direct GPUs is public. SSH GPUs from an outside GPU market, rented through TensorGrid over x402 and paid in USDG on Robinhood Chain, at the price the market quotes. Six tools on the hosted MCP server (41 tools in total), the API routes in the OpenAPI document under the tag Direct GPUs, and a section on the GPUs page and in llms.txt. It is never the default and never picked by the router: it is used only when you or your agent choose it.
+- Added: Direct GPUs are billed per second. Billing starts when TensorGrid first sees the machine running. When you stop early, or the market ends the rental, you pay only for the seconds used and the unused part goes to the paying wallet's TensorGrid credits as cash credit, once, with a ledger entry and the rental's `billing` field (`seconds_used`, `seconds_booked`, `charged_usdg`, `unused_usdg`). TensorGrid covers the unused part even when the market does not refund it. A rental that never starts is still refunded in full.
+- Added: pay with TGRD at 10% off compute: buy credits with TGRD (`POST /api/v1/tgrd/topups/quote`, `POST /api/v1/tgrd/topups`, MCP tools `quote_tgrd_topup` and `submit_tgrd_topup`) or pay one x402 job with TGRD (the second `exact` entry in `accepts`, after USDG). Latest live pool price only, no fallback price; if no price can be read or it moves too fast, TGRD payment pauses and nothing is charged. `GET /api/v1/tgrd/price` shows the price and settings. Direct GPUs are USDG only.
+- Added: a cashback statement as CSV, `GET /api/v1/account/cashback.csv` (session or API key), one row for each credit that came without a deposit, with a running balance and totals; `?from=` and `?to=` pick a range.
+- Added: the daily public tier snapshot, `GET /api/v1/tiers/snapshot`: how many wallets hold enough $TGRD for each cashback tier, counts only, never an address or a balance. Contracts such as pools, and TensorGrid's own wallets, are not counted.
+- Added: open models rules, ready for the first open model: a model marked open is listed only with an allowed open license, a supported output, a pinned endpoint and a checked price, and its prompts go through our own filter (illegal requests answer 400 `prompt_blocked`). No open model is in the catalog yet.
+- Added: a reliability score for every model in `GET /api/v1/models/{id}/stats` (`reliability`), from measured runs only: 80% success rate and 20% run time steadiness. Below 20 finished runs it says "not enough data".
+- Changed: TensorGrid's own wallets (team, our own tests, invited testers) are kept on one list on the host and are left out of public numbers from 9 Dec 2026 09:42 UTC on: stats, model stats, the GPU order book and the tier snapshot. Numbers published before that time do not change. The list is never shown.
+- Changed: the x402 `PAYMENT-REQUIRED` header lists each payment option with its `quote_id` and no longer repeats the long `quote_token` or the typed data (they stay in the v1 body). With the TGRD option next to USDG the header would otherwise pass 5 KB, and proxies refuse response headers above 4 KB. The header is now about 2 KB. A v2 client that sends the header entry back as `accepted` pays by `quote_id`.
+- Changed: the legal page covers TGRD payments and per-second billing for GPU time, and has a Direct GPUs section while Direct GPUs is public.
+- Changed: the token page and the roadmap no longer list the planned token supply log or a USDG fee share. The holding time phase is a bigger compute discount for people who lock TGRD for longer.
+- Changed: quantum wording: the public QGrid catalog is IBM Quantum hardware in limited preview on a shared IBM free allowance, so it can pause when the monthly allowance is used up. The price shown is an estimate.
+- Fixed: in the app, Join without invite on an invalid invite page now adds a new history entry, so Back returns to the invite page.
+- Fixed: an app link to /gift/ with a token that can never be valid shows the normal Page not found page.
+- npm: `tensorgrid-mcp`, `@tensorgrid/mcp` and `tensorgrid` 0.19.16 are published, built from `mcp/` in this repository, with 35 core tools (41 when the host serves Direct GPUs).
+
 ## [0.19.15] - 2026-12-13
 
 - Changed: a run paid with x402 or a USDG transfer whose model or GPU then fails answers `200` with the payment settlement header (`PAYMENT-RESPONSE` or `X-PAYMENT-RESPONSE`, the version you paid with), because the payment did settle. The job JSON has `run_failed: true` and `payment_settled: true`, and `message` and `note` say that the payment went into the paying wallet's TensorGrid credits. Before, this answered `500`, which could make an x402 client sign and pay again. Runs paid from credits are unchanged. MCP marks such a result as an error.

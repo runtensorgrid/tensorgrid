@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.19.15",
+    "version": "0.19.16",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Strike is a standing GPU order: set a max USDG per hour and TensorGrid fills it from the lowest matching offer, with the unused hold released. Site: https://tensorgrid.run . Announcements: https://x.com/runtensorgrid . MCP: https://mcp.tensorgrid.run/mcp . Docs: https://docs.tensorgrid.run . Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -16168,6 +16168,147 @@
         }
       }
     },
+    "/api/v1/tiers/snapshot": {
+      "get": {
+        "tags": [
+          "Token"
+        ],
+        "summary": "Daily public tier snapshot: how many wallets are in each cashback tier, counts only, no addresses. Built once a day (UTC) from the token Transfer logs; contracts such as pools are left out of the tier counts. ?date=YYYY-MM-DD reads a past day.",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "description": "A past UTC day, YYYY-MM-DD. Optional.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "taken_at": {
+                      "type": "string"
+                    },
+                    "block": {
+                      "type": "integer"
+                    },
+                    "tiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tier": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "min_tgrd": {
+                            "type": "string"
+                          },
+                          "wallets": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "wallets_in_a_tier": {
+                      "type": "integer"
+                    },
+                    "contracts_left_out": {
+                      "type": "integer"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "wallets_in_a_tier": {
+                            "type": "integer"
+                          },
+                          "tiers": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "tier": {
+                                  "type": "integer"
+                                },
+                                "wallets": {
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No snapshot for that day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "tier_snapshot_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/token/holder": {
       "get": {
         "tags": [
@@ -16944,6 +17085,79 @@
         }
       }
     },
+    "/api/v1/account/cashback.csv": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Your cashback and bonus-credit statement as CSV: holder cashback, invite rewards, gifts, grants and refunds into credits, one row per event, oldest first, with a running balance and a total per currency and bucket. ?from= and ?to= are UTC days (YYYY-MM-DD, both included).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First day, YYYY-MM-DD (UTC). Optional.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last day, YYYY-MM-DD (UTC). Optional.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file. Columns: date_utc, type, source_id, amount, currency, bucket, running_balance, ledger_entry_id, details. Total rows have type total.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_date or bad_date_range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/account/invoices/{entry_id}": {
       "get": {
         "tags": [
@@ -17182,6 +17396,405 @@
           },
           "429": {
             "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tgrd/price": {
+      "get": {
+        "tags": [
+          "Pay with TGRD"
+        ],
+        "summary": "Pay with TGRD, 10% off compute: the live TGRD price (latest pool price, no cached or average price), the discount and every TGRD setting. 503 tgrd_price_unavailable or tgrd_paused when the price can't be read or the price guard paused TGRD payments.",
+        "responses": {
+          "200": {
+            "description": "Live price and settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string"
+                    },
+                    "token": {
+                      "type": "string"
+                    },
+                    "usd_per_tgrd": {
+                      "type": "string"
+                    },
+                    "eth_usd": {
+                      "type": "string"
+                    },
+                    "tgrd_per_usd": {
+                      "type": "string"
+                    },
+                    "liquidity_usd": {
+                      "type": "string"
+                    },
+                    "block": {
+                      "type": "integer"
+                    },
+                    "block_time": {
+                      "type": "string"
+                    },
+                    "discount_bps": {
+                      "type": "integer"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "settings": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "tgrd_price_unavailable, tgrd_paused or tgrd_pay_off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tgrd/topups/quote": {
+      "post": {
+        "tags": [
+          "Pay with TGRD"
+        ],
+        "summary": "Quote a credit top-up paid in TGRD (10% off compute). credit_usdc is the credit you get; you pay 90% of it in TGRD at the live price. The quote lasts 60 to 120 seconds. Signed in: credits go to your account. Not signed in: send wallet (the paying wallet gets the credits). Returns a transfer call and a Permit2 message to sign.",
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "credit_usdc"
+                ],
+                "properties": {
+                  "credit_usdc": {
+                    "type": "string",
+                    "example": "10"
+                  },
+                  "wallet": {
+                    "type": "string",
+                    "description": "Paying wallet, when not signed in"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "quote_id": {
+                      "type": "string"
+                    },
+                    "quote_token": {
+                      "type": "string"
+                    },
+                    "wallet": {
+                      "type": "string"
+                    },
+                    "credit_usdc": {
+                      "type": "string"
+                    },
+                    "pay_value_usd": {
+                      "type": "string"
+                    },
+                    "discount_bps": {
+                      "type": "integer"
+                    },
+                    "tgrd_amount": {
+                      "type": "string"
+                    },
+                    "tgrd_units": {
+                      "type": "string"
+                    },
+                    "token": {
+                      "type": "string"
+                    },
+                    "pay_to": {
+                      "type": "string"
+                    },
+                    "usd_per_tgrd": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "pay": {
+                      "type": "object",
+                      "properties": {
+                        "transfer": {
+                          "type": "object"
+                        },
+                        "permit2": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_amount or wallet_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "tgrd_price_unavailable, tgrd_paused or tgrd_pay_off (nothing charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tgrd/topups": {
+      "post": {
+        "tags": [
+          "Pay with TGRD"
+        ],
+        "summary": "Pay a TGRD top-up quote: either tx_hash of a TGRD transfer from the quote wallet to the TGRD receiving wallet (checked on chain: token, receiver, sender, amount, confirmations, used once), or a signed Permit2 authorization (our relayer settles it; the live price is read again first and the payment is refused if it moved beyond tolerance). TGRD credits work for runs and GPUs and can't be withdrawn as USDG.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "quote_id"
+                ],
+                "properties": {
+                  "quote_id": {
+                    "type": "string"
+                  },
+                  "quote_token": {
+                    "type": "string"
+                  },
+                  "tx_hash": {
+                    "type": "string"
+                  },
+                  "authorization": {
+                    "type": "object"
+                  },
+                  "signature": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Credited as TGRD credit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entry_id": {
+                      "type": "string"
+                    },
+                    "credited_usdc": {
+                      "type": "string"
+                    },
+                    "tgrd_paid": {
+                      "type": "string"
+                    },
+                    "tx_hash": {
+                      "type": "string"
+                    },
+                    "explorer_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "repriced": {
+                      "type": "boolean"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "tx_not_found or not_enough_confirmations (retryable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "amount_too_low, no_token_transfer_to_payee, nonce_already_used or a signature problem",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "unknown_quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "payment_already_used, quote_already_used or tgrd_price_moved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "tgrd_quote_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "permit2_allowance_required (approve call included)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "tgrd_price_unavailable or tgrd_paused (nothing charged)",
             "content": {
               "application/json": {
                 "schema": {
@@ -27116,6 +27729,303 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/gpu/direct/offers": {
+      "get": {
+        "tags": [
+          "Direct GPUs"
+        ],
+        "operationId": "listDirectGpus",
+        "summary": "Fresh, rentable offers (market sync recent, offer not stale, confirmed price, payable on chain)",
+        "parameters": [
+          {
+            "name": "gpu",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_usd_per_hour",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "offers[] with offer_id, source, cloud, gpu, gpu_count, vram_gb, region, usd_per_hour, fetched_at; fresh=false with no offers when the market data is stale"
+          },
+          "503": {
+            "description": "direct_gpu_unavailable (market down or slow). Nothing else is affected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gpu/direct/rentals": {
+      "post": {
+        "tags": [
+          "Direct GPUs"
+        ],
+        "operationId": "rentDirectGpu",
+        "summary": "x402: without X-PAYMENT -> 402 with EIP-3009 typed_data and quote_token; with X-PAYMENT -> pay, start and return SSH access",
+        "parameters": [
+          {
+            "name": "X-PAYMENT",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "base64 JSON {x402Version:1, scheme:'exact', network:'eip155:4663', payload:{signature, authorization, quote_token}}"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "offer_id",
+                  "ssh_public_key"
+                ],
+                "properties": {
+                  "offer_id": {
+                    "type": "string"
+                  },
+                  "hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4,
+                    "default": 1
+                  },
+                  "ssh_public_key": {
+                    "type": "string"
+                  },
+                  "disk_gb": {
+                    "type": "integer",
+                    "minimum": 10,
+                    "maximum": 200,
+                    "default": 20
+                  },
+                  "docker_image": {
+                    "type": "string"
+                  },
+                  "payer": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{40}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Job with output.type gpu_direct (ssh, ends_at, provider_rental_id), receipt (leaf + anchor tx), rental_token"
+          },
+          "400": {
+            "description": "bad_offer_id, bad_hours, bad_disk_gb, bad_docker_image, ssh_public_key_required, payer_required, x402_only"
+          },
+          "402": {
+            "description": "Payment required: accepts[] (scheme exact, USDG, chain 4663) with extra.typed_data and extra.quote_token, plus quote"
+          },
+          "403": {
+            "description": "Refused before payment by the checkers or the spend cap (guard_budget_exceeded)"
+          },
+          "409": {
+            "description": "stale_offer, offer_not_rentable, over_direct_gpu_cap, capacity_full, direct_price_went_up (checked before payment, nothing charged)"
+          },
+          "503": {
+            "description": "direct_gpu_unavailable (market down, slow or our payer wallet low; checked before payment, nothing charged)"
+          }
+        }
+      }
+    },
+    "/api/v1/gpu/direct/rentals/{job_id}": {
+      "get": {
+        "tags": [
+          "Direct GPUs"
+        ],
+        "operationId": "getDirectGpuRental",
+        "summary": "Rental status and SSH access (needs X-Rental-Token)",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{4,64}$"
+            }
+          },
+          {
+            "name": "X-Rental-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "rental_token from the paid rental answer (or the paying wallet's session / API key)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "rental: state, ssh {host, port, user, command}, ends_at, provider_rental_id, provider_payment_tx"
+          },
+          "404": {
+            "description": "not_found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Direct GPUs"
+        ],
+        "operationId": "stopDirectGpuRental",
+        "summary": "Stop the rental early (needs X-Rental-Token)",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{4,64}$"
+            }
+          },
+          {
+            "name": "X-Rental-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "rental_token from the paid rental answer (or the paying wallet's session / API key)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ended. Charged per second for the time the GPU ran; the unused part of the booked time goes back to the payer's TensorGrid credits at once (rental.billing). A stop before it started is refunded in full."
+          },
+          "409": {
+            "description": "not_active"
+          }
+        }
+      }
+    },
+    "/api/v1/gpu/direct/rentals/{job_id}/receipts": {
+      "get": {
+        "tags": [
+          "Direct GPUs"
+        ],
+        "operationId": "getDirectGpuReceipts",
+        "summary": "Dual receipts with verification and cross-check",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{4,64}$"
+            }
+          },
+          {
+            "name": "X-Rental-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "rental_token from the paid rental answer (or the paying wallet's session / API key)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "tensorgrid {leaf, fields, leaf_matches, anchor, anchor_check, verify_url}, provider {receipt, verification}, cross_check {same_payment_tx, same_rental, tensorgrid_receipt_names_rental}"
+          }
+        }
+      }
+    },
+    "/api/v1/gpu/direct/budget-check": {
+      "post": {
+        "tags": [
+          "Direct GPUs"
+        ],
+        "operationId": "checkBudgetProof",
+        "summary": "ZK budget proof (the market's proof scheme) checked by the market's public verifier, plus whether amount_usdg fits the payer's TensorGrid daily spend cap. Read-only.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "proof"
+                ],
+                "properties": {
+                  "proof": {
+                    "type": "object"
+                  },
+                  "amount_usdg": {
+                    "type": "string"
+                  },
+                  "payer": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "proof {valid, floor_usd, liquidity_attested, ...}, spend_cap {fits, cap_usdg}, covers"
+          },
+          "400": {
+            "description": "bad_proof, bad_amount, bad_payer"
+          },
+          "503": {
+            "description": "verifier unreachable"
           }
         }
       }
