@@ -7,7 +7,7 @@ The catalog is served at `GET /api/v1/models`. Prices were checked on **27 Nov 2
 ## How billing works
 
 - **Unit prices.** Each model has a billing unit: an image, a megapixel, a second of video or audio, 1,000 characters, a minute of input audio, a generation, a text job (see Text models below), or a quantum flip (see Quantum below).
-- **Round up.** Usage is rounded up to whole units, the same way the provider bills. A 1024 x 1024 FLUX image is 1 megapixel. A 46 character text to speech request is billed as 1,000 characters.
+- **Round up.** Usage is rounded up to whole units, the same way the provider bills. A 1024 x 1024 FLUX image is 1 megapixel. Text to speech is billed per character, not per started 1,000: the price is the price per 1,000 characters times the characters sent, divided by 1,000, plus the margin. A 46 character request on Eleven Turbo v2.5 costs 0.05 x 46 / 1,000 = 0.0023 USD list, 0.00253 USDG with the 10% margin. The list price per 1,000 characters is the provider's own (fal.ai model pages, checked 13 Dec 2026: Turbo v2.5 0.05, Multilingual v2 0.10, Speech 2.8 Turbo 0.06), which states no minimum per request. Characters are counted as the text's length in UTF-16 code units, the way JavaScript counts a string, after trimming spaces at both ends: a letter, digit, space or punctuation mark is 1, most emoji are 2 and some joined emoji (for example a family emoji) more. The text can be 1 to 5,000 characters, and control characters such as NUL are refused.
 - **Measured, not declared.** Speech to text is priced on the real length of the audio file, which TensorGrid downloads and measures before quoting (mp3, wav, m4a, ogg, flac or webm, up to 60 MB).
 - **Optional extras are off.** Where a provider charges more for an optional feature (a background removal prompt, key terms in transcription, web search in image generation), TensorGrid does not send it, so the base price applies.
 - **USDG.** 1 USDG is treated as 1 US dollar. Amounts in the API are base units with 6 decimals.
@@ -31,9 +31,9 @@ The table below shows list prices. What you pay is the list price plus the margi
 | `kling-2.5-turbo-pro-t2v` | Kling 2.5 Turbo Pro | Kling | Text to video | `prompt` | 0.07 per second | 0.35 for 5 s |
 | `kling-2.5-turbo-pro-i2v` | Kling 2.5 Turbo Pro | Kling | Image to video | `image_url`, `prompt` | 0.07 per second | 0.35 for 5 s |
 | `kling-2.5-turbo-std-i2v` | Kling 2.5 Turbo Standard | Kling | Image to video | `image_url`, `prompt` | 0.042 per second | 0.21 for 5 s |
-| `elevenlabs-tts-turbo-v2.5` | ElevenLabs Turbo v2.5 | ElevenLabs | Text to speech | `text` | 0.05 per 1,000 characters | 0.05 for up to 1,000 characters |
-| `elevenlabs-tts-multilingual-v2` | ElevenLabs Multilingual v2 | ElevenLabs | Text to speech | `text` | 0.10 per 1,000 characters | 0.10 for up to 1,000 characters |
-| `minimax-speech-2.8-turbo` | MiniMax Speech 2.8 Turbo | MiniMax | Text to speech | `text` | 0.06 per 1,000 characters | 0.06 for up to 1,000 characters |
+| `elevenlabs-tts-turbo-v2.5` | ElevenLabs Turbo v2.5 | ElevenLabs | Text to speech | `text` | 0.05 per 1,000 characters | 0.05 for 1,000 characters, 0.00005 for 1 (billed per character) |
+| `elevenlabs-tts-multilingual-v2` | ElevenLabs Multilingual v2 | ElevenLabs | Text to speech | `text` | 0.10 per 1,000 characters | 0.10 for 1,000 characters, 0.0001 for 1 (billed per character) |
+| `minimax-speech-2.8-turbo` | MiniMax Speech 2.8 Turbo | MiniMax | Text to speech | `text` | 0.06 per 1,000 characters | 0.06 for 1,000 characters, 0.00006 for 1 (billed per character) |
 | `elevenlabs-sound-effects-v2` | ElevenLabs Sound Effects v2 | ElevenLabs | Sound effects | `prompt` | 0.002 per second | 0.01 for 5 s |
 | `ace-step-music` | ACE-Step | ACE Studio | Music | `prompt` | 0.0002 per second | 0.012 for 60 s |
 | `elevenlabs-scribe-v2` | ElevenLabs Scribe v2 | ElevenLabs | Speech to text | `audio_url` | 0.008 per minute of audio | 0.008 for up to 60 s |
@@ -50,14 +50,14 @@ Model names and trademarks belong to their owners. Categories for `GET /api/v1/m
 
 ## Optional market data jobs (0.19.11, live on the hosted API; off by default when self-hosting)
 
-Two optional jobs, `strategy-backtest` and `market-scan`, in the category `market-data` ("Market data (optional)"). They are computed by an outside market data provider (Zolva) over x402 in USDG on Robinhood Chain. You pay TensorGrid (x402 or credits); TensorGrid pays the provider from its own payer wallet after your payment is settled.
+Two optional jobs, `strategy-backtest` and `market-scan`, in the category `market-data` ("Market data (optional)"). They are computed by an outside market data provider over x402 in USDG on Robinhood Chain. You pay TensorGrid (x402 or credits); TensorGrid pays the provider from its own payer wallet after your payment is settled.
 
 | Model id | What it does | Inputs | Price you pay |
 |---|---|---|---|
 | `strategy-backtest` | Replays momentum, mean reversion or your own rules on 1 to 3 markets over the last 1 to 30 days of hourly prices, compared with holding | `strategy`, `markets` (1 to 3), optional `days`, `capital`, `max_position_pct`, `stop_loss_pct`, `venue`, `compact`, `rules` | 0.03 USDG per backtest (the provider's price, no margin) |
 | `market-scan` | Every market the provider tracks at the latest hourly close, with price, changes, z-score, RSI and trend | none | 0.02 USDG per scan (the provider's price, no margin) |
 
-Rules: opt-in only. They run only when you name the model id. They are never a default and the router never picks them unless `job.models` lists the id. They are available only when the operator sets `TENSORGRID_PARTNER_JOBS=1`; while off they are not listed, answer `unknown_model` and no page, spec or MCP schema mentions them. They are not part of the default model list or its total: list them with `GET /api/v1/models?category=market-data`. `markets` is a comma separated string or a list; an unknown market is refused before payment with `400 bad_partner_input` and `field` `markets`. Nothing contacts the provider at startup or on page load. If the provider is unavailable before you pay, the answer is `503 partner_job_unavailable` and nothing is charged. If it fails after you paid, the payment is refunded to your TensorGrid credits. The receipt adds a `partner` block (`provider`, `job`, `provider_payment_tx`, `result_hash`) before the optional `sigil_memory`. Paper results on past prices, not investment advice.
+Rules: opt-in only. They run only when you name the model id. They are never a default and the router never picks them unless `job.models` lists the id. They are available only when the operator sets `TENSORGRID_PARTNER_JOBS=1`; while off they are not listed, answer `unknown_model` and no page, spec or MCP schema mentions them. They are not part of the default model list or its total: list them with `GET /api/v1/models?category=market-data`. `markets` is a comma separated string or a list; an unknown market is refused before payment with `400 bad_partner_input` and `field` `markets`. Nothing contacts the provider at startup or on page load. If the provider is unavailable before you pay, the answer is `503 partner_job_unavailable` and nothing is charged. If it fails after you paid, the payment is refunded to your TensorGrid credits. The receipt adds a `partner` block (`provider`, `job`, `provider_payment_tx`, `result_hash`) before the optional `sigil_memory`. Results are **Hypothetical, not financial advice**: every finished result carries `output.disclaimer` with that label, and the app shows it above the result.
 
 ## Get a price
 

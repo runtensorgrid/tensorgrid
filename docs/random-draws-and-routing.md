@@ -15,7 +15,7 @@ Pick winners, shuffle a reveal order, roll dice or flip coins for raffles, givea
 
 | Field | Meaning |
 |---|---|
-| `mode` | `pick` (count winners, no repeats), `shuffle` (full order, up to 1,000 entries), `dice` (count rolls from min to max, default 1 to 6), `coin` (count flips) |
+| `mode` | `pick` (count winners, no repeats), `shuffle` (full order of 2 to 100 `items`, or of a range of up to 1,000 numbers), `dice` (count rolls from min to max, default 1 to 6), `coin` (count flips) |
 | `items` | 2 to 100 entries (each up to 64 characters, 3,000 in total), as a list or one per line. For `pick` and `shuffle` |
 | `min`, `max` | A number range instead of `items` (up to 4,294,967,295). Also the dice range |
 | `count` | 1 to 100 |
@@ -128,7 +128,7 @@ Optional market data jobs (0.19.11): `strategy-backtest` and `market-scan` are o
 | Tool | What it does |
 |---|---|
 | `quote_random_draw` | Free price and request hash for a draw |
-| `random_draw` | Run a draw on IBM Quantum hardware or the simulator (credits or x402) |
+| `random_draw` | Run a draw on the simulator (default) or IBM Quantum hardware (`backend: "hardware"`). Pays only with `pay_with: "credits"` or a `payer`; otherwise it returns the free price. `full: true` adds every measured shot |
 | `verify_random_draw` | Public verify view by receipt hash |
 | `quote_route` | Compare targets for a job and your limits, with exact prices and reasons |
 | `route_job` | Route, then run the chosen target (credits or x402) |

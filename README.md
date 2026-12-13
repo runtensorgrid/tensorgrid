@@ -130,7 +130,7 @@ Strike is paid from credits only, takes one GPU per order and fills offers under
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.19.14:
+`GET /api/v1/status` always shows the current state. As of version 0.19.15:
 
 | Part | State |
 |---|---|
@@ -153,7 +153,7 @@ Strike is paid from credits only, takes one GPU per order and fills offers under
 | GPU rental (from credits or x402, billed per second; unused time refunded to credits) | Operational |
 | Refunds to credits when a paid run fails, or when a paid GPU never becomes ready | Operational |
 | Plain USDG transfer hash as payment for a run (`transfer_proof_not_accepted`) | Not accepted (use `exact` or credits; a transfer adds credits) |
-| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.19.14, 33 tools (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
+| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.19.15, 33 tools (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
 | Strike: a standing GPU order paid from credits, filled at the live lowest offer at or under your max (see [docs/STRIKE.md](docs/STRIKE.md)) | Operational |
 | Optional Sigil pinned memory pointer (`sigil_memory`) saved on the receipt and part of its hash, with lookup of your own receipts by pointer | Operational |
 | Optional market data jobs, opt-in only: `strategy-backtest` (0.03 USDG) and `market-scan` (0.02 USDG), computed by an outside market data provider at its price with no margin | Operational |

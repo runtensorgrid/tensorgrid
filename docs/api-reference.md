@@ -59,7 +59,7 @@ curl -s $B/api/v1/status
   "components": {
     "gpu_prices":           { "status": "operational", "note": "Weekly GPU market price data (CC BY 4.0), served from cache." },
     "chain_block":          { "status": "operational", "note": "Reading Robinhood Chain blocks over the public RPC." },
-    "payment_verification": { "status": "operational", "note": "Verifies on-chain USDG transfers to 0x787b...5b51 on chain 4663." },
+    "payment_verification": { "status": "operational", "note": "Checks signed USDG payments (EIP-3009) to 0x787b...5b51 on chain 4663. A plain transfer pays for nothing by itself; it only counts as a credit deposit." },
     "output":               { "status": "operational", "note": "Paid AI model runs are enabled." },
     "x402_exact":           { "status": "disabled",    "note": "Signature verification is available at POST /api/v1/x402/verify. On-chain settlement is switched off." },
     "state":                { "status": "operational", "shared": true, "note": "Quotes, jobs, replay locks and rate limits are stored durably and shared across instances." }
@@ -231,7 +231,7 @@ curl -s -X POST $B/api/v1/price -H 'content-type: application/json' -d '{"model"
   "amount_usdc": "0.0033",
   "unit": "megapixel",
   "quantity": 1,
-  "summary": "1 image, square_hd",
+  "summary": "1 image, Square HD (1024 x 1024)",
   "margin_bps": 1000
 }
 ```
@@ -326,7 +326,7 @@ Body: `quote_id` (or `quote_token`) and `authorization` plus `signature` (EIP-30
 | `402` | `nonce_already_used` (a signed payment replayed, v1 or v2; x402 Payment Failed), or `tx_not_found` |
 | `409` | `quote_already_used`, `payment_already_used` or `settlement_in_progress` |
 | `410` | `quote_expired` |
-| `500` | The run or GPU failed after payment. The body is the job JSON (`job_id`, `status`, `refund`, `note`); the status is 500, not 502, because Cloudflare replaces 502 and 504 answers with its own page. If a run you paid for fails, the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that could not be done, the job is `failed_refund_due` and `POST /api/v1/account/refunds` moves it. A GPU paid over x402 that could not start is refunded the same way: the full payment goes into the paying wallet's account credits as cash credit (the same as deposited USDG), once, status `refunded_to_credits`, `refund.state_text` "Refunded as account credit" and `refund.credit_entry` (the ledger entry linked to the job). If the wallet has no account yet, it is created and the credit is there when it signs in |
+| `200` with `run_failed: true` | The run or GPU failed after an x402 or transfer payment settled. The payment went through, so the answer is 200 with the settlement header (`PAYMENT-RESPONSE` or `X-PAYMENT-RESPONSE`, the same version you paid with), as the x402 spec says for a settled payment; an x402 client must not sign and pay again. The body is the job JSON with `run_failed: true`, `payment_settled: true`, `job_id`, `status`, `refund`, `message` and `note` (where the money went). Runs paid from credits that fail still answer `500` with the hold released. If a run you paid for fails, the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that could not be done, the job is `failed_refund_due` and `POST /api/v1/account/refunds` moves it. A GPU paid over x402 that could not start is refunded the same way: the full payment goes into the paying wallet's account credits as cash credit (the same as deposited USDG), once, status `refunded_to_credits`, `refund.state_text` "Refunded as account credit" and `refund.credit_entry` (the ledger entry linked to the job). If the wallet has no account yet, it is created and the credit is there when it signs in. An optional operator setting (`TENSORGRID_GPU_REFUNDS_ONCHAIN=1`, off by default) sends USDG back on chain instead: status `failed_refunding`, then `refunded_onchain` with `refund.tx_hash` |
 
 ## Random draws and auto-route
 
@@ -406,7 +406,7 @@ The receipt fields, the stored leaf, a recomputed leaf and whether they match, a
 
 The leaf is `keccak256` over the UTF-8 bytes of a JSON object with exactly these keys in this order: `v, job_id, quote_id, model, amount, asset, chain_id, payment_tx, payee, guard_attestation, model_request_id, completed_at`. Text jobs append `usage` (token counts) and QFlip jobs append `backend`, `shots`, `circuit_hash` and `result` (`flip` and `counts` as `[bits, count]` pairs sorted by bits, for example `[["00",1],["11",1]]`), in that order, only when they are present. A receipt for a job sent with `sigil_memory` appends `sigil_memory` last. Receipts made without those fields keep the same leaf. Anyone can recompute it from the fields. `guard_attestation` is a TensorGrid id (`tg-guard-` + 32 hex characters) for the spend check that allowed the payment.
 
-A receipt for an optional market data job (0.19.11) appends `partner` (`provider`, `job`, `provider_payment_tx`, `result_hash`) before `sigil_memory`. Receipts of other jobs are unchanged.
+A receipt for an optional market data job (0.19.11) appends `partner` (`provider`, `job`, `provider_payment_tx`, `result_hash`) before `sigil_memory`. Receipts of other jobs are unchanged. The finished job itself carries `output.disclaimer` ("Hypothetical, not financial advice"), and the two models list `provider` and `disclaimer` in `GET /api/v1/models?category=market-data`.
 
 ### Sigil pinned memory on a receipt
 
@@ -475,7 +475,7 @@ Body `{"nonce":"...","signature":"0x..."}` where the signature is `personal_sign
 
 ### `DELETE /api/v1/auth/session`
 
-Signs the current session out.
+Signs the current session out. Safe to repeat: with no token, or a token that already ended, it still answers `200 {"ok": true}` and changes nothing.
 
 ### `GET /api/v1/token/holder`
 
@@ -533,7 +533,7 @@ Body is the model (`qflip`, `qgrid-sim` or `qgrid-qasm`) and its inputs, the sam
 
 ### `POST /api/v1/account/deposits` (session)
 
-Body `{"tx_hash":"0x..."}`: a USDG transfer on chain 4663 from the signed-in wallet to `deposit.pay_to`, at least `TENSORGRID_MIN_DEPOSIT_USDC` (0.01) and at most `TENSORGRID_DEPOSIT_MAX_AGE_SEC` old (7 days). `201` with `amount_usdc` and `entry_id`. Not mined or not confirmed yet: `409` with `retryable: true`. Already used for a deposit or a payment: `409 payment_already_used`. From another wallet: `400 deposit_from_other_wallet`.
+Body `{"tx_hash":"0x..."}`: a USDG transfer on chain 4663 from the signed-in wallet to `deposit.pay_to`, at least `TENSORGRID_MIN_DEPOSIT_USDC` (1 USDG) and at most `TENSORGRID_DEPOSIT_MAX_AGE_SEC` old (7 days). `201` with `amount_usdc` and `entry_id`. A smaller transfer is kept, not lost: `202` with `kept: true`, `credited: false`, `kept_total_usdc` and `kept_count`. Kept transfers from the same wallet add up and are credited as one deposit once they reach 1 USDG, or together with that wallet's next deposit; until then `GET /api/v1/account` shows them in `deposit.below_minimum`. Transfers mined before the 1 USDG minimum started keep the old 0.01 USDG minimum (below it: `400 amount_too_low`). Not mined or not confirmed yet: `409` with `retryable: true`. Already used for a deposit or a payment: `409 payment_already_used`. From another wallet: `400 deposit_from_other_wallet`.
 
 ### `POST /api/v1/account/runs`
 
@@ -636,9 +636,27 @@ Invite links and gift links are available to every signed-in wallet. The only in
 | `GET /api/v1/gifts/{token}` | Gift link status: amount each and people left. Never shows the sender. Public |
 | `POST /api/v1/gifts/{token}/claim` | Claim a gift link. New wallets only, one gift per wallet. Claimed credits are bonus credits. Session |
 
+## More public routes
+
+| Route | Description |
+|---|---|
+| `POST /api/v1/jobs/{job_id}/links/revoke` | The payer's session or API key only. Ends every signed link to this run handed out so far and returns new ones: `job_id`, `links_revoked_at`, `links` (`job_url`, `receipt_url`, `expires_at`). `401` without auth, `404` for a run that is not yours |
+| `GET /api/v1/gpu/rentals/{job_id}`, `DELETE /api/v1/gpu/rentals/{job_id}` | A GPU rental paid once with USDG (x402): state and connection details, or stop it now. Same auth as the job (the paying wallet's session or API key, or the signed link) |
+| `GET /api/v1/account/gpu/rentals/{job_id}`, `DELETE` the same path, `POST /api/v1/account/gpu/rentals/{job_id}/keepalive` | The credit rental routes above, with the rental's job id as `{id}` |
+| `GET /api/v1/quantum/presets` | QGrid presets, gates and limits (8 qubits, 64 gates, 1,024 shots, 4,000 QASM characters) and hardware prices. Free |
+| `POST /api/v1/quantum/preview` | Free circuit preview for a preset or OpenQASM 2: qubits, gates, `circuit_hash` and the price. Nothing is stored or charged |
+| `GET /api/v1/milestones` | The roadmap phases and their status, as shown on the roadmap page |
+| `GET /api/v1/referrals/rules` | Invite reward rules and whether the invite budget is on today |
+| `GET /api/v1/invite/{code}` | Whether an invite code is valid (`{"valid": false}` otherwise) |
+| `GET /api/v1/account/referrals`, `GET /api/v1/account/referrals.csv`, `POST /api/v1/account/referrals/link` | Session: your invite code, rewards and CSV export; link your wallet to an inviter's code |
+| `GET /api/v1/gifts/{token}`, `POST /api/v1/gifts/{token}/claim` | Look up a gift link and claim it (claim needs a session). An unknown or used up link answers `available: false` |
+| `GET /api/v1/account/gifts`, `POST /api/v1/account/gifts`, `DELETE /api/v1/account/gifts/{id}` | Session: gift links made from your own credits, only on hosts where gift links are switched on. Cancelling returns the unclaimed part |
+| `GET /api/v1/openapi.json` | The same spec as `/openapi.json` |
+| `GET /healthz` | Plain liveness check, like `/livez` |
+
 ## Owner-only routes
 
-Routes under `/api/v1/admin/` are for the operator of an instance and are not part of the public API. They need the `X-Owner-Token` header (its SHA-256 is set in `TENSORGRID_OWNER_TOKEN_SHA256`); without it they answer `401`, with a wrong one `403`. The header is never allowed cross-origin.
+Routes under `/api/v1/admin/` are for the operator of an instance and are not part of the public API. They need the `X-Owner-Token` header (its SHA-256 is set in `TENSORGRID_OWNER_TOKEN_SHA256`); without it they answer `401`, with a wrong one `403`. After 5 wrong tokens from one client within 15 minutes, every request from it that sends `X-Owner-Token` answers `429 owner_auth_locked` for 15 minutes (with `Retry-After`), and the operator gets an alert in the server and audit logs. The header is never allowed cross-origin.
 
 ## Uploads
 
@@ -699,7 +717,7 @@ Every error is JSON in one shape:
 | `runs_opening_soon` | 503 | Paid runs are not switched on for this host. Nothing charged |
 | `config_error`, `shared_store_required`, `store_unavailable` | 503 | Server side setup problem. Nothing charged |
 | `chain_unavailable` | 502 | Robinhood Chain RPC not reachable (`retryable`) |
-| `failed_refund_due` | 500 | Paid, then the model failed, and the automatic move to credits could not be made. `POST /api/v1/account/refunds` moves it |
+| `failed_refund_due` | 200 (`run_failed: true`) | Paid, then the model failed, and the automatic move to credits could not be made. `POST /api/v1/account/refunds` moves it |
 
 ## Rate limits
 
@@ -731,7 +749,9 @@ curl -s "$B/api/v1/gpu/offers?limit=1" | head -c 400
 
 ## CORS and headers
 
-- API routes answer browsers from the origins in `TENSORGRID_CORS_ORIGINS` (the hosted service allows the TensorGrid sites). No cookies are used.
+- API routes answer browsers from the origins in `TENSORGRID_CORS_ORIGINS` (the hosted service allows the TensorGrid sites). When it is not set, a live host allows only its own site origin and a test server allows any origin. No cookies are used.
+- A browser `POST` (one with an `Origin` header) whose content type is not JSON gets `415 unsupported_media_type`. Send `content-type: application/json`. Uploads keep their own file types.
+- `quote_token` values are encrypted (they start with `e1.`). Treat them as opaque strings and send them back unchanged.
 - Local development: `http://localhost` and `http://127.0.0.1` on any port also get CORS for public read routes and for calls with an API key (`Authorization: Bearer tgk_...`). They never get CORS for sign-in routes (`/api/v1/auth/*`), owner routes, or any request that carries a wallet session token, so a page on your machine cannot act with a browser session. `https://localhost` and look-alike hosts are not allowed.
 - `401` answers carry `WWW-Authenticate: Bearer realm="tensorgrid"`.
 - Exposed response headers: `PAYMENT-REQUIRED`, `PAYMENT-RESPONSE`, `X-PAYMENT-RESPONSE`, `X-Request-Id`, `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `WWW-Authenticate`, `Idempotent-Replayed`, `X-Api-Version`.
@@ -741,3 +761,4 @@ curl -s "$B/api/v1/gpu/offers?limit=1" | head -c 400
 
 - The version is in the path (`/api/v1`) and in the `X-Api-Version` header. Additive changes (new fields, new routes, new models) can happen inside v1 and raise the minor number: `1.1` (release 0.8.0) added accounts, credits, API keys and GPU rentals from credits; `1.2` (release 0.9.0) added public stats (`/api/v1/stats/public`, `/api/v1/models/{id}/stats`), saved SSH keys and a `maker` object on each model; `1.3` (release 0.9.3) added the free sample run (`/api/v1/account/sample`) and account deletion (`DELETE /api/v1/account`); release 0.14.0 added QGrid free trials (`/api/v1/account/qgrid-trial`: first 2 QGrid runs free per wallet, then paid). Breaking changes get a new path version.
 - Older unversioned paths (`/api/...`) and `POST /api/v1/generate` still work and are marked `deprecated` in the OpenAPI spec. Use `/api/v1/x402/{model}` for new code.
+- Sunset: the unversioned paths that have an `/api/v1` successor stop after **Tue, 12 Jan 2027 00:00:00 GMT**: `GET /api/gpus` and `/api/prices` (use `/api/v1/gpus`), `GET /api/models`, `POST /api/quote`, `POST /api/inference/{model}` (use `POST /api/v1/quote`), `POST /api/quote/{quote_id}/commit`, `POST /api/commit` (use `POST /api/v1/quote/{quote_id}/commit`), `POST /api/jobs`, `GET /api/jobs/{job_id}`, `POST /api/x402/inference/{model}` (use `/api/v1/x402/{model}`) and `GET /api/gpu/offers`. Until then every answer from them carries `Deprecation: true`, `Sunset: Tue, 12 Jan 2027 00:00:00 GMT` and a `Link` header with `rel="successor-version"` (the `/api/v1` path) and `rel="sunset"` (this section). The operator can move the date with `TENSORGRID_LEGACY_SUNSET`. `/api/health`, `/api/config`, `/api/chain`, `/api/mcp` and `POST /api/v1/generate` are not part of this sunset and keep working.

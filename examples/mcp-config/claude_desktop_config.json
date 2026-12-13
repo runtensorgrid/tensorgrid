@@ -2,7 +2,7 @@
   "mcpServers": {
     "tensorgrid": {
       "command": "node",
-      "args": ["/absolute/path/to/tensorgrid/mcp/dist/index.js"],
+      "args": ["/absolute/path/to/tensorgrid/mcp/index.js"],
       "env": { "TENSORGRID_API_URL": "https://api.tensorgrid.run" }
     }
   }

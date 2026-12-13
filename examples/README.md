@@ -49,7 +49,7 @@ Paid runs are operational on the public host, so the `exact` clients spend real 
 |---|---|
 | [`mcp-config/cursor.mcp.json`](mcp-config/cursor.mcp.json) | Cursor (`.cursor/mcp.json`) |
 | [`mcp-config/vscode.mcp.json`](mcp-config/vscode.mcp.json) | VS Code (`.vscode/mcp.json`) |
-| [`mcp-config/claude_desktop_config.json`](mcp-config/claude_desktop_config.json) | Claude Desktop, local stdio from `mcp/dist/index.js` after `npm install` |
+| [`mcp-config/claude_desktop_config.json`](mcp-config/claude_desktop_config.json) | Claude Desktop, local stdio from `mcp/index.js` after `npm install` |
 
 Claude Code: `claude mcp add --transport http tensorgrid https://mcp.tensorgrid.run/mcp`.
 

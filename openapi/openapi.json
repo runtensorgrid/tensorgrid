@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.19.14",
+    "version": "0.19.15",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Strike is a standing GPU order: set a max USDG per hour and TensorGrid fills it from the lowest matching offer, with the unused hold released. Site: https://tensorgrid.run . Announcements: https://x.com/runtensorgrid . MCP: https://mcp.tensorgrid.run/mcp . Docs: https://docs.tensorgrid.run . Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -438,6 +438,16 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limited",
             "content": {
@@ -596,6 +606,16 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limited",
             "content": {
@@ -607,11 +627,11 @@
             }
           },
           "500": {
-            "description": "Paid but the GPU could not be started: the full payment goes into the paying wallet's account credits as cash credit, once (status refunded_to_credits, refund.state_text \"Refunded as account credit\", refund.credit_entry). Sent as 500, not 502, because Cloudflare replaces 502 with its own page",
+            "description": "Server error before any payment settled",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Job"
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1963,6 +1983,16 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limited",
             "content": {
@@ -2050,6 +2080,16 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2188,6 +2228,16 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2382,8 +2432,38 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict: the object is busy or in another state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone: expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2489,6 +2569,26 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2624,12 +2724,32 @@
               }
             }
           },
-          "500": {
-            "description": "Paid, then the run failed: refunded into the wallet's account credits (status refunded_to_credits, refund block). Sent as 500 because Cloudflare replaces 502 with its own page",
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Job"
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error before any payment settled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -3376,6 +3496,16 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5612,6 +5742,16 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -5744,6 +5884,16 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6660,6 +6810,26 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7127,6 +7297,16 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -7917,6 +8097,26 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -7994,6 +8194,16 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -10530,7 +10740,9 @@
               }
             }
           }
-        }
+        },
+        "description": "Older path. It stops after Tue, 12 Jan 2027 00:00:00 GMT (Sunset header). Use /api/v1/gpus.",
+        "x-sunset": "Tue, 12 Jan 2027 00:00:00 GMT"
       }
     },
     "/api/prices": {
@@ -10742,7 +10954,9 @@
               }
             }
           }
-        }
+        },
+        "description": "Older path. It stops after Tue, 12 Jan 2027 00:00:00 GMT (Sunset header). Use /api/v1/gpus.",
+        "x-sunset": "Tue, 12 Jan 2027 00:00:00 GMT"
       }
     },
     "/api/models": {
@@ -10948,7 +11162,9 @@
               }
             }
           }
-        }
+        },
+        "description": "Older path. It stops after Tue, 12 Jan 2027 00:00:00 GMT (Sunset header). Use /api/v1/models.",
+        "x-sunset": "Tue, 12 Jan 2027 00:00:00 GMT"
       }
     },
     "/api/quote": {
@@ -11126,6 +11342,16 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limited",
             "content": {
@@ -11146,7 +11372,9 @@
               }
             }
           }
-        }
+        },
+        "description": "Older path. It stops after Tue, 12 Jan 2027 00:00:00 GMT (Sunset header). Use /api/v1/quote.",
+        "x-sunset": "Tue, 12 Jan 2027 00:00:00 GMT"
       }
     },
     "/api/inference/{model}": {
@@ -11324,6 +11552,16 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limited",
             "content": {
@@ -11345,6 +11583,8 @@
             }
           }
         },
+        "description": "Older path. It stops after Tue, 12 Jan 2027 00:00:00 GMT (Sunset header). Use /api/v1/quote.",
+        "x-sunset": "Tue, 12 Jan 2027 00:00:00 GMT",
         "parameters": [
           {
             "name": "model",
@@ -11575,6 +11815,16 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limited",
             "content": {
@@ -11586,6 +11836,8 @@
             }
           }
         },
+        "description": "Older path. It stops after Tue, 12 Jan 2027 00:00:00 GMT (Sunset header). Use /api/v1/quote/{quote_id}/commit.",
+        "x-sunset": "Tue, 12 Jan 2027 00:00:00 GMT",
         "parameters": [
           {
             "name": "quote_id",
@@ -11819,6 +12071,16 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limited",
             "content": {
@@ -11829,7 +12091,9 @@
               }
             }
           }
-        }
+        },
+        "description": "Older path. It stops after Tue, 12 Jan 2027 00:00:00 GMT (Sunset header). Use /api/v1/quote/{quote_id}/commit.",
+        "x-sunset": "Tue, 12 Jan 2027 00:00:00 GMT"
       }
     },
     "/api/jobs": {
@@ -12240,12 +12504,32 @@
               }
             }
           },
-          "500": {
-            "description": "Paid, then the run failed: refunded into the wallet's account credits (status refunded_to_credits, refund block). Sent as 500 because Cloudflare replaces 502 with its own page",
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Job"
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error before any payment settled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -12261,6 +12545,8 @@
             }
           }
         },
+        "description": "Older path. It stops after Tue, 12 Jan 2027 00:00:00 GMT (Sunset header). Use /api/v1/jobs.",
+        "x-sunset": "Tue, 12 Jan 2027 00:00:00 GMT",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -12272,6 +12558,118 @@
             }
           }
         ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/links/revoke": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Revoke every signed link to this run handed out so far and get new ones. The payer's session or API key only.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job_id": {
+                      "type": "string"
+                    },
+                    "links_revoked_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "links": {
+                      "type": "object",
+                      "properties": {
+                        "job_url": {
+                          "type": "string"
+                        },
+                        "receipt_url": {
+                          "type": "string"
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/jobs/{job_id}": {
@@ -12839,6 +13237,8 @@
             }
           }
         },
+        "description": "Older path. It stops after Tue, 12 Jan 2027 00:00:00 GMT (Sunset header). Use /api/v1/jobs/{job_id}.",
+        "x-sunset": "Tue, 12 Jan 2027 00:00:00 GMT",
         "parameters": [
           {
             "name": "job_id",
@@ -13247,8 +13647,38 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict: the object is busy or in another state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone: expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -13278,6 +13708,8 @@
             }
           }
         },
+        "description": "Older path. It stops after Tue, 12 Jan 2027 00:00:00 GMT (Sunset header). Use /api/v1/x402/{model}.",
+        "x-sunset": "Tue, 12 Jan 2027 00:00:00 GMT",
         "parameters": [
           {
             "name": "model",
@@ -13530,6 +13962,12 @@
                               }
                             }
                           }
+                        },
+                        "disclaimer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "images": {
                           "type": [
@@ -13996,6 +14434,12 @@
                               "null"
                             ]
                           },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "output_type": {
                             "type": [
                               "string",
@@ -14039,6 +14483,12 @@
                             ]
                           },
                           "relayer": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sent_by": {
                             "type": [
                               "string",
                               "null"
@@ -14130,6 +14580,26 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict: the object is busy or in another state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone: expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "413": {
             "description": "Request body too large",
             "content": {
@@ -14140,8 +14610,18 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
-            "description": "Rate limited",
+            "description": "Rate limited (see Retry-After)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15120,7 +15600,9 @@
               }
             }
           }
-        }
+        },
+        "description": "Older path. It stops after Tue, 12 Jan 2027 00:00:00 GMT (Sunset header). Use /api/v1/gpu/offers.",
+        "x-sunset": "Tue, 12 Jan 2027 00:00:00 GMT"
       }
     },
     "/api/deploy": {
@@ -15241,6 +15723,16 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -15526,6 +16018,16 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -15602,6 +16104,16 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -16060,6 +16572,16 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "sample_network_limit or samples_used_up (Free samples are used up for today)",
             "content": {
@@ -16261,6 +16783,16 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -16493,7 +17025,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Add credits: send USDG from your signed-in wallet to pay_to on chain 4663, then submit the tx hash. Verified on chain, credited once. A plain transfer to pay_to is also credited to the sending address on its own after 40 blocks (smart accounts too), so the hash is optional; the same transfer is never credited twice.",
+        "summary": "Add credits: send USDG from your signed-in wallet to pay_to on chain 4663, then submit the tx hash (at least 1 USDG; a smaller transfer is kept and added up, answer 202). Verified on chain, credited once. A plain transfer to pay_to is also credited to the sending address on its own after 40 blocks (smart accounts too), so the hash is optional; the same transfer is never credited twice.",
         "security": [
           {
             "bearer": []
@@ -16518,12 +17050,72 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "Already credited: the same entry, nothing added twice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "already": {
+                      "type": "boolean"
+                    },
+                    "entry_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
           "201": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LedgerResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Below the 1 USDG minimum: kept, not lost. Kept transfers from this wallet are credited together once they reach the minimum, or with its next deposit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kept": {
+                      "type": "boolean"
+                    },
+                    "credited": {
+                      "type": "boolean"
+                    },
+                    "entry_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "min_usdc": {
+                      "type": "string"
+                    },
+                    "kept_total_usdc": {
+                      "type": "string"
+                    },
+                    "kept_count": {
+                      "type": "integer"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -16570,6 +17162,26 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
             "content": {
               "application/json": {
                 "schema": {
@@ -16931,6 +17543,26 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Run failed: status failed_refunded, nothing charged",
             "content": {
@@ -17246,6 +17878,26 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
             "content": {
               "application/json": {
                 "schema": {
@@ -17943,6 +18595,16 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "too_many_links",
             "content": {
@@ -18285,6 +18947,16 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "too_many_today",
             "content": {
@@ -18605,6 +19277,16 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "too_many_claims",
             "content": {
@@ -18841,6 +19523,26 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19171,6 +19873,26 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -19336,6 +20058,16 @@
               }
             }
           },
+          "403": {
+            "description": "Refused (policy, ownership or owner token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "405": {
             "description": "Method not allowed (see the Allow header)",
             "content": {
@@ -19448,8 +20180,28 @@
               }
             }
           },
+          "400": {
+            "description": "Bad request: a field is missing or not valid (error names it). Nothing was charged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused (policy, ownership or owner token)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19468,8 +20220,38 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict: the object is busy or in another state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19576,6 +20358,26 @@
               }
             }
           },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "503": {
             "description": "freeze_check_unavailable",
             "content": {
@@ -19644,6 +20446,26 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
             "content": {
               "application/json": {
                 "schema": {
@@ -19877,6 +20699,26 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -20056,8 +20898,38 @@
               }
             }
           },
+          "400": {
+            "description": "Bad request: a field is missing or not valid (error names it). Nothing was charged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused (policy, ownership or owner token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -20126,6 +20998,26 @@
           },
           "401": {
             "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused (policy, ownership or owner token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -20934,6 +21826,26 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
             "content": {
               "application/json": {
                 "schema": {
@@ -21913,6 +22825,16 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -23902,6 +24824,16 @@
           },
           "413": {
             "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
             "content": {
               "application/json": {
                 "schema": {
@@ -27272,10 +28204,17 @@
                   "type": "object",
                   "properties": {
                     "name": {
-                      "const": "Global Dollar"
+                      "enum": [
+                        "Global Dollar",
+                        "Global Dollar TEST (TensorGrid test mode, not valid on chain)"
+                      ],
+                      "description": "EIP-712 domain name to sign. Live: the USDG token's own name. Test builds use a test-only name so a test signature is never valid on chain."
                     },
                     "version": {
-                      "const": "1"
+                      "enum": [
+                        "1",
+                        "test-1"
+                      ]
                     },
                     "quote": {
                       "const": "per_payer",
@@ -27306,6 +28245,13 @@
         "properties": {
           "job_id": {
             "type": "string"
+          },
+          "run_failed": {
+            "type": "boolean",
+            "description": "true when the payment settled but the run or GPU then failed. The answer is still 200 with the settlement header (x402: the payment went through, do not pay again); message and note say where the money went (refund)"
+          },
+          "payment_settled": {
+            "type": "boolean"
           },
           "status": {
             "type": "string",
@@ -27367,6 +28313,10 @@
               },
               "sample": {
                 "type": "boolean"
+              },
+              "disclaimer": {
+                "type": "string",
+                "description": "Optional market data jobs only (strategy-backtest, market-scan): \"Hypothetical, not financial advice\". Show it with the result."
               }
             }
           },
