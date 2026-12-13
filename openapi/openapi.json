@@ -17025,7 +17025,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Add credits: send USDG from your signed-in wallet to pay_to on chain 4663, then submit the tx hash (at least 1 USDG; a smaller transfer is kept and added up, answer 202). Verified on chain, credited once. A plain transfer to pay_to is also credited to the sending address on its own after 40 blocks (smart accounts too), so the hash is optional; the same transfer is never credited twice.",
+        "summary": "Add credits: send USDG from your signed-in wallet to pay_to on chain 4663, then submit the tx hash (at least 0.1 USDG; a smaller transfer is kept and added up, answer 202). Verified on chain, credited once. A plain transfer to pay_to is also credited to the sending address on its own after 40 blocks (smart accounts too), so the hash is optional; the same transfer is never credited twice.",
         "security": [
           {
             "bearer": []
@@ -17085,7 +17085,7 @@
             }
           },
           "202": {
-            "description": "Below the 1 USDG minimum: kept, not lost. Kept transfers from this wallet are credited together once they reach the minimum, or with its next deposit",
+            "description": "Below the 0.1 USDG minimum: kept, not lost. Kept transfers from this wallet are credited together once they reach the minimum, or with its next deposit",
             "content": {
               "application/json": {
                 "schema": {
