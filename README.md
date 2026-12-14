@@ -198,18 +198,18 @@ Ten phases. The live roadmap, with each phase switched on only when it runs, is 
 
 | Phase | Name | Status |
 | --- | --- | --- |
-| 1 | Signal: Price Index and Public API | Live |
-| 2 | Handshake: Hosted MCP and x402 Discovery | Live |
-| 3 | Meter: Settlement | Live |
-| 4 | Keystone: Holder Tiers and Referrals | Live |
-| 5 | Beacon: Growth and Distribution (also open models with fewer filters, carried over from Phase 4) | Planned |
+| 1 | Signal: Price Index and Public API | Done |
+| 2 | Handshake: Hosted MCP and x402 Discovery | Done |
+| 3 | Meter: Settlement | Done |
+| 4 | Keystone: Holder Tiers and Referrals | Done |
+| 5 | Beacon: Growth and Distribution (also open models with fewer filters, carried over from Phase 4) | Live (current phase) |
 | 6 | Glass: Fees on Chain | Planned |
 | 7 | Mesh: The Open Grid | Planned |
 | 8 | Anchor: Holding-time Boosts | Planned |
 | 9 | Notary: Proof of Compute and the GPU Price Oracle | Planned |
 | 10 | Autonomy: The Agent Economy and Business Use | Planned |
 
-Phases 1 to 4 are live and later phases are planned. No dates promised. Follow [@runtensorgrid](https://x.com/runtensorgrid) for news. Changes are in the [changelog](CHANGELOG.md).
+Phases 1 to 4 are done, Phase 5 is the current live phase, and later phases are planned. No dates promised. Follow [@runtensorgrid](https://x.com/runtensorgrid) for news. Changes are in the [changelog](CHANGELOG.md).
 
 ## Security
 
