@@ -24,6 +24,8 @@ TensorGrid exposes one versioned REST API under `/api/v1`. This page documents e
 
 ## Basics
 
+Amounts: every field named `*_usdc` also comes as `*_usdg` with the same value (the token is USDG). The older `*_usdc` names stay for existing clients.
+
 | | |
 |---|---|
 | Base URL | `https://api.tensorgrid.run` (hosted API), or your own host |
@@ -231,8 +233,7 @@ curl -s -X POST $B/api/v1/price -H 'content-type: application/json' -d '{"model"
   "amount_usdc": "0.0033",
   "unit": "megapixel",
   "quantity": 1,
-  "summary": "1 image, Square HD (1024 x 1024)",
-  "margin_bps": 1000
+  "summary": "1 image, Square HD (1024 x 1024)"
 }
 ```
 
@@ -326,7 +327,7 @@ Body: `quote_id` (or `quote_token`) and `authorization` plus `signature` (EIP-30
 | `402` | `nonce_already_used` (a signed payment replayed, v1 or v2; x402 Payment Failed), or `tx_not_found` |
 | `409` | `quote_already_used`, `payment_already_used` or `settlement_in_progress` |
 | `410` | `quote_expired` |
-| `200` with `run_failed: true` | The run or GPU failed after an x402 or transfer payment settled. The payment went through, so the answer is 200 with the settlement header (`PAYMENT-RESPONSE` or `X-PAYMENT-RESPONSE`, the same version you paid with), as the x402 spec says for a settled payment; an x402 client must not sign and pay again. The body is the job JSON with `run_failed: true`, `payment_settled: true`, `job_id`, `status`, `refund`, `message` and `note` (where the money went). Runs paid from credits that fail still answer `500` with the hold released. If a run you paid for fails, the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that could not be done, the job is `failed_refund_due` and `POST /api/v1/account/refunds` moves it. A GPU paid over x402 that could not start is refunded the same way: the full payment goes into the paying wallet's account credits as cash credit (the same as deposited USDG), once, status `refunded_to_credits`, `refund.state_text` "Refunded as account credit" and `refund.credit_entry` (the ledger entry linked to the job). If the wallet has no account yet, it is created and the credit is there when it signs in. An optional operator setting (`TENSORGRID_GPU_REFUNDS_ONCHAIN=1`, off by default) sends USDG back on chain instead: status `failed_refunding`, then `refunded_onchain` with `refund.tx_hash` |
+| `500` or `422` with `run_failed: true` | The run or GPU failed after an x402 or transfer payment settled, so nothing was produced: `422` when the model refused the input (file too big, wrong format, safety filter), else `500`. The payment went through, so the answer still carries the settlement header (`PAYMENT-RESPONSE` or `X-PAYMENT-RESPONSE`, the same version you paid with); x402 clients pay again only after a `402`, so do not sign again for this job. The body is the job JSON with `run_failed: true`, `payment_settled: true`, `job_id`, `status`, `refund`, `message` and `note` (where the money went). Runs paid from credits that fail answer `500` (or `422` for a refused input) with the hold released. The provider's raw error text is never passed on; `error_class` names the kind of failure. If a run you paid for fails, the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. If that could not be done, the job is `failed_refund_due` and `POST /api/v1/account/refunds` moves it. A GPU paid over x402 that could not start is refunded the same way: the full payment goes into the paying wallet's account credits as cash credit (the same as deposited USDG), once, status `refunded_to_credits`, `refund.state_text` "Refunded as account credit" and `refund.credit_entry` (the ledger entry linked to the job). If the wallet has no account yet, it is created and the credit is there when it signs in. An optional operator setting (`TENSORGRID_GPU_REFUNDS_ONCHAIN=1`, off by default) sends USDG back on chain instead, for failed GPU starts and for failed x402 runs paid in USDG: status `failed_refunding`, then `refunded_onchain` with `refund.tx_hash` |
 
 ## Random draws and auto-route
 
@@ -352,7 +353,7 @@ Output URLs in the answer carry the same `?exp=&sig=`. Signed links expire after
 
 One job with its `status`, `steps` (each check, the payment, the run and the receipt, each with its time in `at`), `output` and `receipt`. Hardware jobs also get a `qpu` step each time IBM reports a new status (`queued`, `running`); the Lab job tracker shows these steps as they are.
 
-IBM Quantum hardware jobs (`qflip-hw`, `qgrid-qpu` and the other `-hw` models) start as `queued`, then `running`, then `completed` or a failed status (the held credits go back on failure or after 30 minutes). Poll this route (MCP: `get_job`). While queued the job shows `backend`, `provider_job_id` and sometimes `queue_position`; once finished it also shows `qpu.qpu_seconds`, the QPU time IBM billed.
+IBM Quantum hardware jobs (`qflip-hw`, `qgrid-qpu` and the other `-hw` models) start as `queued`, then `running`, then `completed` or a failed status (the held credits go back on failure or after 30 minutes). Poll this route (MCP: `get_job`). While queued the job shows `backend`, `provider_job_id` and sometimes `queue_position`; once finished it also shows `qpu.qpu_seconds`, the QPU time IBM billed. Hardware jobs are priced per QPU second: `usage_settlement` shows `billing` (`per_second`), `state` (`waiting_for_ibm_usage`, `settled` or `settled_at_quote`), `quoted_seconds`, `used_seconds`, `rate_usdg_per_second`, `paid_usdg`, `charged_usdg`, `unused_usdg` and `credit_entry`. The unused part goes back to the payer's credits once; `unused_balance` (`to`, `amount_usdg`, `credit_entry`) shows it. Credits jobs charge only the used part of the hold.
 
 Needs the payer's session or API key, or `?exp=&sig=` from a signed link. Output file URLs in `output` always point at this API and come signed: `https://api.tensorgrid.run/api/v1/outputs/{job_id}/{n}?exp=...&sig=...`.
 
@@ -399,14 +400,14 @@ The receipt fields, the stored leaf, a recomputed leaf and whether they match, a
   "leaf": "0x801c8629...a68d",
   "recomputed_leaf": "0x801c8629...a68d",
   "leaf_matches": true,
-  "hash": "keccak256(utf8(canonical JSON of fields))",
+  "hash": "keccak256(utf8(JSON of fields, in the listed order))",
   "anchor": { "leaf": "0x801c8629...a68d", "tx_hash": "...", "explorer_url": null }
 }
 ```
 
 The leaf is `keccak256` over the UTF-8 bytes of a JSON object with exactly these keys in this order: `v, job_id, quote_id, model, amount, asset, chain_id, payment_tx, payee, guard_attestation, model_request_id, completed_at`. Text jobs append `usage` (token counts) and QFlip jobs append `backend`, `shots`, `circuit_hash` and `result` (`flip` and `counts` as `[bits, count]` pairs sorted by bits, for example `[["00",1],["11",1]]`), in that order, only when they are present. A receipt for a job sent with `sigil_memory` appends `sigil_memory` last. Receipts made without those fields keep the same leaf. Anyone can recompute it from the fields. `guard_attestation` is a TensorGrid id (`tg-guard-` + 32 hex characters) for the spend check that allowed the payment.
 
-A receipt for an optional market data job (0.19.11) appends `partner` (`provider`, `job`, `provider_payment_tx`, `result_hash`) before `sigil_memory`. Receipts of other jobs are unchanged. The finished job itself carries `output.disclaimer` ("Hypothetical, not financial advice"), and the two models list `provider` and `disclaimer` in `GET /api/v1/models?category=market-data`.
+A receipt for an optional market data job appends `partner` (`provider`, `job`, `provider_payment_tx`, `result_hash`) before `sigil_memory`. Receipts of other jobs are unchanged. The finished job itself carries `output.disclaimer` ("Hypothetical, not financial advice"), and the two models list `provider` and `disclaimer` in `GET /api/v1/models?category=market-data`.
 
 ### Sigil pinned memory on a receipt
 
@@ -471,15 +472,23 @@ Body `{"address":"0x..."}`. Returns `nonce`, a sign-in `message` for chain 4663 
 
 ### `POST /api/v1/auth/verify`
 
-Body `{"nonce":"...","signature":"0x..."}` where the signature is `personal_sign` over the exact `message`. Contract wallets are checked on chain in live mode: ERC-1271, and ERC-6492 for an account that is not deployed yet (see Smart accounts and machine accounts). Returns `token`, `address` and `expires_at` (7 days by default, `TENSORGRID_SESSION_TTL_SEC`). `401 signature_invalid` or `401 nonce_expired` otherwise.
+Body `{"nonce":"...","signature":"0x..."}` where the signature is `personal_sign` over the exact `message`. Contract wallets are checked on chain in live mode: ERC-1271, and ERC-6492 for an account that is not deployed yet (see Smart accounts and machine accounts). Returns `token`, `address` and `expires_at` (7 days by default, `TENSORGRID_SESSION_TTL_SEC`). You may also send `"message"`: when sent, it must be exactly the message issued for this nonce, byte for byte, or the answer is `401 message_mismatch`. The message names our own site in its domain and URI lines and chain 4663; a message changed in any way (another domain, URI or chain id) never signs in. Each nonce works once (`401 nonce_used` after that). `400 bad_nonce` or `400 bad_signature` say which field is missing or wrong; `401 signature_invalid` or `401 nonce_expired` otherwise.
 
 ### `DELETE /api/v1/auth/session`
 
 Signs the current session out. Safe to repeat: with no token, or a token that already ended, it still answers `200 {"ok": true}` and changes nothing.
 
+### `GET /api/v1/auth/sessions` (session)
+
+Lists this wallet's sign-in sessions: `id` (a short reference, never the token), `created_at`, `expires_at` and `current` (true for the one making the call).
+
+### `DELETE /api/v1/auth/sessions` (session)
+
+Sign out everywhere: ends every sign-in session of this wallet on all devices, the current one too, and answers `signed_out` (how many). API keys are not touched; revoke them under `/api/v1/account/keys`. The app has the same button under Account, Settings.
+
 ### `GET /api/v1/token/holder`
 
-Read-only token balance and cashback tier for a wallet on Robinhood Chain. Query `address=0x...`. No sign-in, no payment, no gas. The response has `balance` (commas, at most two decimals), `balance_units` (exact, 18 decimals), `holder` (true from Tier 1), `tier` (0 to 3) and `tier_name`, `cashback_bps` for this wallet (200, 500 or 1000: 2%, 5% or 10% of the net fee, paid as credits only), `min_balance` (the Tier 1 minimum, 500K), `balance_compact` (for example `16.25M` or `730.2K`, for tight spots; `balance` stays exact), `next_tier` (with `tokens_needed`, `tokens_needed_compact`, `progress_pct` from your tier minimum to the next one, or `null` at the top), `tiers` (the full list) and `available` (false when the chain read failed). Tier 1 is from 500K tokens, Tier 2 from 2 million, Tier 3 from 10 million; the highest tier the balance reaches applies. `400 bad_address` for a bad address. This does not move money.
+Read-only token balance and cashback tier for a wallet on Robinhood Chain. Query `address=0x...`. No sign-in, no payment, no gas. The response has `balance` (commas, at most two decimals), `balance_units` (exact, 18 decimals), `holder` (true from Tier 1), `tier` (0 to 3) and `tier_name`, `cashback_bps` for this wallet (200, 500 or 1000: 2%, 5% or 10% cashback rate, paid as credits only), `min_balance` (the Tier 1 minimum, 500K), `balance_compact` (for example `16.25M` or `730.2K`, for tight spots; `balance` stays exact), `next_tier` (with `tokens_needed`, `tokens_needed_compact`, `progress_pct` from your tier minimum to the next one, or `null` at the top), `tiers` (the full list) and `available` (false when the chain read failed). Tier 1 is from 500K tokens, Tier 2 from 2 million, Tier 3 from 10 million; the highest tier the balance reaches applies. `400 bad_address` for a bad address. This does not move money.
 
 ### `GET /api/v1/tiers/snapshot`
 
@@ -501,7 +510,7 @@ The daily public tier snapshot: how many wallets hold enough $TGRD for each cash
 
 ### `GET /api/v1/account/ledger`
 
-Append-only entries, newest first, 100 per page. `?page=` goes back. Each entry has `id`, `seq`, `at`, `type` (`deposit`, `hold`, `spend`, `release`, `refund`, `cashback`, `withdraw`, `sample`). A QGrid free trial is a `sample` entry with amount 0 and kind `qgrid_trial`, `amount`, `amount_usdc`, `available_after`, `held_after`, `ref` and type-specific fields such as `tx_hash` or `model`. `GET /api/v1/account/ledger.csv` returns every entry as CSV. `GET /api/v1/account/invoices/{entry_id}` returns an HTML invoice (`?format=json` for the entry).
+Append-only entries, newest first. Without `?page=` the answer has the newest `limit` entries (`?limit=` 1 to 100, default 100), `next_before` to go back with `?before=`, and `spent_last_7d` / `spent_last_7d_usdc` (credits charged in the last 7 days, all entries). `?page=` still reads one stored page of 100. Each entry has `id`, `seq`, `at`, `type` (`deposit`, `hold`, `spend`, `release`, `refund`, `cashback`, `withdraw`, `sample`). Unused GPU or QPU time returned to credits is shown as unused balance (the entry carries `unused_balance: true`; its stored type stays `refund` or `release` for older clients). A QGrid free trial is a `sample` entry with amount 0 and kind `qgrid_trial`, `amount`, `amount_usdc`, `available_after`, `held_after`, `ref` and type-specific fields such as `tx_hash` or `model`. `GET /api/v1/account/ledger.csv` returns every entry as CSV. `GET /api/v1/account/invoices/{entry_id}` returns an HTML invoice (`?format=json` for the entry).
 
 ### `GET /api/v1/account/cashback.csv`
 
@@ -735,7 +744,7 @@ Every error is JSON in one shape:
 | `runs_opening_soon` | 503 | Paid runs are not switched on for this host. Nothing charged |
 | `config_error`, `shared_store_required`, `store_unavailable` | 503 | Server side setup problem. Nothing charged |
 | `chain_unavailable` | 502 | Robinhood Chain RPC not reachable (`retryable`) |
-| `failed_refund_due` | 200 (`run_failed: true`) | Paid, then the model failed, and the automatic move to credits could not be made. `POST /api/v1/account/refunds` moves it |
+| `failed_refund_due` | 500 or 422 (`run_failed: true`) | Paid, then the model failed, and the automatic move to credits could not be made. `POST /api/v1/account/refunds` moves it |
 
 ## Rate limits
 

@@ -175,7 +175,7 @@
     {
       "name": "list_models",
       "title": "Output models and prices",
-      "description": "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer: six IBM Quantum hardware catalog models) with their inputs, USDG price per output unit and an example request. Filter with category. Hardware prices are estimates from IBM official usage formulas plus our margin.",
+      "description": "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer: six IBM Quantum hardware catalog models) with their inputs, USDG price per output unit and an example request. Filter with category. Hardware jobs are priced at 1.76 USDG per QPU second, with a quote before you pay.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1201,7 +1201,7 @@
     {
       "name": "check_token_holder",
       "title": "Token holder check",
-      "description": "Read-only token balance of any wallet on Robinhood Chain. Returns balance, holder (true from the first cashback tier), tier (0 to 3) and tier_name, cashback_bps for that wallet (200, 500 or 1000: 2%, 5% or 10% of the net fee, credits only, never USDG), min_balance (the Tier 1 minimum), next_tier with tokens_needed, tiers (the full list) and balance_units. No key, no payment, no gas.",
+      "description": "Read-only token balance of any wallet on Robinhood Chain. Returns balance, holder (true from the first cashback tier), tier (0 to 3) and tier_name, cashback_bps for that wallet (200, 500 or 1000: 2%, 5% or 10% cashback in credits, never USDG), min_balance (the Tier 1 minimum), next_tier with tokens_needed, tiers (the full list) and balance_units. No key, no payment, no gas.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1908,7 +1908,7 @@
     {
       "name": "list_quantum_presets",
       "title": "QGrid tools and presets",
-      "description": "QGrid, the quantum layer of TensorGrid: IBM Quantum hardware lab presets and catalog models. Hardware prices are official IBM estimates plus our margin. Presets: bell (QFlip), ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle and custom (OpenQASM 2). Also returns whether hardware is configured on this host. Limits: 8 qubits, 64 gates, 1,024 shots. Read-only, free.",
+      "description": "QGrid, the quantum layer of TensorGrid: IBM Quantum hardware lab presets and catalog models. Hardware jobs are priced at 1.76 USDG per QPU second, with a quote before you pay. Presets: bell (QFlip), ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle and custom (OpenQASM 2). Also returns whether hardware is configured on this host. Limits: 8 qubits, 64 gates, 1,024 shots. Read-only, free.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2882,5 +2882,5 @@
       }
     }
   ],
-  "version": "0.19.16"
+  "version": "0.20.0"
 }

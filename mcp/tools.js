@@ -161,12 +161,12 @@ export function registerTools(server, api, { partnerJobs = false } = {}) {
   server.registerTool("list_gpu_offers", {
     title: "Live GPU offers", annotations: ro,
     description: "Live on-demand GPU instance offers (cloud, region, GPU, VRAM, chip generation, compute_class, provider $/hour and our_usdc_per_hour, the credit rate). compute_class (Entry, Mid, High, Top, Not rated) groups GPUs by the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU (spec_tflops_bf16, read as up to); it is a spec rating, not a benchmark. Rent one with rent_gpu_with_credits when GPU rental is operational (see get_service_status). Offers are paged; for counts use summary (gpu_types, gpu_types_rentable under the price cap, clouds, offers), counted over all offers, not this page." + DATA_NOTE,
-    inputSchema: { gpu: z.string().optional().describe("filter by GPU type, e.g. A4000"), max_usd_per_hour: z.number().positive().optional().describe("highest provider price per GPU-hour in USD, above 0"), limit: z.number().int().min(1).max(500).optional().describe("page size, default 50"), cursor: z.string().optional() },
+    inputSchema: { gpu: z.string().optional().describe("filter by GPU type, e.g. A4000"), max_usd_per_hour: z.number().positive().optional().describe("highest price per GPU-hour in USD, above 0"), limit: z.number().int().min(1).max(500).optional().describe("page size, default 50"), cursor: z.string().optional() },
   }, async (a) => out(await api("GET", "/api/v1/gpu/offers" + qs({ gpu: a.gpu, max_usd_per_hour: a.max_usd_per_hour, limit: a.limit ?? 50, cursor: a.cursor }))));
 
   server.registerTool("list_models", {
     title: "Output models and prices", annotations: ro,
-    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer: six IBM Quantum hardware catalog models) with their inputs, USDG price per output unit and an example request. Filter with category. Hardware prices are estimates from IBM official usage formulas plus our margin." + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical, not financial advice (output.disclaimer on the job). A market data job can take up to about a minute." : "") + DATA_NOTE,
+    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer: six IBM Quantum hardware catalog models) with their inputs, USDG price per output unit and an example request. Filter with category. Hardware models are priced at 1.76 USDG per QPU second: the quote is worked out from the job's circuits and shots and is the most it can cost, the job runs with a time limit from the quote, only the QPU seconds actually used are charged, and the unused balance goes back to the payer's credits." + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical, not financial advice (output.disclaimer on the job). A market data job can take up to about a minute." : "") + DATA_NOTE,
     inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d", "text", "quantum", ...(partnerJobs ? ["market-data"] : [])]).optional() },
   }, async (a) => out(await api("GET", "/api/v1/models" + qs({ category: a.category }))));
 
@@ -299,16 +299,16 @@ async function payAndRun(api, a, toolName = "pay_and_run", IN = INPUTS, partnerJ
 function registerQuantumTools(server, api) {
   server.registerTool("list_quantum_presets", {
     title: "QGrid tools and presets", annotations: { readOnlyHint: true, openWorldHint: true },
-    description: "QGrid, the quantum layer of TensorGrid: IBM Quantum hardware lab presets and catalog models. Hardware prices are official IBM estimates plus our margin. Presets: bell (QFlip), ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle and custom (OpenQASM 2). Also returns whether hardware is configured on this host. Limits: 8 qubits, 64 gates, 1,024 shots. Read-only, free.",
+    description: "QGrid, the quantum layer of TensorGrid: the QGrid simulator first (the default target of run_quantum_circuit), plus IBM Quantum hardware lab presets and catalog models. Hardware is priced at 1.76 USDG per QPU second; hardware_price_usdc is the quote for the preset's default job, and only the QPU seconds actually used are charged, with the unused balance returned to credits. Presets: bell (QFlip), ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle and custom (OpenQASM 2). Also returns whether hardware is configured on this host. Limits: 8 qubits, 64 gates, 1,024 shots. Read-only, free.",
     inputSchema: {},
   }, async () => out(await api("GET", "/api/v1/quantum/presets")));
 
   server.registerTool("run_quantum_circuit", {
     title: "Run a QGrid circuit", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    description: "Run one QGrid circuit and get counts, a plain-words answer and a receipt anyone can recompute. Default target is the QGrid simulator (qflip, qgrid-sim or qgrid-qasm). target 'hardware' must be chosen explicitly: it runs on IBM Quantum via the matching catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw) and costs far more (hardware_price_usdc in list_quantum_presets is an estimate). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback: if hardware is not configured the call returns 503 and a paid job is refunded. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. How it pays: pay_with 'credits' (API key on the connection), pay_with 'trial' (simulator only), or payer for x402 in two steps like pay_and_run. With none of these it only returns the free price preview: nothing runs and nothing is charged. Show the price and get the user's OK first.",
+    description: "Run one QGrid circuit and get counts, a plain-words answer and a receipt anyone can recompute. Default target is the QGrid simulator (qflip, qgrid-sim or qgrid-qasm). target 'hardware' must be chosen explicitly: it runs on IBM Quantum via the matching catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw) and costs far more (hardware_price_usdc in list_quantum_presets is a quote; only the QPU seconds used are charged and the unused balance goes back to credits). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback: if hardware is not configured the call returns 503 and a paid job is refunded. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. How it pays: pay_with 'credits' (API key on the connection), pay_with 'trial' (simulator only), or payer for x402 in two steps like pay_and_run. With none of these it only returns the free price preview: nothing runs and nothing is charged. Show the price and get the user's OK first.",
     inputSchema: {
       preset: z.enum(["bell", "ghz", "grover", "qrandom", "teleport", "bv", "dj", "qdraw", "optimize", "energy", "entangle", "custom"]).describe("bell = qflip / qflip-hw, custom = qgrid-qasm or qgrid-qpu, application presets can use their own hardware model"),
-      target: z.enum(["simulator", "hardware"]).optional().default("simulator").describe("simulator (default): the QGrid simulator, the lowest-priced target. hardware: IBM Quantum, an estimated price that is far higher; set it only when the user asks for real hardware. No silent fallback either way."),
+      target: z.enum(["simulator", "hardware"]).optional().default("simulator").describe("simulator (default): the QGrid simulator, the lowest-priced target. hardware: IBM Quantum, a higher price; set it only when the user asks for real hardware. No silent fallback either way."),
       option_a: INPUTS.option_a, option_b: INPUTS.option_b, qubits: INPUTS.qubits, marked: INPUTS.marked, range_min: INPUTS.range_min, range_max: INPUTS.range_max, items: INPUTS.items, count: INPUTS.count, state: INPUTS.state, qasm: INPUTS.qasm, shots: INPUTS.shots, secret: INPUTS.secret, oracle: INPUTS.oracle, bits: INPUTS.bits, nodes: INPUTS.nodes, gamma: INPUTS.gamma, beta: INPUTS.beta, theta: INPUTS.theta, phi: INPUTS.phi,
       sigil_memory: SIGIL,
       dry_run: z.boolean().optional().describe("true: free preview of the canonical circuit and circuit_hash, nothing is run or paid"),
@@ -343,7 +343,7 @@ function registerQuantumTools(server, api) {
 
 // Quantum random draws for apps (raffles, giveaways, game outcomes, reveal orders). 0.17.0.
 const DRAW = {
-  backend: z.enum(["hardware", "simulator"]).optional().default("simulator").describe("simulator (default): the same mapping on our simulator, software random numbers, the lowest price. hardware: 8 qubits measured on IBM Quantum, an estimated price that is far higher; set it only when the user asks for real hardware"),
+  backend: z.enum(["hardware", "simulator"]).optional().default("simulator").describe("simulator (default): the same mapping on our simulator, software random numbers, the lowest price. hardware: 8 qubits measured on IBM Quantum, a higher price; set it only when the user asks for real hardware"),
   mode: z.enum(["pick", "shuffle", "dice", "coin"]).optional().default("pick").describe("pick: count winners from items or a range, no repeats. shuffle: a full order (reveal order). dice: count rolls from min to max (default 1 to 6). coin: count flips"),
   items: z.union([z.array(z.string().min(1).max(64)).min(2).max(100), z.string().max(3000)]).optional().describe("pick or shuffle: 2 to 100 entries (up to 64 characters each, 3,000 in total), as a list or one per line"),
   count: z.number().int().min(1).max(100).optional().describe("pick: winners; dice: rolls; coin: flips. Default 1"),
@@ -367,7 +367,7 @@ const drawBody = (a) => Object.fromEntries(["mode", "items", "count", "min", "ma
 function registerDrawTools(server, api) {
   server.registerTool("quote_random_draw", {
     title: "Quote a random draw", annotations: { readOnlyHint: true, openWorldHint: true },
-    description: "Free price check for a random draw (pick winners, shuffle a reveal order, roll dice, flip coins). Returns the normalized request, its request_hash (publish it before the draw), and the exact USDG price for IBM Quantum hardware (estimate) and for the simulator. Nothing is charged.",
+    description: "Free price check for a random draw (pick winners, shuffle a reveal order, roll dice, flip coins). Returns the normalized request, its request_hash (publish it before the draw), and the exact USDG price for IBM Quantum hardware and for the simulator. Nothing is charged.",
     inputSchema: { ...DRAW },
   }, async (a) => out(await api("POST", "/api/v1/random/quote", { body: drawBody(a) })));
 
@@ -503,7 +503,7 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
   const keyNote = " Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.";
   server.registerTool("check_token_holder", {
     title: "Token holder check", annotations: ro,
-    description: "Read-only token balance of any wallet on Robinhood Chain. Returns balance, holder (true from the first cashback tier), tier (0 to 3) and tier_name, cashback_bps for that wallet (200, 500 or 1000: 2%, 5% or 10% of the net fee, credits only, never USDG), min_balance (the Tier 1 minimum), next_tier with tokens_needed, tiers (the full list) and balance_units. No key, no payment, no gas.",
+    description: "Read-only token balance of any wallet on Robinhood Chain. Returns balance, holder (true from the first cashback tier), tier (0 to 3) and tier_name, cashback_bps for that wallet (200, 500 or 1000: 2%, 5% or 10% cashback rate, credits only, never USDG), min_balance (the Tier 1 minimum), next_tier with tokens_needed, tiers (the full list) and balance_units. No key, no payment, no gas.",
     inputSchema: { address: addr.describe("wallet address to check") },
   }, async (a) => cout(await api("GET", "/api/v1/token/holder" + qs({ address: a.address }))));
 
@@ -550,7 +550,7 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
 
   server.registerTool("get_gpu_rental", {
     title: "GPU rental status", annotations: ro,
-    description: "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx and refund; a GPU that never became ready is refunded in full into the wallet's account credits as cash credit). stops_at is empty until the GPU is ready." + keyNote,
+    description: "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx, unused_balance (unused time returned to credits) and refund; a GPU that never became ready is refunded in full into the wallet's account credits as cash credit). stops_at is empty until the GPU is ready." + keyNote,
     inputSchema: { job_id: z.string() },
   }, async (a) => cout(await api("GET", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
 
@@ -562,7 +562,7 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
 
   server.registerTool("stop_gpu_rental", {
     title: "Stop a GPU rental", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true },
-    description: "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the rest goes back to the balance; an x402 rental stopped before it is ready is refunded in full into the paying wallet's account credits as cash credit." + keyNote,
+    description: "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the unused balance goes back to the payer's credits; an x402 rental stopped before it is ready is refunded in full into the paying wallet's account credits as cash credit." + keyNote,
     inputSchema: { job_id: z.string() },
   }, async (a) => cout(await api("DELETE", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
 }
@@ -577,6 +577,7 @@ export function registerDirectTools(server, api) {
   const ro = { readOnlyHint: true, openWorldHint: true };
   // A 404 while the whole route is off reads as a clear answer, not a bare not_found.
   const dout = async (r, o) => {
+    if (r.status === 503 && r.body?.error === "direct_route_paused" && r.body?.reason === "off") return out({ status: 503, body: { error: "direct_route_paused", paused: true, message: "This route is paused. Nothing was charged. Rent GPUs with list_gpu_offers and rent_gpu_with_credits." } });
     if (r.status === 404) {
       const probe = await api("GET", "/api/v1/gpu/direct/offers?limit=1");
       if (probe.status === 404) return out({ status: 404, body: { error: "route_not_available", message: "This optional route is not switched on at this TensorGrid host right now. Nothing was charged. Use list_gpu_offers and rent_gpu_with_credits for normal GPU rentals." } });
@@ -587,7 +588,7 @@ export function registerDirectTools(server, api) {
   const hdr = (t) => ({ headers: { "x-rental-token": t } });
   const t1 = server.registerTool("list_direct_gpus", {
     title: "List direct GPUs (optional route)", annotations: ro,
-    description: "Optional route, only when the user asks for it: SSH GPUs from an outside Robinhood Chain GPU market (source shown on each offer), rented over x402 and paid in USDG at the market's own price, with nothing added on top. Fresh offers only: the market's sync must be recent, the offer not stale, its price confirmed and payable on chain. Normal GPU rentals (list_gpu_offers) are separate and keep working if this route is down." + DATA_NOTE,
+    description: "Optional route, only when the user asks for it: SSH GPUs from an outside Robinhood Chain GPU market (source shown on each offer), rented over x402 and paid in USDG at the price shown on the offer. Fresh offers only: the market's sync must be recent, the offer not stale, its price confirmed and payable on chain. Normal GPU rentals (list_gpu_offers) are separate and keep working if this route is down." + DATA_NOTE,
     inputSchema: { gpu: z.string().max(40).optional().describe("filter, e.g. 'RTX 3090'"), max_usd_per_hour: z.number().positive().optional(), limit: z.number().int().min(1).max(100).optional() },
   }, async (a) => dout(await api("GET", "/api/v1/gpu/direct/offers" + qs(a))));
   const t2 = server.registerTool("rent_direct_gpu", {

@@ -4,7 +4,7 @@ MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices
 
 **This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. The credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `keepalive_gpu_rental`, `stop_gpu_rental` and the Strike tools) use a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry. `get_gpu_rental` and `stop_gpu_rental` also cover GPUs this wallet paid over x402; a GPU that never becomes ready is refunded in full into account credits.
 
-- 35 core tools, the same list on the hosted server and in the npm package (including the credit tools, `keepalive_gpu_rental`, `stop_gpu_rental`, `submit_tgrd_topup` and the published four Strike tools), 4 resources, 2 prompts. An optional route can add its own tools on a host only while that route is switched on there; this package then lists them too, so `tools/list` always shows exactly what your host serves
+- 35 tools in this release (the 6 Direct GPUs tools are paused in 0.20.0), the same list on the hosted server and in the npm package (including the credit tools, `keepalive_gpu_rental`, `stop_gpu_rental`, `submit_tgrd_topup` and the published four Strike tools), 4 resources, 2 prompts. An optional route can add its own tools on a host only while that route is switched on there; this package then lists them too, so `tools/list` always shows exactly what your host serves
 - stdio transport, a thin client of the TensorGrid HTTP API
 - Node.js 20 or newer, MIT licensed, on npm as [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp)
 
@@ -84,8 +84,8 @@ To use a local image with `run_with_credits` or `get_quote`, upload it first wit
 | `get_gpu_rental` | State, SSH and Jupyter details and the live per-second meter of one rental | API key |
 | `keepalive_gpu_rental` | Reset the idle timer of a rental started with `idle_stop_minutes`. Spends nothing by itself; the rental keeps billing per second | API key |
 | `stop_gpu_rental` | Stop a rental now. The used seconds are charged and the rest goes back to the balance | API key |
-| `list_quantum_presets` | QGrid tools and presets, including IBM Quantum hardware prices (estimates), plus whether hardware is configured | none |
-| `run_quantum_circuit` | Run a QGrid preset (`bell`, `ghz`, `grover`, `qrandom`, `teleport`, `bv`, `dj`, `qdraw`, `optimize`, `energy`, `entangle`) or OpenQASM 2 (`custom`). Default `target` is the simulator; `hardware` (IBM Quantum, an estimated and much higher price) must be set explicitly. It pays only with `pay_with: credits`, `pay_with: trial` or a `payer` (x402); with none of these it returns the free price preview. `dry_run: true` previews for free. Hardware jobs return `queued`; poll `get_job`. No silent fallback | wallet (x402) or credits, only when chosen |
+| `list_quantum_presets` | QGrid tools and presets, including IBM Quantum hardware prices, plus whether hardware is configured | none |
+| `run_quantum_circuit` | Run a QGrid preset (`bell`, `ghz`, `grover`, `qrandom`, `teleport`, `bv`, `dj`, `qdraw`, `optimize`, `energy`, `entangle`) or OpenQASM 2 (`custom`). Default `target` is the simulator; `hardware` (IBM Quantum, a higher price) must be set explicitly. It pays only with `pay_with: credits`, `pay_with: trial` or a `payer` (x402); with none of these it returns the free price preview. `dry_run: true` previews for free. Hardware jobs return `queued`; poll `get_job`. No silent fallback | wallet (x402) or credits, only when chosen |
 | `quote_random_draw` | Free price and request hash for a random draw (pick, shuffle, dice, coin) | none |
 | `random_draw` | Run a random draw on the simulator (default) or on IBM Quantum hardware (`backend: hardware`, set explicitly). Pays only with `pay_with: credits` or a `payer`; otherwise it returns the free price check. Hardware draws return `queued`; poll `get_job`. The measured shot list is left out unless `full: true` | wallet (x402) or credits, only when chosen |
 | `verify_random_draw` | Public verify view of a draw by its receipt hash: request, mapping, outcome and checks. `full: true` adds every measured shot | none |
@@ -97,6 +97,21 @@ To use a local image with `run_with_credits` or `get_quote`, upload it first wit
 | `cancel_gpu_bid` | Cancel an open Strike and release the whole hold. Charges nothing | API key |
 | `quote_tgrd_topup` | Quote credits paid with TGRD at 10% off compute (live pool price, no fallback price, 90 second quote) | none |
 | `submit_tgrd_topup` | Pay a TGRD credit quote with a transfer tx hash or a Permit2 signature | the user's wallet pays TGRD |
+
+Paying one x402 job in TGRD: name the payer (`X-Payer` header or `payer` in the body) so the 402 offers the TGRD entry, allow the TGRD asset in your client (`allowedAssets`), and approve Permit2 for TGRD once from the wallet (`412 permit2_allowance_required` gives the call). See https://docs.tensorgrid.run/#pay-tgrd.
+
+Direct GPUs tools (paused in this release):
+
+| Tool | What it does | Needs |
+|---|---|---|
+| `list_direct_gpus` | Direct GPUs: offers you can rent by the hour, with a `rentable` flag (false while the route is paused) | none |
+| `rent_direct_gpu` | Rent a Direct GPU for whole hours, paid with x402 in USDG. You pay for the seconds used; the unused balance goes back to the paying wallet's credits | the user's wallet pays |
+| `get_direct_gpu_rental` | State, SSH details and meter of one Direct GPU rental | rental token |
+| `stop_direct_gpu_rental` | Stop a Direct GPU rental now | rental token |
+| `get_direct_gpu_receipts` | Both receipts of one Direct GPU rental (TensorGrid's, re-read from Robinhood Chain, and the market's own), cross-checked | rental token |
+| `check_budget_proof` | Check a zero-knowledge budget proof and whether an amount fits the payer's daily spend cap. Read only, nothing is charged | none |
+
+Paused in this release (0.20.0): the Direct GPUs route is off. Its tools are not listed; if called, they answer that the route is paused, and nothing is charged. Rent GPUs with the normal GPU rental tools.
 
 Resources: `tensorgrid://status`, `tensorgrid://models`, `tensorgrid://openapi`, `tensorgrid://x402`.
 
@@ -112,7 +127,7 @@ Prompts: `generate_image_paid` (asks the user before committing or paying), `com
 - Every paying tool sends an `idempotency_key` (yours, or one it makes and returns). Reuse it on retries, so a retry never makes a second job.
 - If `get_service_status` says paid runs (`output`) are not `operational`, tell the user and stop.
 - Optional `sigil_memory` (get_quote, pay_and_run, run_with_credits, run_quantum_circuit, random_draw, route_job, rent_gpu_with_credits; lookups in list_receipts and list_my_jobs): exactly the pointer Sigil's `pin_memory` returns, `sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>` (host: lowercase hostname, IPv4 address or bracketed IPv6 address, with an optional port 1 to 65535; folder 8 to 64 characters of `A-Z a-z 0-9 _ -`, version digits only without leading zeros, at most 300 characters). Spaces and line breaks around the pointer are removed first. Omitted, `null` or an empty string means no pointer; any other invalid value is refused before anything is charged (`400 bad_sigil_memory`). A quote keeps the pointer it was made with: repeating it on the paid step is fine, leaving it out on pay keeps the quote's pointer, and a different one returns `400 sigil_memory_mismatch` and nothing is charged. A credit GPU rental has no anchored receipt, so its pointer is saved on the rental record only. TensorGrid does not contact Sigil.
-- Optional market data jobs (0.19.11, off by default): name `strategy-backtest` or `market-scan` as the model in get_quote, pay_and_run or run_with_credits. Inputs for a backtest: `strategy`, `markets` (1 to 3), optional `days`, `capital`, `max_position_pct`, `stop_loss_pct`, `venue`, `compact`, `rules`. A scan needs no inputs. Opt-in only: quote_route and route_job never pick them unless `job.models` lists the id. Computed by an outside market data provider. Results are Hypothetical, not financial advice (`output.disclaimer` on the job). No new tools.
+- Optional market data jobs (off by default): name `strategy-backtest` or `market-scan` as the model in get_quote, pay_and_run or run_with_credits. Inputs for a backtest: `strategy`, `markets` (1 to 3), optional `days`, `capital`, `max_position_pct`, `stop_loss_pct`, `venue`, `compact`, `rules`. A scan needs no inputs. Opt-in only: quote_route and route_job never pick them unless `job.models` lists the id. Computed by an outside market data provider. Results are Hypothetical, not financial advice (`output.disclaimer` on the job). No new tools.
 
 ## Status
 

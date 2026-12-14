@@ -50,7 +50,7 @@ const probe = async (timeoutMs = 3000) => {
   ]);
   return {
     partnerJobs: pj.status === 200 ? Array.isArray(pj.body?.models) && pj.body.models.length > 0 : null,
-    direct: dg.status === 200 ? true : dg.status === 404 ? false : null,
+    direct: dg.status === 200 ? true : dg.status === 404 || dg.status === 503 ? false : null,
   };
 };
 const server = new McpServer({ name: "tensorgrid", version: pkg.version }, { instructions: SERVER_INSTRUCTIONS });

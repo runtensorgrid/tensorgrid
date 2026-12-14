@@ -8,7 +8,7 @@ Pick winners, shuffle a reveal order, roll dice or flip coins for raffles, givea
 
 | Backend | Model | Price | Use |
 |---|---|---|---|
-| IBM Quantum hardware | `qgrid-draw-hw` | 4.158 USDG per draw (estimate: IBM usage formula plus our 10% margin) | Live draws. Queued; poll the job. Refunded if it fails or waits more than 30 minutes |
+| IBM Quantum hardware | `qgrid-draw-hw` | about 4.15 USDG quoted per draw (1.76 USDG per QPU second, quoted from the draw's shots); you pay only for the QPU seconds IBM reports and the unused balance goes back to your credits | Live draws. Queued; poll the job. Refunded if it fails or waits more than 30 minutes |
 | Simulator | `qgrid-draw` | 0.0022 USDG per draw | Testing your integration. Software random numbers, not hardware, and labelled that way |
 
 ### Request
@@ -44,8 +44,8 @@ curl -X POST https://api.tensorgrid.run/api/v1/random/quote \
   "shots": 1024,
   "bits": 8192,
   "options": [
-    { "backend": "hardware", "model": "qgrid-draw-hw", "amount_usdc": "4.158", "price_is_estimate": true },
-    { "backend": "simulator", "model": "qgrid-draw", "amount_usdc": "0.0022", "price_is_estimate": false }
+    { "backend": "hardware", "model": "qgrid-draw-hw", "amount_usdc": "4.15184" },
+    { "backend": "simulator", "model": "qgrid-draw", "amount_usdc": "0.0022" }
   ],
   "note": "Price preview only. Nothing was stored or charged and no spend cap was touched."
 }
@@ -111,11 +111,11 @@ The GPU price in the answer follows the live offers, so it changes. The answer l
     "reasons": [
       "3 qubits: our exact simulator handles circuits up to 8 qubits.",
       "Real hardware was not required, so the lowest price wins.",
-      "Simulator 0.0022 USDG vs IBM hardware 4.158 USDG (estimate)."
+      "Simulator 0.0022 USDG vs IBM hardware 4.15184 USDG (quote; only the QPU seconds used are charged)."
     ]
   },
   "alternatives": [
-    { "target": "hardware", "model": "qgrid-qpu", "amount_usdc": "4.158", "rejected": "over your max price (4.158 USDG > 1 USDG)" },
+    { "target": "hardware", "model": "qgrid-qpu", "amount_usdc": "4.15184", "rejected": "over your max price (4.15184 USDG > 1 USDG)" },
     { "target": "gpu", "model": "gpu-rental", "amount_usdc": "0.01375", "rejected": "a GPU rental is a machine billed by the minute, not a circuit runner; ..." }
   ]
 }
