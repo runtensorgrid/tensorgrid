@@ -202,7 +202,7 @@ Ten phases. The live roadmap, with each phase switched on only when it runs, is 
 | 2 | Handshake: Hosted MCP and x402 Discovery | Done |
 | 3 | Meter: Settlement | Done |
 | 4 | Keystone: Holder Tiers and Referrals | Done |
-| 5 | Beacon: Growth and Distribution (also open models with fewer filters, carried over from Phase 4) | Live (current phase) |
+| 5 | Beacon: Growth and Distribution (also open models with fewer filters) | Live (current phase) |
 | 6 | Glass: Fees on Chain | Planned |
 | 7 | Mesh: The Open Grid | Planned |
 | 8 | Anchor: Holding-time Boosts | Planned |
