@@ -1225,6 +1225,55 @@
       }
     },
     {
+      "name": "contract_check",
+      "title": "Contract exploit check",
+      "description": "Optional, free, only when you ask. Runs an exploit check on a contract that is already live on Robinhood Chain (chain 4663), done by an independent exploit checker on a fresh test chain. The contract's source must be published and verified. Returns status (checked, no_contract, not_verified, not_checked or check_unavailable), found (true or false when checked, otherwise null), a short summary, attempts, conditions_checked, contract_name when known, checked_at and cached (results are kept for 6 hours). If found is true only a summary and a flag are returned, never exploit code. This is an exploit check, not an audit. No exploit found does not prove a contract is safe. If the checker is busy or over its limit the answer is status check_unavailable and nothing else on TensorGrid is affected. Never used automatically and never needed for a payment. No key, no payment, no gas. At most 10 checks a day per connection.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$",
+            "description": "contract address to check"
+          },
+          "chain_id": {
+            "description": "optional, must be 4663 (Robinhood Chain) when given",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "address"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "deep_contract_scan_offer",
+      "title": "Deep contract scan (offer and how to pay)",
+      "description": "Optional, only when you choose it. Returns the offer for a deeper paid exploit scan of Solidity source (before or after deploy), done by an independent exploit checker on a fresh test chain: price (0.10 USDG per scan), network, asset, pay-to address, the scan endpoint, the request body and the x402 steps. This tool does not run or pay for the scan and TensorGrid handles no money for it: you pay the scan endpoint directly from your own wallet over x402, and TensorGrid never sees your source or the result. An exploit check, not an audit: no exploit found does not prove a contract is safe. For a contract that is already live and verified, the free contract_check comes first.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
       "name": "get_credit_balance",
       "title": "Credit balance",
       "description": "Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals, open holds and the token holder status and cashback tier of the wallet (compute cashback in credits). Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
@@ -2882,5 +2931,5 @@
       }
     }
   ],
-  "version": "0.20.0"
+  "version": "0.20.1"
 }

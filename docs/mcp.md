@@ -1,6 +1,6 @@
 # MCP guide
 
-TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **35 tools (the same list on the hosted server and in the published npm stdio package; the 6 Direct GPUs tools are paused in this release), 4 resources and 2 prompts**, and it holds no keys. An optional route can add its own tools on a host only while that route is switched on there; the npm package then lists them too, so `tools/list` always shows exactly what your host serves.
+TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **37 tools (the same list on the hosted server and in the published npm stdio package; the 6 Direct GPUs tools are paused in this release), 4 resources and 2 prompts**, and it holds no keys. An optional route can add its own tools on a host only while that route is switched on there; the npm package then lists them too, so `tools/list` always shows exactly what your host serves.
 
 - [Two ways to connect](#two-ways-to-connect)
 - [Client setup](#client-setup)
@@ -22,7 +22,7 @@ TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) ser
 
 The same package is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp); all three run the same server. These three names are the only npm packages TensorGrid publishes.
 
-The hosted server and the stdio package both have 35 tools, including the four Strike tools (`place_gpu_bid`, `get_gpu_bid`, `list_gpu_bids`, `cancel_gpu_bid`). The stdio server is a thin wrapper that calls the HTTP API at `TENSORGRID_API_URL` (default: the public host).
+The hosted server and the stdio package both have 37 tools, including the four Strike tools (`place_gpu_bid`, `get_gpu_bid`, `list_gpu_bids`, `cancel_gpu_bid`). The stdio server is a thin wrapper that calls the HTTP API at `TENSORGRID_API_URL` (default: the public host).
 
 ## Client setup
 
@@ -103,6 +103,8 @@ To use a local image, upload it first with `POST /api/v1/uploads` (API key, mult
 | `get_receipt` | Receipt fields, recomputed keccak256 leaf, and anchor | `job_id` (plus `exp`, `sig` without an API key) | API key or signed link |
 | `list_receipts` | Your own receipts, newest first (receipts are private, always the API key's own account). Optional `sigil_memory` keeps only receipts saved with that Sigil pointer | none | API key |
 | `check_token_holder` | Token balance and cashback tier (0 to 3) of any wallet on Robinhood Chain (read only) | `address` | none |
+| `contract_check` | Optional free exploit check of a contract on Robinhood Chain (checked by an independent exploit checker, an exploit check and not an audit; cached 6 hours; never used automatically) | `address`, `chain_id` (optional, 4663) | none |
+| `deep_contract_scan_offer` | Optional: the offer and how to pay for a deeper paid exploit scan of Solidity source. It does not run or pay for the scan; you pay the scan provider directly over x402, TensorGrid handles no money and never sees your source (an exploit check and not an audit; never used automatically); price 0.10 USDG per scan | none | none |
 | `get_credit_balance` | Prepaid credit balance, holds, totals and the cashback tier of the API key's account | none | API key |
 | `run_with_credits` | Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). A failed run is not charged | `model` plus its inputs | credits (API key) |
 | `list_my_jobs` | Jobs and receipts of the API key's account, newest first. Optional `sigil_memory` | none | API key |

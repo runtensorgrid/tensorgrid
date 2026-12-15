@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.20.0",
+    "version": "0.20.1",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Strike is a standing GPU order: set a max USDG per hour and TensorGrid fills it from the lowest matching offer, with the unused hold released. Site: https://tensorgrid.run . Announcements: https://x.com/runtensorgrid . MCP: https://mcp.tensorgrid.run/mcp . Docs: https://docs.tensorgrid.run . Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -1162,6 +1162,7 @@
                 "3d",
                 "text",
                 "quantum",
+                "open",
                 "market-data"
               ]
             }
@@ -1266,6 +1267,7 @@
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
+                "open-dolphin-mistral-24b",
                 "strategy-backtest",
                 "market-scan"
               ]
@@ -1618,6 +1620,7 @@
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
+                "open-dolphin-mistral-24b",
                 "strategy-backtest",
                 "market-scan"
               ]
@@ -1895,6 +1898,7 @@
                       "qgrid-optimize-hw",
                       "qgrid-energy-hw",
                       "qgrid-entangle-hw",
+                      "open-dolphin-mistral-24b",
                       "strategy-backtest",
                       "market-scan"
                     ]
@@ -2295,6 +2299,7 @@
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
+                "open-dolphin-mistral-24b",
                 "strategy-backtest",
                 "market-scan"
               ],
@@ -16379,6 +16384,197 @@
         }
       }
     },
+    "/api/v1/contract-check/{address}": {
+      "get": {
+        "tags": [
+          "Token"
+        ],
+        "summary": "Optional free exploit check of a contract that is live on Robinhood Chain (chain 4663), done by an independent exploit checker. An exploit check, not an audit: no exploit found does not prove a contract is safe. Only runs when you call it, never used for payments. Results are cached for 6 hours and each connection gets 10 checks a day. If the checker is busy, slow or paused the answer is 200 with status check_unavailable and nothing else is affected. If found is true only a summary and a flag are returned.",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          {
+            "name": "chain_id",
+            "in": "query",
+            "description": "Optional. Must be 4663 (Robinhood Chain).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "checked",
+                        "no_contract",
+                        "not_verified",
+                        "not_checked",
+                        "check_unavailable"
+                      ]
+                    },
+                    "found": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "flag": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "attempts": {
+                      "type": "integer"
+                    },
+                    "conditions_checked": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "contract_name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "chain_id": {
+                      "type": "integer"
+                    },
+                    "checker": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "checked_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cached": {
+                      "type": "boolean"
+                    },
+                    "disclaimer": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_address, unsupported_chain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/deep-contract-scan/offer": {
+      "get": {
+        "tags": [
+          "Token"
+        ],
+        "summary": "Optional listing of a deeper paid exploit scan of Solidity source, done by an independent exploit checker. Read only and free: it describes the offer (price 0.10 USDG per scan, network eip155:4663, asset, pay-to, the scan endpoint, request body, x402 steps) and makes no call to the checker. You pay the scan endpoint directly over x402 from your own wallet; TensorGrid handles no money for it and never sees your source or the result. An exploit check, not an audit. Paused while it is switched off.",
+        "responses": {
+          "200": {
+            "description": "The offer, or status paused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "listed",
+                        "paused"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": "object"
+                    },
+                    "payment": {
+                      "type": "object"
+                    },
+                    "request": {
+                      "type": "object"
+                    },
+                    "response": {
+                      "type": "object"
+                    },
+                    "privacy": {
+                      "type": "string"
+                    },
+                    "disclaimer": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/account": {
       "get": {
         "tags": [
@@ -19694,6 +19890,301 @@
           },
           "409": {
             "description": "not_open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/first-run": {
+      "get": {
+        "tags": [
+          "Gifts"
+        ],
+        "summary": "Free first run status, public: enabled, state (on, used_up_today, ended or paused), amount_each, claimed_today_usd, daily_cap_usd, left_today_usd, resets_at (next 00:00 UTC), reset_in_s and total_left. Team and test wallets are not counted.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "on",
+                        "used_up_today",
+                        "ended",
+                        "paused"
+                      ]
+                    },
+                    "amount_each": {
+                      "type": "string"
+                    },
+                    "claimed_today_usd": {
+                      "type": "string"
+                    },
+                    "daily_cap_usd": {
+                      "type": "string"
+                    },
+                    "left_today_usd": {
+                      "type": "string"
+                    },
+                    "resets_at": {
+                      "type": "string"
+                    },
+                    "reset_in_s": {
+                      "type": "integer"
+                    },
+                    "total_left": {
+                      "type": "integer"
+                    },
+                    "total_claims": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/first-run": {
+      "get": {
+        "tags": [
+          "Gifts"
+        ],
+        "summary": "Free first run status for your wallet: claimed, eligible and the reason when not eligible (already_claimed, not_new, paused, ended), plus the public status.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "amount_each": {
+                      "type": "string"
+                    },
+                    "claimed_today_usd": {
+                      "type": "string"
+                    },
+                    "daily_cap_usd": {
+                      "type": "string"
+                    },
+                    "left_today_usd": {
+                      "type": "string"
+                    },
+                    "resets_at": {
+                      "type": "string"
+                    },
+                    "reset_in_s": {
+                      "type": "integer"
+                    },
+                    "total_left": {
+                      "type": "integer"
+                    },
+                    "total_claims": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "claimed": {
+                      "type": "boolean"
+                    },
+                    "eligible": {
+                      "type": "boolean"
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "claimed_at": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/first-run/claim": {
+      "post": {
+        "tags": [
+          "Gifts"
+        ],
+        "summary": "Claim the free first run credit (signed-in session only). New wallets only, one per wallet, one per device. The credit is bonus credit: AI models, images and short GPU runs only, it can't be withdrawn, moved to another wallet or used for gift links. When the day's budget is used up the answer is 429 first_run_used_up_today with resets_at (00:00 UTC).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "amount_usdc": {
+                      "type": "string"
+                    },
+                    "amount_usdg": {
+                      "type": "string"
+                    },
+                    "entry_id": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_claimed, not_new or same_device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "first_run_ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "first_run_used_up_today or too_many_claims",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "first_run_paused",
             "content": {
               "application/json": {
                 "schema": {
@@ -27981,6 +28472,7 @@
               "referral",
               "gift_sent",
               "gift_claimed",
+              "first_run",
               "gift_returned",
               "grant"
             ]
@@ -28054,7 +28546,7 @@
         "properties": {
           "error": {
             "type": "string",
-            "description": "stable machine code, e.g. quote_expired. GPU and Strike codes include region_not_available, gpu_capacity_unavailable, gpu_minutes_over_limit, one_gpu_per_rental, over_price_cap, bad_ssh_public_key, ssh_public_key_required, pay_with_credits_only, bad_expires_in_minutes, bad_num_gpus, bad_allow_list, bad_gpu and idempotency_key_reused"
+            "description": "stable machine code, e.g. quote_expired. Open models: open_terms_required (400, accept_open_terms not true), prompt_blocked (400, refused by our content rules), prompt_check_unavailable (503, the classifier check could not run), model_paused (503); none of them charges anything. GPU and Strike codes include region_not_available, gpu_capacity_unavailable, gpu_minutes_over_limit, one_gpu_per_rental, over_price_cap, bad_ssh_public_key, ssh_public_key_required, pay_with_credits_only, bad_expires_in_minutes, bad_num_gpus, bad_allow_list, bad_gpu and idempotency_key_reused"
           },
           "message": {
             "type": "string"
@@ -28250,6 +28742,7 @@
               "qgrid-optimize-hw",
               "qgrid-energy-hw",
               "qgrid-entangle-hw",
+              "open-dolphin-mistral-24b",
               "strategy-backtest",
               "market-scan"
             ],
@@ -28348,10 +28841,13 @@
           },
           "max_output_tokens": {
             "type": "integer",
-            "minimum": 4096,
+            "minimum": 256,
             "maximum": 8192,
-            "default": 4096,
-            "description": "Text models (amazon-ergo-1-0): output cap in tokens, including reasoning. This model reasons before answering, so the cap starts at 4,096. The price is fixed at this cap"
+            "description": "Text models: output cap in tokens. amazon-ergo-1-0 takes 4,096 to 8,192 (default 4,096, includes reasoning); open-dolphin-mistral-24b takes 256 to 4,096 (default 1,024). The price is fixed at this cap"
+          },
+          "accept_open_terms": {
+            "type": "boolean",
+            "description": "Open models (category open) only, and required there: true confirms you are 18 or older and accept the open models terms. Anything else answers 400 open_terms_required. Never sent to the model"
           },
           "reasoning_effort": {
             "enum": [
@@ -28600,6 +29096,7 @@
               "3d",
               "text",
               "quantum",
+              "open",
               "market-data"
             ]
           },

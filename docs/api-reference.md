@@ -182,7 +182,7 @@ The same `market` object is `summary` in `GET /api/v1/gpus`, and the same `live`
 
 ### `GET /api/v1/models`
 
-The model catalog: inputs, output type, unit price in USD and USDG, and an example request. Filter with `category`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`, `quantum`.
+The model catalog: inputs, output type, unit price in USD and USDG, and an example request. Filter with `category`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`, `quantum`, `open`. Open models (category `open`, fewer filters, adults only) are opt-in: they are left out of the default list, need `accept_open_terms: true` on every request, and our word check and a classifier check refuse harmful requests before payment (`400 prompt_blocked`, nothing charged; `503 prompt_check_unavailable` if the classifier cannot run). See Models and pricing for the exact list.
 
 ```bash
 curl -s "$B/api/v1/models?category=image"
@@ -490,6 +490,18 @@ Sign out everywhere: ends every sign-in session of this wallet on all devices, t
 
 Read-only token balance and cashback tier for a wallet on Robinhood Chain. Query `address=0x...`. No sign-in, no payment, no gas. The response has `balance` (commas, at most two decimals), `balance_units` (exact, 18 decimals), `holder` (true from Tier 1), `tier` (0 to 3) and `tier_name`, `cashback_bps` for this wallet (200, 500 or 1000: 2%, 5% or 10% cashback rate, paid as credits only), `min_balance` (the Tier 1 minimum, 500K), `balance_compact` (for example `16.25M` or `730.2K`, for tight spots; `balance` stays exact), `next_tier` (with `tokens_needed`, `tokens_needed_compact`, `progress_pct` from your tier minimum to the next one, or `null` at the top), `tiers` (the full list) and `available` (false when the chain read failed). Tier 1 is from 500K tokens, Tier 2 from 2 million, Tier 3 from 10 million; the highest tier the balance reaches applies. `400 bad_address` for a bad address. This does not move money.
 
+### `GET /api/v1/contract-check/{address}`
+
+Optional, free exploit check of a contract that is already live on Robinhood Chain (chain 4663), run by an independent exploit checker on a fresh test chain. The contract's source must be published and verified. No sign-in, no payment, no gas. It only runs when you call it: it is never used for quotes, payments or routing, and a payment never waits on it. Optional query `chain_id` must be 4663. A bad address is `400 bad_address`, another chain `400 unsupported_chain`.
+
+The answer has `status` (`checked`, `no_contract` (a wallet, nothing to check), `not_verified`, `not_checked` or `check_unavailable`), `found` (true or false when checked, otherwise null), `summary`, `attempts`, `conditions_checked`, `contract_name` when known, `checked_at`, `cached`, `chain_id`, `checker` and `disclaimer`: "This is an exploit check, not an audit. No exploit found does not prove a contract is safe." If `found` is true you get only a summary and `flag: "exploit_found"`, never exploit code. If the checker is busy, slow, over its daily limit or paused, the answer is HTTP 200 with `status: "check_unavailable"` and a `reason` (`paused`, `timeout`, `error`, `quota`, `busy` or `daily_limit`); nothing else on TensorGrid is affected. Checked results are kept for 6 hours. Each connection gets 10 checks a day (`429 rate_limited` after that). MCP: `contract_check`.
+
+### `GET /api/v1/deep-contract-scan/offer`
+
+Optional listing of a deeper, paid exploit scan of Solidity source (one file, before or after deploy), done by an independent exploit checker on a fresh test chain. This call is free and read only: it describes the offer and makes no call to the checker. You pay the scan endpoint directly over x402 in USDG from your own wallet. TensorGrid handles no money for it, takes no fee, never routes to it and never sees your source or the result. It is never a default and never used for payments.
+
+The answer has `status` (`listed`, or `paused` while it is switched off), `price` (0.10 USDG per scan, `amount_units` 100000, charged whether or not an exploit is found), `payment` (x402 v2, scheme exact, network `eip155:4663`, the USDG asset, `pay_to`, the EIP-712 domain and the steps), `request` (the scan endpoint, the body `source` and the optional `scenarioEth` and `condition`, and the limits: 100,000 characters, 40 candidates, 90 seconds, one scan at a time), `response` (what the scan answer holds), `privacy` and `disclaimer`. Compare the 402 answer of the scan endpoint with this offer (network, asset, amount, pay-to) and do not sign if anything differs. The source is read by the scan provider's server, in memory, not in a secure enclave, so only send source you can share. When an exploit is found, the proof for your own contract goes only to you, the payer. An exploit check, not an audit: no exploit found does not prove a contract is safe. For a contract that is already live and verified, the free `contract-check` comes first. MCP: `deep_contract_scan_offer`.
+
 ### `GET /api/v1/tiers/snapshot`
 
 The daily public tier snapshot: how many wallets hold enough $TGRD for each cashback tier. Counts only, never an address or a balance. No sign-in, no payment. It is built once a day (UTC) from the token's Transfer logs on Robinhood Chain, so it covers every holder, not only wallets that used TensorGrid. Each wallet is counted once, in its highest tier, by its balance at the block shown. A wallet with an EIP-7702 delegation counts as a wallet. Contracts such as pools are left out of the tier counts and shown only as one number, `contracts_left_out`. The answer has `date`, `taken_at`, `block`, `tiers` (`tier`, `name`, `min_tgrd`, `wallets`), `wallets_in_a_tier`, `contracts_left_out` and `history` (up to 30 days of counts). `?date=YYYY-MM-DD` reads one past day (`404 not_found` when there is none, `400 bad_date` for a bad day). Before the first snapshot it answers `503 tier_snapshot_unavailable`. A host can turn it off with `TENSORGRID_TIER_SNAPSHOT=0`.
@@ -676,6 +688,7 @@ Invite links and gift links are available to every signed-in wallet. The only in
 | `GET /api/v1/referrals/rules` | Invite reward rules and whether the invite budget is on today |
 | `GET /api/v1/invite/{code}` | Whether an invite code is valid (`{"valid": false}` otherwise) |
 | `GET /api/v1/account/referrals`, `GET /api/v1/account/referrals.csv`, `POST /api/v1/account/referrals/link` | Session: your invite code, rewards and CSV export; link your wallet to an inviter's code |
+| `GET /api/v1/first-run`, `GET /api/v1/account/first-run`, `POST /api/v1/account/first-run/claim` | Free first run: public status (`enabled`, `state`, `amount_each`, `claimed_today_usd`, `daily_cap_usd`, `left_today_usd`, `resets_at` at 00:00 UTC, `total_left`), your wallet's state (session), and the claim (session). A new wallet claims 1 USDG of bonus credit once, with 200 claims in total and 50 USDG per UTC day. `429 first_run_used_up_today` carries `resets_at`. The credit can't be withdrawn, moved or used for gift links |
 | `GET /api/v1/gifts/{token}`, `POST /api/v1/gifts/{token}/claim` | Look up a gift link and claim it (claim needs a session). An unknown or used up link answers `available: false` |
 | `GET /api/v1/account/gifts`, `POST /api/v1/account/gifts`, `DELETE /api/v1/account/gifts/{id}` | Session: gift links made from your own credits, only on hosts where gift links are switched on. Cancelling returns the unclaimed part |
 | `GET /api/v1/openapi.json` | The same spec as `/openapi.json` |
@@ -710,6 +723,10 @@ Every error is JSON in one shape:
 | `bad_json`, `body_too_large` | 400, 413 | Body is not a JSON object, or over 64 KB (uploads: `/api/v1/uploads`). Always a JSON answer |
 | `payer_required` | 400 | `payer` must be a `0x` address |
 | `unknown_model`, `unknown_category` | 400 | See `GET /api/v1/models` |
+| `open_terms_required` | 400 | Open models need `accept_open_terms: true` (18 or older). Nothing charged |
+| `prompt_blocked` | 400 | Our content rules refused the prompt (open models). Nothing charged |
+| `prompt_check_unavailable` | 503 | Open models: the classifier check could not run, so nothing was quoted. Try again. Nothing charged |
+| `model_paused` | 503 | The model is paused for an update. Nothing charged |
 | `bad_prompt`, `bad_text`, `missing_input`, `bad_option`, `bad_number`, `bad_size`, `bad_num_images`, `bad_url` | 400 | Input error, with `field` |
 | `input_url_unreachable`, `input_url_bad_type`, `input_url_too_large` | 400 | The media URL could not be downloaded, is not the right kind of file, or is over the size limit. Checked before any hold or payment. Trailing markdown or punctuation is stripped first. `message` says what to do. Nothing was charged. |
 | `audio_unreachable`, `audio_too_large`, `audio_length_unknown` | 400 | Speech to text: the audio could not be measured |

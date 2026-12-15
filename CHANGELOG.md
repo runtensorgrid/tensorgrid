@@ -2,6 +2,51 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.20.1] - 2026-12-15
+
+### What changed since 0.20.0
+
+- Free first run: a new wallet can claim 1 USDG of bonus credit once, 200 claims in total and 50 USDG per UTC day.
+- Open models (fewer filters), opt-in only.
+- Contract check (optional, free) and the deep contract scan listing (optional). An exploit check, not an audit.
+- MCP package 0.20.1 (37 tools).
+
+### Free first run
+
+- A new wallet can claim 1 USDG of bonus credit once ("Your first run is on us") for AI models, images and short GPU runs. The app shows a slim bar above the header on every app page with a Claim button, what is left of today's budget and a countdown to the reset. After a claim the bar says the 1 USDG was added to your credits.
+- One claim per wallet and one per device, new wallets only (no credits added, no paid runs, nothing spent), and a per network daily limit.
+- 200 claims in total and a budget of 50 USDG per UTC day for everyone together. The day's budget starts again by itself at 00:00 UTC and the program ends by itself after the 200th claim. The website shows a small strip while it is on.
+- It is a bonus credit, ledger type `first_run`: it can't be withdrawn, moved to another wallet or used for gift links. Team and test wallets are not counted in the public numbers.
+- API: `GET /api/v1/first-run` (public status), `GET /api/v1/account/first-run`, `POST /api/v1/account/first-run/claim` (session), and the owner switch `POST /api/v1/admin/first-run/settings` with `{"paused":true}`. Off by default on a live host: `TENSORGRID_FIRST_RUN_ENABLED=1` turns it on. No new MCP tool.
+
+### Open models (fewer filters)
+
+- New opt-in group "Open models (fewer filters)", category `open`, with one open-weight text model for adult-legal content: `open-dolphin-mistral-24b` (Apache 2.0). It runs with fewer content filters: the model is tuned to refuse less.
+- Opt-in only: not in the default model list or its total, never a default, and auto-route never picks them unless `job.models` names the id. List them with `GET /api/v1/models?category=open`.
+- Every request needs `accept_open_terms: true` (18 or older). Without it the answer is `400 open_terms_required` and nothing is charged.
+- Harmful requests are refused before payment: our own word check (spacing, look-alike letters, leetspeak and repeated letters are folded first, encoded parts such as base64 and hex words inside normal text, URL-encoding, character codes with or without separators, rot13 and reversed text are decoded and read too, and Hindi and Hinglish words are checked too) and then a classifier check read every text input before a quote is made. They refuse sexual content involving minors; sexual or nude content of a named or identifiable person, or content described as without consent; planning or instructions for weapons or attacks that can cause mass harm; writing malware or ransomware; instructions for suicide or self-harm; and finding or exposing a person's private information (doxxing), with `400 prompt_blocked`. If the classifier cannot run, the request is not quoted (`503 prompt_check_unavailable`). A refused prompt is never charged. The checks are automated, so now and then they can refuse a fine prompt or miss a bad one.
+- Same as every model: exact USDG quote before you pay, the same spend cap and checks, the same anchored receipt, and a failed run goes back to your TensorGrid credits.
+- MCP: `list_models` takes category `open`, the main MCP model tools take `accept_open_terms,` and `max_output_tokens` starts at 256 for the open text model. The fixed-price path `/mcp/fixed` keeps its 24 tools.
+- Roadmap: the Phase 5 item "Open models, fewer filters" shows Done.
+
+### Contract check (optional, free)
+
+- New `GET /api/v1/contract-check/{address}` and MCP tool `contract_check`: a free exploit check of a contract that is live on Robinhood Chain (chain 4663), done by an independent exploit checker on a fresh test chain. The contract's source must be verified.
+- Only runs when you call it. It is never used for quotes, payments or routing, never a default, and a payment never waits on it.
+- Fails open: a busy, slow, paused or over-limit checker gives `status: check_unavailable` (HTTP 200) and nothing else on TensorGrid is affected. Status shows it as a "Contract check (optional)" component.
+- Plain answer: found, a short summary, attempts, conditions checked, contract name when known and checked_at, with the line "This is an exploit check, not an audit. No exploit found does not prove a contract is safe." If found is true only a summary and a flag are returned, never exploit code.
+- Results are cached for 6 hours per address. Each connection gets 10 checks a day and TensorGrid keeps a daily cap in total. A wallet address answers `no_contract` without using any of the quota.
+- MCP: 36 tools on `/mcp` (35 before). `/mcp/fixed` is unchanged.
+
+### Deep contract scan listing (optional)
+
+- New `GET /api/v1/deep-contract-scan/offer` and MCP tool `deep_contract_scan_offer`: a listing of a deeper paid exploit scan of Solidity source, done by an independent exploit checker. Read only and free.
+- Direct pay: agents pay the scan endpoint themselves over x402 (0.10 USDG per scan, network eip155:4663). TensorGrid handles no money for it, takes no fee, makes no call to the checker and never sees the source or the result. No markup at launch.
+- Never a default and never picked by the router. It is not in the model list, not in quotes and not in any payment path. Paused while the scan address is not set or `TENSORGRID_DEEP_SCAN=0`.
+- The offer pins the network, asset, amount and pay-to so an agent can compare them with the scan endpoint's 402 answer. It says plainly that the source is read by the scan provider's server and is not in a secure enclave.
+- Status shows a "Deep contract scan (optional)" component.
+- MCP: 37 tools on `/mcp` (36 before). `/mcp/fixed` is unchanged.
+
 ## [0.20.0] - 2026-12-14
 
 - Changed: IBM Quantum hardware is priced at 1.76 USDG per second of QPU time. Before you pay you get a quote for your exact job from its circuits and shots, and the quote is the most you can pay, so fewer shots cost less: one circuit at 1,024 shots is quoted at 4.15184 USDG and `qflip-hw` at 256 shots at 3.6784 USDG. Only the QPU seconds used are charged and the unused balance is returned to the paying wallet's TensorGrid credits automatically, once (TGRD-paid jobs as TGRD credit). Credits jobs hold the quote and charge only the used part. Jobs show `usage_settlement` and `unused_balance`. Multi-circuit jobs (`qgrid-energy-hw`, `qgrid-entangle-hw`) are quoted for all of their circuits. Hardware jobs are refused before payment, with nothing charged, when the shared QPU time left is low. Hardware models no longer carry `price_is_estimate`.

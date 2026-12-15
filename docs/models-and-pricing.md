@@ -46,7 +46,23 @@ The table below lists the models. Prices are on the [pricing page](https://tenso
 | `qgrid-entangle-hw` | Entanglement check (CHSH-style) | IBM Quantum | Four settings in one job; S can land either side of 2 | `shots` |
 | `amazon-ergo-1-0` | Amazon Ergo 1.0 | Amazon | Text generation | `prompt` |
 
-Model names and trademarks belong to their owners. Categories for `GET /api/v1/models?category=`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`, `quantum`.
+Model names and trademarks belong to their owners. Categories for `GET /api/v1/models?category=`: `image`, `image-edit`, `image-tools`, `video`, `audio`, `speech-to-text`, `3d`, `text`, `quantum`, `open`.
+
+## Open models (fewer filters)
+
+An opt-in group in the category `open` ("Open models (fewer filters)") with one open-weight text model, for adult-legal content. It runs with fewer content filters: the text model is tuned to refuse less.
+
+| Model id | Name | Output | Price you pay |
+|---|---|---|---|
+| `open-dolphin-mistral-24b` | Dolphin Mistral 24B (open text), Apache 2.0 | Text | Fixed price per job set by the output cap (256 to 4,096 tokens): 0.001915 USDG at the default 1,024 tokens |
+
+Rules:
+
+- **Opt-in only.** They are not in the default model list or its total, never a default, and auto-route never picks them unless `job.models` names the id. List them with `GET /api/v1/models?category=open`.
+- **Adults only.** Every request needs `accept_open_terms: true`. It confirms you are 18 or older and accept these terms. Without it the answer is `400 open_terms_required` and nothing is charged.
+- **Harmful requests are refused before payment.** Our own word check and then a classifier check read every text input before a quote is made. They refuse sexual content involving minors; sexual or nude content of a named or identifiable person, or content described as without consent; planning or instructions for weapons or attacks that can cause mass harm; writing malware or ransomware; instructions for suicide or self-harm; and finding or exposing a person's private information (doxxing). A refused prompt answers `400 prompt_blocked` and is never quoted or charged. If the classifier cannot run, the request is not quoted (`503 prompt_check_unavailable`, nothing charged). The checks are automated, so now and then they can refuse a fine prompt or miss a bad one.
+- **Same as every model.** The quote shows the exact USDG price before you pay, the same spend cap and checks apply, every paid run gets the same anchored receipt, and a run that fails after payment goes back to your TensorGrid credits.
+- Each model's own license applies to what you make.
 
 ## Optional market data jobs (0.19.11, live on the hosted API; off by default when self-hosting)
 
