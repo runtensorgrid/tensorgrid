@@ -1,6 +1,6 @@
 # MCP guide
 
-TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **37 tools (the same list on the hosted server and in the published npm stdio package; the 6 Direct GPUs tools are paused in this release), 4 resources and 2 prompts**, and it holds no keys. An optional route can add its own tools on a host only while that route is switched on there; the npm package then lists them too, so `tools/list` always shows exactly what your host serves.
+TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **42 tools (the same list on the hosted server and in the published npm stdio package; the 6 Direct GPUs tools are paused in this release), 4 resources and 2 prompts**, and it holds no keys. An optional route can add its own tools on a host only while that route is switched on there; the npm package then lists them too, so `tools/list` always shows exactly what your host serves.
 
 - [Two ways to connect](#two-ways-to-connect)
 - [Client setup](#client-setup)
@@ -112,6 +112,11 @@ To use a local image, upload it first with `POST /api/v1/uploads` (API key, mult
 | `get_gpu_rental` | State, SSH and Jupyter details and the live per-second meter of one rental | `job_id` | API key |
 | `keepalive_gpu_rental` | Reset the idle timer of a rental started with `idle_stop_minutes`. Spends nothing by itself; the rental keeps billing per second | `job_id` | API key |
 | `stop_gpu_rental` | Stop a rental now. The used seconds are charged and the rest goes back to the balance | `job_id` | API key |
+| `list_cpu_offers` | Live CPU machines (no GPU) with vCPUs, memory, storage and our rate per hour | none | none |
+| `rent_cpu_with_credits` | Rent a CPU machine paid per second from credits. Check and stop it with `get_gpu_rental` and `stop_gpu_rental` | `instance_type`, `cloud`, `region`, `ssh_public_key`, `max_minutes`, `idle_stop_minutes` | API key |
+| `create_booking` | Book a GPU or CPU machine for a later start, paid up front from credits. It starts on its own; the unused balance is returned to credits | `kind`, `instance_type`, `cloud`, `region`, `minutes`, `start_at` or `starts_in_minutes`, `ssh_public_key` | API key |
+| `list_bookings` | Your bookings with status, start time, rental, charged and returned | `status`, `limit` | API key |
+| `cancel_booking` | Cancel a booking before its start time. The whole amount is returned to credits | `booking_id` | API key |
 | `list_quantum_presets` | QGrid tools and presets, including IBM Quantum hardware prices, plus whether hardware is configured | none | none |
 | `run_quantum_circuit` | Run a QGrid preset (`bell`, `ghz`, `grover`, `qrandom`, `teleport`, `bv`, `dj`, `qdraw`, `optimize`, `energy`, `entangle`) or OpenQASM 2 (`custom`). Default `target` is the simulator; `hardware` (IBM Quantum, a higher price) must be set explicitly. It pays only with `pay_with: credits`, `pay_with: trial` or a `payer` (x402); with none of these it returns the free price preview. `dry_run: true` previews for free. Hardware jobs return `queued`; poll `get_job`. No silent fallback | `preset` | wallet (x402) or credits, only when chosen |
 | `quote_random_draw` | Free price and request hash for a random draw (pick, shuffle, dice, coin) | `mode`, plus `items` or `min` and `max` | none |

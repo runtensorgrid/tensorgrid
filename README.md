@@ -77,7 +77,7 @@ claude mcp add --transport http tensorgrid https://mcp.tensorgrid.run/mcp
 
 Clients that start a local server can run it from npm, no checkout needed: `npx -y tensorgrid-mcp` ([npm](https://www.npmjs.com/package/tensorgrid-mcp)), with `{ "command": "npx", "args": ["-y", "tensorgrid-mcp"] }` in the client config. Also published as `tensorgrid` and `@tensorgrid/mcp`. More: see [`mcp/`](https://github.com/runtensorgrid/tensorgrid/blob/main/mcp/) and [`examples/mcp-config/`](https://github.com/runtensorgrid/tensorgrid/blob/main/examples/mcp-config/). VS Code and more are in the [MCP guide](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/mcp.md).
 
-The MCP server has 37 tools, such as GPU prices, live GPU offers, the model catalog, quotes, spend checks, payments, prepaid credits, quantum random draws and auto-route. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
+The MCP server has 42 tools, such as GPU prices, live GPU offers, CPU machines, bookings, the model catalog, quotes, spend checks, payments, prepaid credits, quantum random draws and auto-route. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
 
 It is listed in the official MCP Registry as `run.tensorgrid/mcp`. A skill file for agents is in [`skills/tensorgrid/SKILL.md`](skills/tensorgrid/SKILL.md), and the same text is served at [`api.tensorgrid.run/skill.md`](https://api.tensorgrid.run/skill.md).
 
@@ -139,7 +139,7 @@ Strike is paid from credits only, takes one GPU per order and fills offers under
 | Model catalog, price previews and quotes | Operational |
 | Spend cap checked before any payment | Operational |
 | x402 payment requirements and EIP-3009 signature check | Operational |
-| Hosted MCP server, 37 tools | Operational |
+| Hosted MCP server, 42 tools | Operational |
 | Quantum random draws (pick, shuffle, dice, coin) with a public verify page | Operational |
 | Auto-route: compare targets for a job by exact price and limits | Operational |
 | Paid AI runs (images, video, speech, text), paid with `exact` or prepaid credits | Operational |
@@ -152,12 +152,14 @@ Strike is paid from credits only, takes one GPU per order and fills offers under
 | Invite links and gift links (bonus credits only, never USDG) | Operational |
 | Free first run: a new wallet claims 1 USDG of bonus credit once (200 claims in total, 50 USDG per UTC day, resets at 00:00 UTC) | Operational |
 | GPU rental (from credits or x402, billed per second; unused balance returned to credits) | Operational |
+| CPU machines: machines with no GPU, rented from credits and billed per second, same stop, meter and receipts as GPUs | Operational |
+| Book ahead: book a GPU or a CPU machine for a later start, paid up front from credits; it starts on its own, and cancel before the start returns the whole amount to credits | Operational |
 | IBM Quantum hardware jobs at 1.76 USDG per QPU second: quote before you pay, only the seconds used are charged, the unused balance returned to credits | Limited preview |
 | Direct GPUs route (answers `503 direct_route_paused`, nothing is charged; rent GPUs with the normal GPU rental) | Paused |
 | Pay with $TGRD, 10% off compute: buy credits with TGRD (transfer or Permit2 signature), or pay one x402 job with TGRD (the second `exact` entry of the 402, after USDG) | Operational |
 | Refunds to credits when a paid run fails, or when a paid GPU never becomes ready | Operational |
 | Plain USDG transfer hash as payment for a run (`transfer_proof_not_accepted`) | Not accepted (use `exact` or credits; a transfer adds credits) |
-| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.20.1, 37 tools (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
+| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.21.0, 42 tools (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
 | Strike: a standing GPU order paid from credits, filled at the live lowest offer at or under your max (see [docs/STRIKE.md](docs/STRIKE.md)) | Operational |
 | Optional Sigil pinned memory pointer (`sigil_memory`) saved on the receipt and part of its hash, with lookup of your own receipts by pointer | Operational |
 | Optional market data jobs, opt-in only: `strategy-backtest` (0.03 USDG) and `market-scan` (0.02 USDG), computed by an outside market data provider | Operational |

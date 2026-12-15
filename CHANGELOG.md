@@ -2,6 +2,39 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.21.0] - 2026-12-15
+
+### What changed since 0.20.1
+
+- CPU machines: compare and rent machines with no GPU, paid per second from credits, with the same meter, stop and receipts as GPU rentals.
+- Book ahead: book a GPU or a CPU machine for a later start, paid up front from credits. It starts on its own at the booked time.
+- MCP package 0.21.0 (42 tools: 5 new).
+
+### CPU machines
+
+- New list of live CPU-only machines (vCPUs, memory, storage, regions) with our rate per hour: `GET /api/v1/cpu/offers`. Same price cap and rate method as GPUs.
+- Rent one from credits with `POST /api/v1/account/cpu/rentals` (instance_type, cloud, region, SSH key, max_minutes, optional idle stop). A hold for up to max_minutes, billed per second once the machine is ready, and the unused balance is returned to credits when it stops.
+- Check and stop it with `GET` and `DELETE /api/v1/account/cpu/rentals/{job_id}` (the same record as a GPU rental, also listed in My instances). Ledger entries and invoices name the CPU machine.
+- App: new "CPU machines" view at `/gpus/cpu` with Rent and Book buttons on each machine.
+- CPU rentals are counted apart from GPU rentals in the public usage numbers (`cpu_rentals`, `cpu_seconds`).
+
+### Book ahead
+
+- Book a GPU or a CPU machine for a start time from 5 minutes to 7 days ahead: `POST /api/v1/account/bookings` with kind, instance_type, cloud, optional region, minutes, start_at (or starts_in_minutes) and an SSH key. Credits only.
+- The booked rate times the minutes is held from your credits when you book. At the start time the machine starts on its own. Billing is per second once it is ready and the unused balance is returned to credits.
+- If the booked machine is busy at the start time, the same machine type starts in another region or cloud, never above the booked rate. It keeps trying every minute for 15 minutes; if nothing fits, the booking ends as "could not start" and the whole amount is returned to credits.
+- Cancel before the start time with `DELETE /api/v1/account/bookings/{booking_id}`: the whole amount is returned to credits as unused balance. After the start, stop the machine from My instances.
+- `GET /api/v1/account/bookings` and `GET /api/v1/account/bookings/{booking_id}` show the status (scheduled, started, completed, cancelled, could_not_start), the rental once started, what was charged and returned, and the ledger invoices. `GET /api/v1/bookings` shows the rules and whether bookings are on.
+- The scheduler keeps its state in the shared store and picks up after a restart; one lock per booking, so a booking never starts twice.
+- Up to 3 open bookings per account. Settings: `TENSORGRID_BOOKINGS` (on by default, `0` pauses new bookings), `TENSORGRID_BOOKINGS_MAX_OPEN`, `TENSORGRID_BOOKINGS_MIN_LEAD_MINUTES`, `TENSORGRID_BOOKINGS_MAX_LEAD_DAYS`, `TENSORGRID_BOOKINGS_START_WINDOW_MINUTES`, `TENSORGRID_BOOKINGS_RETRY_SEC`, `TENSORGRID_BOOKINGS_SWEEP_SEC`.
+- App: new "Book ahead" view at `/gpus/book` with the booking form and Your bookings (cancel before the start).
+
+### MCP and docs
+
+- 5 new tools: `list_cpu_offers`, `rent_cpu_with_credits`, `create_booking`, `list_bookings`, `cancel_booking`. 42 tools on the hosted server and in the npm package `tensorgrid-mcp` 0.21.0.
+- Docs: new CPU machines and Bookings sections, API reference rows, FAQ entries and OpenAPI for all 9 new operations.
+- Roadmap: CPU machines and Book ahead in Phase 5 are live.
+
 ## [0.20.1] - 2026-12-15
 
 ### What changed since 0.20.0

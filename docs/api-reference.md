@@ -675,6 +675,36 @@ Invite links and gift links are available to every signed-in wallet. The only in
 | `GET /api/v1/gifts/{token}` | Gift link status: amount each and people left. Never shows the sender. Public |
 | `POST /api/v1/gifts/{token}/claim` | Claim a gift link. New wallets only, one gift per wallet. Claimed credits are bonus credits. Session |
 
+## CPU machines and bookings
+
+### `GET /api/v1/cpu/offers`
+
+Live CPU-only machines (no GPU): `machine` (for example "4 vCPU, 16 GB RAM"), `vcpus`, `memory_gb`, `storage_gb`, `cloud`, `instance_type`, `regions` and our rate `our_usdg_per_hour`, with `rentable`. No sign-in needed.
+
+### `POST /api/v1/account/cpu/rentals`
+
+Rent a CPU machine from credits. Body: `instance_type`, `cloud`, `region`, `ssh_public_key`, optional `max_minutes` and `idle_stop_minutes`. Same flow as a GPU rental: a hold for up to `max_minutes`, billed per second once the machine is ready, and the unused balance is returned to credits when it stops. Answers `201` with the rental. Errors: `400 not_a_cpu_offer`, `402 insufficient_credits`, `409 offer_not_available`. Send an `Idempotency-Key`.
+
+### `GET /api/v1/account/cpu/rentals/{job_id}`, `DELETE /api/v1/account/cpu/rentals/{job_id}`
+
+State, SSH details and live meter; `DELETE` stops it now and settles (the same record as `/api/v1/account/gpu/rentals/{job_id}`, also listed in My instances).
+
+### `GET /api/v1/bookings`
+
+How bookings work right now: `enabled`, `min_lead_minutes` (5), `max_lead_days` (7), `start_window_minutes` (15), `minutes` range and `max_open_per_account` (3). Public.
+
+### `POST /api/v1/account/bookings`
+
+Book a GPU or a CPU machine for a later start, paid up front from credits. Body: `kind` (`gpu` or `cpu`), `instance_type`, `cloud`, optional `region`, `minutes`, `start_at` (ISO time) or `starts_in_minutes`, `ssh_public_key`, optional `idle_stop_minutes`, `pay_with: "credits"`. The booked rate times the minutes is held now. At the start time the machine starts on its own; if the booked machine is busy, the same machine type starts in another region or cloud, never above the booked rate, with retries for 15 minutes. If nothing fits, status `could_not_start` and the whole amount is returned to credits. Answers `201` with the booking. Errors: `400 start_too_soon`, `start_too_far`, `bad_minutes`, `offer_not_bookable`; `402 insufficient_credits`; `429 too_many_bookings`; `503 bookings_paused`.
+
+### `GET /api/v1/account/bookings`, `GET /api/v1/account/bookings/{booking_id}`
+
+Your bookings, newest first, with `status` (`scheduled`, `started`, `completed`, `cancelled`, `could_not_start`), `start_at`, `held_usdg`, the `rental` once started, `settlement` (`charged_usdg`, `returned_usdg`) and `receipt` (ledger invoice paths).
+
+### `DELETE /api/v1/account/bookings/{booking_id}`
+
+Cancel before the start time: the whole amount is returned to credits as unused balance. After the start: `409 already_started` (stop the machine instead).
+
 ## More public routes
 
 | Route | Description |

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.20.1",
+    "version": "0.21.0",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Strike is a standing GPU order: set a max USDG per hour and TensorGrid fills it from the lowest matching offer, with the unused hold released. Site: https://tensorgrid.run . Announcements: https://x.com/runtensorgrid . MCP: https://mcp.tensorgrid.run/mcp . Docs: https://docs.tensorgrid.run . Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -16,6 +16,12 @@
     },
     {
       "name": "GPU"
+    },
+    {
+      "name": "CPU"
+    },
+    {
+      "name": "Bookings"
     },
     {
       "name": "Outputs"
@@ -726,6 +732,12 @@
                             "null"
                           ]
                         },
+                        "kind": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "meter": {
                           "type": [
                             "object",
@@ -793,101 +805,6 @@
                             "string",
                             "null"
                           ]
-                        },
-                        "refund": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "state": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "state_text": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "to": {
-                              "type": "string"
-                            },
-                            "wallet": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "amount_usdg": {
-                              "type": "string"
-                            },
-                            "reason": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "credit_type": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "tx_hash": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "explorer_url": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "block": {
-                              "type": [
-                                "integer",
-                                "null"
-                              ]
-                            },
-                            "credit_entry": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "created_at": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "finished_at": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "amount_usdc": {
-                              "type": "string"
-                            },
-                            "entry_id": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "at": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          }
                         },
                         "region": {
                           "type": "string"
@@ -999,6 +916,12 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "deprecated": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "job_id": {
                       "type": [
                         "string",
@@ -1107,6 +1030,12 @@
                       ]
                     },
                     "state": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "unused_balance_returned_usdg": {
                       "type": [
                         "string",
                         "null"
@@ -1324,6 +1253,35 @@
                     "paid_runs": {
                       "type": "integer"
                     },
+                    "reliability": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "min_runs": {
+                          "type": "integer"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "runs": {
+                          "type": "integer"
+                        },
+                        "score": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
                     "runs": {
                       "type": "integer"
                     },
@@ -1335,6 +1293,9 @@
                         "integer",
                         "null"
                       ]
+                    },
+                    "tgrd_paid_runs": {
+                      "type": "integer"
                     },
                     "timed_runs": {
                       "type": "integer"
@@ -1497,6 +1458,9 @@
                           },
                           "runs": {
                             "type": "integer"
+                          },
+                          "tgrd_runs": {
+                            "type": "integer"
                           }
                         }
                       }
@@ -1550,6 +1514,12 @@
                           }
                         }
                       }
+                    },
+                    "tgrd_paid_runs": {
+                      "type": "integer"
+                    },
+                    "tgrd_paid_runs_direct": {
+                      "type": "integer"
                     },
                     "total_runs": {
                       "type": "integer"
@@ -2945,6 +2915,12 @@
                         "amount": {
                           "type": "string"
                         },
+                        "amount_unit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "asset": {
                           "type": [
                             "string",
@@ -3038,6 +3014,12 @@
                           ]
                         },
                         "payment_tx": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "price_usdg": {
                           "type": [
                             "string",
                             "null"
@@ -3605,6 +3587,12 @@
                         "max_key_daily_cap_usdc": {
                           "type": "string"
                         },
+                        "min_deposit_note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "min_deposit_usdc": {
                           "type": "string"
                         },
@@ -3789,7 +3777,67 @@
                             }
                           }
                         },
+                        "contract_check": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
                         "credits": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "deep_contract_scan": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "direct_gpus": {
                           "type": [
                             "object",
                             "null"
@@ -3962,6 +4010,26 @@
                             }
                           }
                         },
+                        "tgrd_pay": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
                         "x402_exact": {
                           "type": [
                             "object",
@@ -4074,6 +4142,12 @@
                     "scheme": {
                       "type": "string"
                     },
+                    "schemes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "site": {
                       "type": "object",
                       "properties": {
@@ -4084,6 +4158,12 @@
                           ]
                         },
                         "github_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "mcp_url": {
                           "type": [
                             "string",
                             "null"
@@ -4379,7 +4459,58 @@
                             }
                           }
                         },
+                        "contract_check": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
                         "credits": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "deep_contract_scan": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "direct_gpus": {
                           "type": "object",
                           "properties": {
                             "note": {
@@ -4549,6 +4680,23 @@
                             }
                           }
                         },
+                        "tgrd_pay": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
                         "x402_exact": {
                           "type": "object",
                           "properties": {
@@ -4631,6 +4779,12 @@
                           ]
                         },
                         "github_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "mcp_url": {
                           "type": [
                             "string",
                             "null"
@@ -4822,7 +4976,58 @@
                             }
                           }
                         },
+                        "contract_check": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
                         "credits": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "deep_contract_scan": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "direct_gpus": {
                           "type": "object",
                           "properties": {
                             "note": {
@@ -4992,6 +5197,23 @@
                             }
                           }
                         },
+                        "tgrd_pay": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
                         "x402_exact": {
                           "type": "object",
                           "properties": {
@@ -5074,6 +5296,12 @@
                           ]
                         },
                         "github_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "mcp_url": {
                           "type": [
                             "string",
                             "null"
@@ -5396,11 +5624,17 @@
                     "hardware": {
                       "type": "object",
                       "properties": {
+                        "available": {
+                          "type": "boolean"
+                        },
                         "backend": {
                           "type": [
                             "string",
                             "null"
                           ]
+                        },
+                        "billing": {
+                          "type": "string"
                         },
                         "configured": {
                           "type": "boolean"
@@ -5414,8 +5648,17 @@
                             "null"
                           ]
                         },
-                        "price_checked": {
-                          "type": "string"
+                        "paused": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "paused_note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "price_note": {
                           "type": [
@@ -5423,11 +5666,14 @@
                             "null"
                           ]
                         },
-                        "price_sources": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
+                        "price_per_qpu_second_usdg": {
+                          "type": "number"
+                        },
+                        "price_unit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "provider": {
                           "type": "string"
@@ -5483,11 +5729,17 @@
                           "null"
                         ],
                         "properties": {
+                          "hardware_billing": {
+                            "type": "string"
+                          },
                           "hardware_model": {
                             "type": [
                               "string",
                               "null"
                             ]
+                          },
+                          "hardware_price_per_qpu_second_usdc": {
+                            "type": "string"
                           },
                           "hardware_price_usdc": {
                             "type": "string"
@@ -6386,6 +6638,9 @@
                         "null"
                       ],
                       "properties": {
+                        "billing": {
+                          "type": "string"
+                        },
                         "circuit": {
                           "type": "string"
                         },
@@ -6430,6 +6685,12 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "max_seconds": {
+                          "type": "integer"
+                        },
+                        "quoted_seconds": {
+                          "type": "number"
                         },
                         "request_id": {
                           "type": [
@@ -9558,7 +9819,58 @@
                             }
                           }
                         },
+                        "contract_check": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
                         "credits": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "deep_contract_scan": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "direct_gpus": {
                           "type": "object",
                           "properties": {
                             "note": {
@@ -9728,6 +10040,23 @@
                             }
                           }
                         },
+                        "tgrd_pay": {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
                         "x402_exact": {
                           "type": "object",
                           "properties": {
@@ -9810,6 +10139,12 @@
                           ]
                         },
                         "github_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "mcp_url": {
                           "type": [
                             "string",
                             "null"
@@ -9918,6 +10253,12 @@
                         },
                         "max_key_daily_cap_usdc": {
                           "type": "string"
+                        },
+                        "min_deposit_note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "min_deposit_usdc": {
                           "type": "string"
@@ -10103,7 +10444,67 @@
                             }
                           }
                         },
+                        "contract_check": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
                         "credits": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "deep_contract_scan": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "direct_gpus": {
                           "type": [
                             "object",
                             "null"
@@ -10276,6 +10677,26 @@
                             }
                           }
                         },
+                        "tgrd_pay": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "status": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
                         "x402_exact": {
                           "type": [
                             "object",
@@ -10388,6 +10809,12 @@
                     "scheme": {
                       "type": "string"
                     },
+                    "schemes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "site": {
                       "type": "object",
                       "properties": {
@@ -10398,6 +10825,12 @@
                           ]
                         },
                         "github_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "mcp_url": {
                           "type": [
                             "string",
                             "null"
@@ -10986,6 +11419,12 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "optional": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
                           }
                         }
                       }
@@ -11060,15 +11499,6 @@
                           },
                           "price_checked": {
                             "type": "string"
-                          },
-                          "price_sources": {
-                            "type": [
-                              "array",
-                              "null"
-                            ],
-                            "items": {
-                              "type": "string"
-                            }
                           },
                           "pricing": {
                             "type": "object"
@@ -11631,6 +12061,12 @@
                                 "null"
                               ]
                             },
+                            "tgrd_status": {
+                              "type": [
+                                "object",
+                                "null"
+                              ]
+                            },
                             "x402Version": {
                               "type": "integer"
                             }
@@ -11647,6 +12083,53 @@
                         },
                         "summary": {
                           "type": "string"
+                        },
+                        "tgrd": {
+                          "type": "object",
+                          "properties": {
+                            "created_at": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "discount_bps": {
+                              "type": "integer"
+                            },
+                            "expires_at": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "pay_to": {
+                              "type": "string"
+                            },
+                            "permit2_nonce": {
+                              "type": "string"
+                            },
+                            "price_block": {
+                              "type": "integer"
+                            },
+                            "tgrd_units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "token": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usd_per_tgrd": {
+                              "type": "number"
+                            },
+                            "usdg_value": {
+                              "type": "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -11858,6 +12341,12 @@
                                 "null"
                               ]
                             },
+                            "tgrd_status": {
+                              "type": [
+                                "object",
+                                "null"
+                              ]
+                            },
                             "x402Version": {
                               "type": "integer"
                             }
@@ -11874,6 +12363,53 @@
                         },
                         "summary": {
                           "type": "string"
+                        },
+                        "tgrd": {
+                          "type": "object",
+                          "properties": {
+                            "created_at": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "discount_bps": {
+                              "type": "integer"
+                            },
+                            "expires_at": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "pay_to": {
+                              "type": "string"
+                            },
+                            "permit2_nonce": {
+                              "type": "string"
+                            },
+                            "price_block": {
+                              "type": "integer"
+                            },
+                            "tgrd_units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "token": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usd_per_tgrd": {
+                              "type": "number"
+                            },
+                            "usdg_value": {
+                              "type": "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -12620,6 +13156,12 @@
                     "job_id": {
                       "type": [
                         "string",
+                        "null"
+                      ]
+                    },
+                    "link_epoch": {
+                      "type": [
+                        "integer",
                         "null"
                       ]
                     },
@@ -13655,6 +14197,18 @@
                         "null"
                       ]
                     },
+                    "amount_tgrd": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "amount_unit": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "asset": {
                       "type": [
                         "string",
@@ -13765,12 +14319,36 @@
                         "null"
                       ]
                     },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "output": {
                       "type": [
                         "object",
                         "null"
                       ],
                       "properties": {
+                        "backend": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "circuit": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "circuit_hash": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "data": {
                           "type": [
                             "object",
@@ -13864,9 +14442,21 @@
                             "null"
                           ]
                         },
+                        "provider_job_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "provider_payment_tx": {
                           "type": [
                             "string",
+                            "null"
+                          ]
+                        },
+                        "qubits": {
+                          "type": [
+                            "integer",
                             "null"
                           ]
                         },
@@ -14008,11 +14598,26 @@
                           ]
                         },
                         "sample": {
-                          "type": "boolean"
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
                         },
                         "seed": {
                           "type": [
                             "integer",
+                            "null"
+                          ]
+                        },
+                        "shots": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": [
+                            "string",
                             "null"
                           ]
                         },
@@ -14094,11 +14699,155 @@
                         "null"
                       ]
                     },
+                    "payment": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "asset": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "discount_bps": {
+                          "type": "integer"
+                        },
+                        "method": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "payer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "price_block": {
+                          "type": "integer"
+                        },
+                        "tgrd_units": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "usd_per_tgrd": {
+                          "type": "string"
+                        },
+                        "usd_value_units": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
                     "payment_tx": {
                       "type": [
                         "string",
                         "null"
                       ]
+                    },
+                    "price_usdg": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "provider": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "provider_job_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "qpu": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "billing": {
+                          "type": "string"
+                        },
+                        "circuit": {
+                          "type": "string"
+                        },
+                        "inputs": {
+                          "type": "object",
+                          "properties": {
+                            "__h": {
+                              "type": "integer"
+                            },
+                            "__label": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "__n": {
+                              "type": "integer"
+                            },
+                            "__type": {
+                              "type": "string"
+                            },
+                            "__w": {
+                              "type": "integer"
+                            },
+                            "preset": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "qubits": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "shots": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "kind": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "max_seconds": {
+                          "type": "integer"
+                        },
+                        "quoted_seconds": {
+                          "type": "number"
+                        },
+                        "request_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submitted_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
                     },
                     "qubits": {
                       "type": [
@@ -14236,10 +14985,22 @@
                               "null"
                             ]
                           },
+                          "asset": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "at": {
                             "type": "string"
                           },
                           "attestation": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "backend": {
                             "type": [
                               "string",
                               "null"
@@ -14260,6 +15021,12 @@
                           "digest": {
                             "type": [
                               "string",
+                              "null"
+                            ]
+                          },
+                          "discount_bps": {
+                            "type": [
+                              "integer",
                               "null"
                             ]
                           },
@@ -14329,6 +15096,12 @@
                               "null"
                             ]
                           },
+                          "paid_tgrd": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "payer": {
                             "type": [
                               "string",
@@ -14336,6 +15109,12 @@
                             ]
                           },
                           "provider": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "provider_job_id": {
                             "type": [
                               "string",
                               "null"
@@ -14384,6 +15163,12 @@
                             ]
                           },
                           "tx_hash": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "usd_value": {
                             "type": [
                               "string",
                               "null"
@@ -15351,6 +16136,9 @@
                             "type": "integer"
                           },
                           "our_usdc_per_hour": {
+                            "type": "string"
+                          },
+                          "our_usdg_per_hour": {
                             "type": "string"
                           },
                           "regions": {
@@ -18212,6 +19000,12 @@
                               "null"
                             ]
                           },
+                          "unused_balance": {
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
                           "updated_at": {
                             "type": [
                               "string",
@@ -18772,6 +19566,80 @@
                         }
                       }
                     },
+                    "first_run": {
+                      "type": "object",
+                      "properties": {
+                        "amount_each": {
+                          "type": "string"
+                        },
+                        "amount_each_usdc": {
+                          "type": "string"
+                        },
+                        "claimed_today_usd": {
+                          "type": "string"
+                        },
+                        "daily_cap_usd": {
+                          "type": "string"
+                        },
+                        "daily_cap_usdc": {
+                          "type": "string"
+                        },
+                        "enabled": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "left_today_usd": {
+                          "type": "string"
+                        },
+                        "max_claims": {
+                          "type": "integer"
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "new_wallets_only": {
+                          "type": "boolean"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "one_claim_per_wallet": {
+                          "type": "boolean"
+                        },
+                        "reset_in_s": {
+                          "type": "integer"
+                        },
+                        "resets": {
+                          "type": "string"
+                        },
+                        "resets_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "total_claims": {
+                          "type": "integer"
+                        },
+                        "total_left": {
+                          "type": "integer"
+                        }
+                      }
+                    },
                     "gifts": {
                       "type": "object",
                       "properties": {
@@ -18974,6 +19842,12 @@
                               "null"
                             ]
                           },
+                          "state_text": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "via": {
                             "type": "string"
                           },
@@ -19121,6 +19995,80 @@
                                 "string",
                                 "null"
                               ]
+                            }
+                          }
+                        },
+                        "first_run": {
+                          "type": "object",
+                          "properties": {
+                            "amount_each": {
+                              "type": "string"
+                            },
+                            "amount_each_usdc": {
+                              "type": "string"
+                            },
+                            "claimed_today_usd": {
+                              "type": "string"
+                            },
+                            "daily_cap_usd": {
+                              "type": "string"
+                            },
+                            "daily_cap_usdc": {
+                              "type": "string"
+                            },
+                            "enabled": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "left_today_usd": {
+                              "type": "string"
+                            },
+                            "max_claims": {
+                              "type": "integer"
+                            },
+                            "message": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "new_wallets_only": {
+                              "type": "boolean"
+                            },
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "one_claim_per_wallet": {
+                              "type": "boolean"
+                            },
+                            "reset_in_s": {
+                              "type": "integer"
+                            },
+                            "resets": {
+                              "type": "string"
+                            },
+                            "resets_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "state": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "total_claims": {
+                              "type": "integer"
+                            },
+                            "total_left": {
+                              "type": "integer"
                             }
                           }
                         },
@@ -19351,6 +20299,12 @@
                       "type": "boolean"
                     },
                     "state": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state_text": {
                       "type": [
                         "string",
                         "null"
@@ -19991,14 +20945,17 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "enabled": {
-                      "type": "boolean"
-                    },
-                    "state": {
-                      "type": "string"
-                    },
                     "amount_each": {
                       "type": "string"
+                    },
+                    "claimed": {
+                      "type": "boolean"
+                    },
+                    "claimed_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "claimed_today_usd": {
                       "type": "string"
@@ -20006,29 +20963,26 @@
                     "daily_cap_usd": {
                       "type": "string"
                     },
+                    "eligible": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "enabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
                     "left_today_usd": {
                       "type": "string"
                     },
-                    "resets_at": {
-                      "type": "string"
-                    },
-                    "reset_in_s": {
-                      "type": "integer"
-                    },
-                    "total_left": {
-                      "type": "integer"
-                    },
-                    "total_claims": {
-                      "type": "integer"
-                    },
                     "message": {
-                      "type": "string"
-                    },
-                    "claimed": {
-                      "type": "boolean"
-                    },
-                    "eligible": {
-                      "type": "boolean"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "reason": {
                       "type": [
@@ -20036,8 +20990,26 @@
                         "null"
                       ]
                     },
-                    "claimed_at": {
-                      "type": "string"
+                    "reset_in_s": {
+                      "type": "integer"
+                    },
+                    "resets_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "total_claims": {
+                      "type": "integer"
+                    },
+                    "total_left": {
+                      "type": "integer"
                     }
                   }
                 }
@@ -20089,14 +21061,17 @@
                     "amount_usdc": {
                       "type": "string"
                     },
-                    "amount_usdg": {
-                      "type": "string"
-                    },
                     "entry_id": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "note": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   }
                 }
@@ -20817,35 +21792,7 @@
                   "properties": {
                     "keys": {
                       "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "created_at": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "fingerprint": {
-                            "type": "string"
-                          },
-                          "id": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "name": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "public_key": {
-                            "type": "string"
-                          }
-                        }
-                      }
+                      "items": {}
                     }
                   }
                 }
@@ -22295,6 +23242,12 @@
                               "null"
                             ]
                           },
+                          "kind": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "meter": {
                             "type": [
                               "object",
@@ -22507,9 +23460,21 @@
                               "null"
                             ]
                           },
+                          "terminated_note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "terminated_reason": {
                             "type": [
                               "string",
+                              "null"
+                            ]
+                          },
+                          "unused_balance": {
+                            "type": [
+                              "object",
                               "null"
                             ]
                           }
@@ -22722,6 +23687,12 @@
                           ]
                         },
                         "keepalive_deadline": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
                           "type": [
                             "string",
                             "null"
@@ -23033,6 +24004,12 @@
                         "billing": {
                           "type": "string"
                         },
+                        "booking_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "cloud": {
                           "type": "string"
                         },
@@ -23125,6 +24102,12 @@
                           ]
                         },
                         "keepalive_deadline": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
                           "type": [
                             "string",
                             "null"
@@ -23488,6 +24471,12 @@
                         "billing": {
                           "type": "string"
                         },
+                        "booking_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "cloud": {
                           "type": "string"
                         },
@@ -23574,6 +24563,12 @@
                           ]
                         },
                         "keepalive_deadline": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
                           "type": [
                             "string",
                             "null"
@@ -23838,6 +24833,38 @@
                         },
                         "terminated_reason": {
                           "type": "string"
+                        },
+                        "unused_balance": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "amount_usdg": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": "string"
+                            },
+                            "credit_entry": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "text": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "to": {
+                              "type": "string"
+                            }
+                          }
                         }
                       }
                     }
@@ -23959,6 +24986,3287 @@
           },
           "415": {
             "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cpu/offers": {
+      "get": {
+        "tags": [
+          "CPU"
+        ],
+        "summary": "Live CPU machines (no GPU) with our rate per hour, vCPUs, memory, storage, cloud and regions. Rent one from credits with POST /api/v1/account/cpu/rentals or book one for later with POST /api/v1/account/bookings.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fetched_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "kind": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "launch": {
+                      "type": "object",
+                      "properties": {
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "offers": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "boot_max": {
+                            "type": "integer"
+                          },
+                          "boot_min": {
+                            "type": "integer"
+                          },
+                          "cloud": {
+                            "type": "string"
+                          },
+                          "gpu": {
+                            "type": "string"
+                          },
+                          "gpu_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "instance_type": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "machine": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "max_minutes_now": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "memory_gb": {
+                            "type": "integer"
+                          },
+                          "not_rentable_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "num_gpus": {
+                            "type": "integer"
+                          },
+                          "our_usdc_per_hour": {
+                            "type": "string"
+                          },
+                          "our_usdg_per_hour": {
+                            "type": "string"
+                          },
+                          "regions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "rentable": {
+                            "type": "boolean"
+                          },
+                          "storage_gb": {
+                            "type": "integer"
+                          },
+                          "vcpus": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "rentable": {
+                      "type": "integer"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "offers_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/cpu/rentals": {
+      "post": {
+        "tags": [
+          "Account",
+          "CPU"
+        ],
+        "summary": "Rent a CPU machine paid from credits. Same flow as a GPU rental: a hold for up to max_minutes, billed per second once the machine is ready, the unused balance is returned to credits when it stops. Stop it with DELETE /api/v1/account/cpu/rentals/{job_id}.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional. Same key + same request returns the stored answer (header Idempotent-Replayed: true) and never makes a second job. Kept 24 h.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "instance_type",
+                  "cloud",
+                  "region",
+                  "ssh_public_key"
+                ],
+                "properties": {
+                  "instance_type": {
+                    "type": "string",
+                    "description": "From GET /api/v1/cpu/offers"
+                  },
+                  "cloud": {
+                    "type": "string"
+                  },
+                  "region": {
+                    "type": "string",
+                    "description": "One of the offer's regions"
+                  },
+                  "ssh_public_key": {
+                    "type": "string"
+                  },
+                  "max_minutes": {
+                    "type": "integer",
+                    "description": "Longest run, within the rental minimum and maximum"
+                  },
+                  "idle_stop_minutes": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 240
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rental": {
+                      "type": "object",
+                      "properties": {
+                        "active_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "billing": {
+                          "type": "string"
+                        },
+                        "cloud": {
+                          "type": "string"
+                        },
+                        "connect": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "ssh": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "jupyter_tunnel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "jupyter_note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "ends_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gpu": {
+                          "type": "string"
+                        },
+                        "hold": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "minutes": {
+                              "type": "integer"
+                            },
+                            "units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usdc": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "hourly_cents": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "idle_stop_minutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "instance_type": {
+                          "type": "string"
+                        },
+                        "job_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "keepalive_deadline": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "machine": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "memory_gb": {
+                          "type": "integer"
+                        },
+                        "meter": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "seconds": {
+                              "type": "integer"
+                            },
+                            "billing_starts": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "booting": {
+                              "type": "boolean"
+                            },
+                            "accrued": {
+                              "type": "string"
+                            },
+                            "accrued_usdc": {
+                              "type": "string"
+                            },
+                            "hold_usdc": {
+                              "type": "string"
+                            },
+                            "paid_usdc": {
+                              "type": "string"
+                            },
+                            "settled": {
+                              "type": "boolean"
+                            },
+                            "charged_usdc": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "released_usdc": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "returned_to": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "minutes": {
+                          "type": "integer"
+                        },
+                        "paid_minutes": {
+                          "type": "integer"
+                        },
+                        "provider_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rate": {
+                          "type": "object",
+                          "properties": {
+                            "per_second_units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "units_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usdc_per_hour": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "rate_units_per_hour": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "ssh": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "host": {
+                              "type": "string"
+                            },
+                            "port": {
+                              "type": "integer"
+                            },
+                            "user": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "started_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "stop_reason_if_not_stopped": {
+                          "type": "string"
+                        },
+                        "stops_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "strike": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "bid_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "fill_usdg_per_hour": {
+                              "type": "string"
+                            },
+                            "max_usdg_per_hour": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "terminated_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "terminated_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vcpus": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "not_a_cpu_offer, unknown_instance_type, type_cloud_region_required, bad_max_minutes, ssh_public_key_required or bad_ssh_public_key. Nothing was charged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "insufficient_credits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "over_price_cap or a policy check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "offer_not_available, region_not_available, rental_limit_reached, capacity_full or idempotency_key_reused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "the machine did not start; the whole hold came back",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "gpu_launch_unavailable, gpu_capacity_unavailable or offers_unreachable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/cpu/rentals/{job_id}": {
+      "get": {
+        "tags": [
+          "Account",
+          "CPU"
+        ],
+        "summary": "CPU rental state, SSH connection and live meter (the same record as GET /api/v1/account/gpu/rentals/{job_id})",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rental": {
+                      "type": "object",
+                      "properties": {
+                        "active_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "billing": {
+                          "type": "string"
+                        },
+                        "cloud": {
+                          "type": "string"
+                        },
+                        "connect": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "ssh": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "jupyter_tunnel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "jupyter_note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "ends_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gpu": {
+                          "type": "string"
+                        },
+                        "hold": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "minutes": {
+                              "type": "integer"
+                            },
+                            "units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usdc": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "hourly_cents": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "idle_stop_minutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "instance_type": {
+                          "type": "string"
+                        },
+                        "job_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "keepalive_deadline": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "machine": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "memory_gb": {
+                          "type": "integer"
+                        },
+                        "meter": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "seconds": {
+                              "type": "integer"
+                            },
+                            "billing_starts": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "booting": {
+                              "type": "boolean"
+                            },
+                            "accrued": {
+                              "type": "string"
+                            },
+                            "accrued_usdc": {
+                              "type": "string"
+                            },
+                            "hold_usdc": {
+                              "type": "string"
+                            },
+                            "paid_usdc": {
+                              "type": "string"
+                            },
+                            "settled": {
+                              "type": "boolean"
+                            },
+                            "charged_usdc": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "released_usdc": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "returned_to": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "minutes": {
+                          "type": "integer"
+                        },
+                        "paid_minutes": {
+                          "type": "integer"
+                        },
+                        "provider_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rate": {
+                          "type": "object",
+                          "properties": {
+                            "per_second_units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "units_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usdc_per_hour": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "rate_units_per_hour": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "ssh": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "host": {
+                              "type": "string"
+                            },
+                            "port": {
+                              "type": "integer"
+                            },
+                            "user": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "started_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "stop_reason_if_not_stopped": {
+                          "type": "string"
+                        },
+                        "stops_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "strike": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "bid_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "fill_usdg_per_hour": {
+                              "type": "string"
+                            },
+                            "max_usdg_per_hour": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "terminated_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "terminated_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vcpus": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Account",
+          "CPU"
+        ],
+        "summary": "Stop now: charges the used seconds, the unused balance is returned to credits",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rental": {
+                      "type": "object",
+                      "properties": {
+                        "active_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "billing": {
+                          "type": "string"
+                        },
+                        "cloud": {
+                          "type": "string"
+                        },
+                        "connect": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "ssh": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "jupyter_tunnel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "jupyter_note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "ends_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gpu": {
+                          "type": "string"
+                        },
+                        "hold": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "minutes": {
+                              "type": "integer"
+                            },
+                            "units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usdc": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "hourly_cents": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "idle_stop_minutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "instance_type": {
+                          "type": "string"
+                        },
+                        "job_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "keepalive_deadline": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "machine": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "memory_gb": {
+                          "type": "integer"
+                        },
+                        "meter": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "seconds": {
+                              "type": "integer"
+                            },
+                            "billing_starts": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "booting": {
+                              "type": "boolean"
+                            },
+                            "accrued": {
+                              "type": "string"
+                            },
+                            "accrued_usdc": {
+                              "type": "string"
+                            },
+                            "hold_usdc": {
+                              "type": "string"
+                            },
+                            "paid_usdc": {
+                              "type": "string"
+                            },
+                            "settled": {
+                              "type": "boolean"
+                            },
+                            "charged_usdc": {
+                              "type": "string"
+                            },
+                            "released_usdc": {
+                              "type": "string"
+                            },
+                            "returned_to": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "minutes": {
+                          "type": "integer"
+                        },
+                        "paid_minutes": {
+                          "type": "integer"
+                        },
+                        "provider_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rate": {
+                          "type": "object",
+                          "properties": {
+                            "per_second_units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "units_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usdc_per_hour": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "rate_units_per_hour": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "ssh": {
+                          "type": [
+                            "object",
+                            "string",
+                            "null"
+                          ],
+                          "properties": {
+                            "host": {
+                              "type": "string"
+                            },
+                            "port": {
+                              "type": "integer"
+                            },
+                            "user": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "started_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "stop_reason_if_not_stopped": {
+                          "type": "string"
+                        },
+                        "stops_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "strike": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "bid_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "fill_usdg_per_hour": {
+                              "type": "string"
+                            },
+                            "max_usdg_per_hour": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "terminated_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "terminated_reason": {
+                          "type": "string"
+                        },
+                        "vcpus": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bookings": {
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "How bookings work right now: on or paused, how far ahead you can book, the start window, the minutes range and the open booking limit per account.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "kinds": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "max_lead_days": {
+                      "type": "integer"
+                    },
+                    "max_open_per_account": {
+                      "type": "integer"
+                    },
+                    "min_lead_minutes": {
+                      "type": "integer"
+                    },
+                    "minutes": {
+                      "type": "object",
+                      "properties": {
+                        "max": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "min": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "paid_with": {
+                      "type": "string"
+                    },
+                    "start_window_minutes": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/bookings": {
+      "post": {
+        "tags": [
+          "Account",
+          "Bookings"
+        ],
+        "summary": "Book a GPU or a CPU machine for a later start, paid up front from credits. Holds the booked rate times the minutes now. At start_at the machine starts on its own (the same machine type in another region or cloud if the booked one is busy, never above the booked rate). Billed per second once ready; the unused balance is returned to credits. Cancel before the start time and the whole amount comes back. If nothing can start inside the start window, the booking ends as could_not_start and the whole amount comes back.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional. Same key + same request returns the stored answer (header Idempotent-Replayed: true) and never makes a second job. Kept 24 h.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "instance_type",
+                  "cloud",
+                  "minutes",
+                  "ssh_public_key"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "gpu",
+                      "cpu"
+                    ],
+                    "default": "gpu"
+                  },
+                  "instance_type": {
+                    "type": "string",
+                    "description": "From GET /api/v1/gpu/offers (kind gpu) or GET /api/v1/cpu/offers (kind cpu)"
+                  },
+                  "cloud": {
+                    "type": "string"
+                  },
+                  "region": {
+                    "type": "string",
+                    "description": "Optional: one of the offer's regions; empty means any"
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "description": "Run time, within the rental minimum and maximum"
+                  },
+                  "start_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Start time (UTC ISO), rounded up to the minute. Or send starts_in_minutes"
+                  },
+                  "starts_in_minutes": {
+                    "type": "integer"
+                  },
+                  "ssh_public_key": {
+                    "type": "string"
+                  },
+                  "idle_stop_minutes": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 240
+                  },
+                  "pay_with": {
+                    "type": "string",
+                    "enum": [
+                      "credits"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "booking_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closed_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "created_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "funding": {
+                      "type": "string"
+                    },
+                    "held_usdg": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "machine": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "minutes": {
+                      "type": "integer"
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "offer": {
+                      "type": "object",
+                      "properties": {
+                        "cloud": {
+                          "type": "string"
+                        },
+                        "gpu": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "instance_type": {
+                          "type": "string"
+                        },
+                        "memory_gb": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "num_gpus": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "region": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vcpus": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "vram_gb": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "rate_usdg_per_hour": {
+                      "type": "string"
+                    },
+                    "receipt": {
+                      "type": "object",
+                      "properties": {
+                        "hold_entry": {
+                          "type": "string"
+                        },
+                        "hold_invoice": {
+                          "type": "string"
+                        },
+                        "release_entry": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "release_invoice": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "spend_entry": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "spend_invoice": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "rental": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "active_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "billing": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "booking_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cloud": {
+                          "type": "string"
+                        },
+                        "connect": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "ssh": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "jupyter_tunnel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "jupyter_note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "ends_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "ends_at_note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gpu": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hold": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "minutes": {
+                              "type": "integer"
+                            },
+                            "units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usdc": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "hourly_cents": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "idle_stop_minutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "instance_type": {
+                          "type": "string"
+                        },
+                        "job_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "keepalive_deadline": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "machine": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "memory_gb": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "meter": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "seconds": {
+                              "type": "integer"
+                            },
+                            "billing_starts": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "booting": {
+                              "type": "boolean"
+                            },
+                            "accrued": {
+                              "type": "string"
+                            },
+                            "accrued_usdc": {
+                              "type": "string"
+                            },
+                            "hold_usdc": {
+                              "type": "string"
+                            },
+                            "paid_usdc": {
+                              "type": "string"
+                            },
+                            "settled": {
+                              "type": "boolean"
+                            },
+                            "charged_usdc": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "released_usdc": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "returned_to": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "minutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "paid_minutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "provider_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rate": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "per_second_units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "units_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usdc_per_hour": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "rate_units_per_hour": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rate_usdg_per_hour": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "ssh": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "host": {
+                              "type": "string"
+                            },
+                            "port": {
+                              "type": "integer"
+                            },
+                            "user": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "start_deadline": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "started_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "stop_reason_if_not_stopped": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "stops_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "strike": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "bid_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "fill_usdg_per_hour": {
+                              "type": "string"
+                            },
+                            "max_usdg_per_hour": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "terminated_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "terminated_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vcpus": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "view": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "settlement": {
+                      "type": [
+                        "object",
+                        "string",
+                        "null"
+                      ],
+                      "properties": {
+                        "bonus_charged_usdg": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cash_charged_usdg": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "charged_usdg": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "leaf": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "never_ready": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "never_started": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "ran": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "released_usdg": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "returned_usdg": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "seconds": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "settled_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tx_hash": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "v1": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "v2": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "verify_url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "start_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "start_window_ends_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "waiting": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_kind, type_cloud_required, bad_minutes, start_at_required, start_too_soon, start_too_far, ssh_public_key_required, bad_ssh_public_key, bad_idle_stop_minutes, offer_not_bookable or pay_with_credits_only. Nothing was held",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "insufficient_credits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "a policy check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "offer_not_listed, offer_not_bookable, region_not_listed or idempotency_key_reused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "too_many_bookings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "bookings_paused, gpu_launch_unavailable or offers_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Account",
+          "Bookings"
+        ],
+        "summary": "Your bookings, newest first",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "scheduled, started, completed, cancelled or could_not_start",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, 1 to 500",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "next_cursor from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "bookings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "booking_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "closed_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "created_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "funding": {
+                            "type": "string"
+                          },
+                          "held_usdg": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "machine": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "minutes": {
+                            "type": "integer"
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "offer": {
+                            "type": "object"
+                          },
+                          "rate_usdg_per_hour": {
+                            "type": "string"
+                          },
+                          "receipt": {
+                            "type": "object"
+                          },
+                          "rental": {
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "settlement": {
+                            "type": [
+                              "object",
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "start_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "start_window_ends_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "waiting": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/bookings/{booking_id}": {
+      "get": {
+        "tags": [
+          "Account",
+          "Bookings"
+        ],
+        "summary": "One booking: status, plain note, the rental once started, what was charged and returned, and invoice links for the hold, the charge and the returned balance",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "booking_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "booking_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closed_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "created_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "funding": {
+                      "type": "string"
+                    },
+                    "held_usdg": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "machine": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "minutes": {
+                      "type": "integer"
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "offer": {
+                      "type": "object",
+                      "properties": {
+                        "cloud": {
+                          "type": "string"
+                        },
+                        "gpu": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "instance_type": {
+                          "type": "string"
+                        },
+                        "memory_gb": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "num_gpus": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "region": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vcpus": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "vram_gb": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "rate_usdg_per_hour": {
+                      "type": "string"
+                    },
+                    "receipt": {
+                      "type": "object",
+                      "properties": {
+                        "hold_entry": {
+                          "type": "string"
+                        },
+                        "hold_invoice": {
+                          "type": "string"
+                        },
+                        "release_entry": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "release_invoice": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "spend_entry": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "spend_invoice": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "rental": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "cloud": {
+                          "type": "string"
+                        },
+                        "instance_type": {
+                          "type": "string"
+                        },
+                        "job_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rate_usdg_per_hour": {
+                          "type": "string"
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "started_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "view": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "settlement": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "charged_usdg": {
+                          "type": "string"
+                        },
+                        "never_ready": {
+                          "type": "boolean"
+                        },
+                        "returned_usdg": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "integer"
+                        },
+                        "settled_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "start_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "start_window_ends_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "waiting": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Account",
+          "Bookings"
+        ],
+        "summary": "Cancel a booking before its start time. The whole amount is returned to credits. Idempotent if it is already closed. 409 already_started once the machine started (stop it instead), 409 start_in_progress while it is starting.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "booking_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "already": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "booking_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closed_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "created_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "funding": {
+                      "type": "string"
+                    },
+                    "held_usdg": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "machine": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "minutes": {
+                      "type": "integer"
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "offer": {
+                      "type": "object",
+                      "properties": {
+                        "cloud": {
+                          "type": "string"
+                        },
+                        "instance_type": {
+                          "type": "string"
+                        },
+                        "memory_gb": {
+                          "type": "integer"
+                        },
+                        "region": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vcpus": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "rate_usdg_per_hour": {
+                      "type": "string"
+                    },
+                    "receipt": {
+                      "type": "object",
+                      "properties": {
+                        "hold_entry": {
+                          "type": "string"
+                        },
+                        "hold_invoice": {
+                          "type": "string"
+                        },
+                        "release_entry": {
+                          "type": "string"
+                        },
+                        "release_invoice": {
+                          "type": "string"
+                        },
+                        "spend_entry": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "spend_invoice": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "rental": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "active_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "billing": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "booking_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cloud": {
+                          "type": "string"
+                        },
+                        "connect": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "ssh": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "jupyter_tunnel": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "jupyter_note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "ends_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "ends_at_note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gpu": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hold": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "minutes": {
+                              "type": "integer"
+                            },
+                            "units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usdc": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "hourly_cents": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "idle_stop_minutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "instance_type": {
+                          "type": "string"
+                        },
+                        "job_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "keepalive_deadline": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kind": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "machine": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "memory_gb": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "meter": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "seconds": {
+                              "type": "integer"
+                            },
+                            "billing_starts": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "booting": {
+                              "type": "boolean"
+                            },
+                            "accrued": {
+                              "type": "string"
+                            },
+                            "accrued_usdc": {
+                              "type": "string"
+                            },
+                            "hold_usdc": {
+                              "type": "string"
+                            },
+                            "paid_usdc": {
+                              "type": "string"
+                            },
+                            "settled": {
+                              "type": "boolean"
+                            },
+                            "charged_usdc": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "released_usdc": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "returned_to": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        },
+                        "minutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "paid_minutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "provider_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rate": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "per_second_units": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "units_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "usdc_per_hour": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "rate_units_per_hour": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rate_usdg_per_hour": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "ssh": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "host": {
+                              "type": "string"
+                            },
+                            "port": {
+                              "type": "integer"
+                            },
+                            "user": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "start_deadline": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "started_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "stop_reason_if_not_stopped": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "stops_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "strike": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "bid_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "fill_usdg_per_hour": {
+                              "type": "string"
+                            },
+                            "max_usdg_per_hour": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "terminated_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "terminated_reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vcpus": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "view": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "settlement": {
+                      "type": "object",
+                      "properties": {
+                        "charged_usdg": {
+                          "type": "string"
+                        },
+                        "never_ready": {
+                          "type": "boolean"
+                        },
+                        "returned_usdg": {
+                          "type": "string"
+                        },
+                        "seconds": {
+                          "type": "integer"
+                        },
+                        "settled_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "start_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "start_window_ends_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "waiting": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_started, start_in_progress or booking_busy",
             "content": {
               "application/json": {
                 "schema": {
@@ -24488,6 +28796,18 @@
                                 "null"
                               ]
                             },
+                            "hold_entry": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "hold_invoice": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "leaf": {
                               "type": [
                                 "string",
@@ -24503,6 +28823,30 @@
                             "pending": {
                               "type": [
                                 "boolean",
+                                "null"
+                              ]
+                            },
+                            "release_entry": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "release_invoice": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "spend_entry": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "spend_invoice": {
+                              "type": [
+                                "string",
                                 "null"
                               ]
                             },
@@ -24557,6 +28901,12 @@
                                 "null"
                               ]
                             },
+                            "never_ready": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
                             "never_started": {
                               "type": [
                                 "boolean",
@@ -24570,6 +28920,12 @@
                               ]
                             },
                             "released_usdg": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "returned_usdg": {
                               "type": [
                                 "string",
                                 "null"
@@ -24910,6 +29266,18 @@
                             "null"
                           ]
                         },
+                        "hold_entry": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hold_invoice": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "leaf": {
                           "type": [
                             "string",
@@ -24925,6 +29293,30 @@
                         "pending": {
                           "type": [
                             "boolean",
+                            "null"
+                          ]
+                        },
+                        "release_entry": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "release_invoice": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "spend_entry": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "spend_invoice": {
+                          "type": [
+                            "string",
                             "null"
                           ]
                         },
@@ -24979,6 +29371,12 @@
                             "null"
                           ]
                         },
+                        "never_ready": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
                         "never_started": {
                           "type": [
                             "boolean",
@@ -24992,6 +29390,12 @@
                           ]
                         },
                         "released_usdg": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "returned_usdg": {
                           "type": [
                             "string",
                             "null"
@@ -25342,6 +29746,12 @@
                                 "null"
                               ]
                             },
+                            "never_ready": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
                             "never_started": {
                               "type": [
                                 "boolean",
@@ -25355,6 +29765,12 @@
                               ]
                             },
                             "released_usdg": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "returned_usdg": {
                               "type": [
                                 "string",
                                 "null"
@@ -25685,6 +30101,12 @@
                                 "null"
                               ]
                             },
+                            "never_ready": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
                             "never_started": {
                               "type": [
                                 "boolean",
@@ -25698,6 +30120,12 @@
                               ]
                             },
                             "released_usdg": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "returned_usdg": {
                               "type": [
                                 "string",
                                 "null"
@@ -25807,6 +30235,12 @@
                             "null"
                           ]
                         },
+                        "never_ready": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
                         "never_started": {
                           "type": [
                             "boolean",
@@ -25820,6 +30254,12 @@
                           ]
                         },
                         "released_usdg": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "returned_usdg": {
                           "type": [
                             "string",
                             "null"
@@ -27992,6 +32432,44 @@
                             "string",
                             "null"
                           ]
+                        }
+                      }
+                    },
+                    "assets": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "decimals": {
+                            "type": "integer"
+                          },
+                          "default": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "how": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "symbol": {
+                            "type": "string"
+                          }
                         }
                       }
                     },

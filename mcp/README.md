@@ -4,7 +4,7 @@ MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices
 
 **This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. The credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `keepalive_gpu_rental`, `stop_gpu_rental` and the Strike tools) use a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry. `get_gpu_rental` and `stop_gpu_rental` also cover GPUs this wallet paid over x402; a GPU that never becomes ready is refunded in full into account credits.
 
-- 37 tools in this release (the 6 Direct GPUs tools are paused in 0.20.1), the same list on the hosted server and in the npm package (including the credit tools, `keepalive_gpu_rental`, `stop_gpu_rental`, `submit_tgrd_topup` and the published four Strike tools), 4 resources, 2 prompts. An optional route can add its own tools on a host only while that route is switched on there; this package then lists them too, so `tools/list` always shows exactly what your host serves
+- 42 tools in this release (the 6 Direct GPUs tools are paused in 0.21.0), the same list on the hosted server and in the npm package (including the credit tools, `keepalive_gpu_rental`, `stop_gpu_rental`, `submit_tgrd_topup` and the published four Strike tools), 4 resources, 2 prompts. An optional route can add its own tools on a host only while that route is switched on there; this package then lists them too, so `tools/list` always shows exactly what your host serves
 - stdio transport, a thin client of the TensorGrid HTTP API
 - Node.js 20 or newer, MIT licensed, on npm as [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp)
 
@@ -113,7 +113,7 @@ Direct GPUs tools (paused in this release):
 | `get_direct_gpu_receipts` | Both receipts of one Direct GPU rental (TensorGrid's, re-read from Robinhood Chain, and the market's own), cross-checked | rental token |
 | `check_budget_proof` | Check a zero-knowledge budget proof and whether an amount fits the payer's daily spend cap. Read only, nothing is charged | none |
 
-Paused in this release (0.20.1): the Direct GPUs route is off. Its tools are not listed; if called, they answer that the route is paused, and nothing is charged. Rent GPUs with the normal GPU rental tools.
+Paused in this release (0.21.0): the Direct GPUs route is off. Its tools are not listed; if called, they answer that the route is paused, and nothing is charged. Rent GPUs with the normal GPU rental tools.
 
 Resources: `tensorgrid://status`, `tensorgrid://models`, `tensorgrid://openapi`, `tensorgrid://x402`.
 

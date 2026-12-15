@@ -138,7 +138,7 @@ const inputsFor = (partnerJobs) => (partnerJobs ? { ...INPUTS, ...PARTNER_INPUTS
 const pickInputs = (a, inputs = INPUTS) => Object.fromEntries(Object.keys(inputs).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
 const sigilField = (a) => (a.sigil_memory !== undefined ? { sigil_memory: a.sigil_memory } : {});
 
-export const TOOL_NAMES = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "check_token_holder", "contract_check", "deep_contract_scan_offer", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "keepalive_gpu_rental", "stop_gpu_rental", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job", "place_gpu_bid", "get_gpu_bid", "list_gpu_bids", "cancel_gpu_bid", "quote_tgrd_topup", "submit_tgrd_topup"];
+export const TOOL_NAMES = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "check_token_holder", "contract_check", "deep_contract_scan_offer", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "keepalive_gpu_rental", "stop_gpu_rental", "list_cpu_offers", "rent_cpu_with_credits", "create_booking", "list_bookings", "cancel_booking", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job", "place_gpu_bid", "get_gpu_bid", "list_gpu_bids", "cancel_gpu_bid", "quote_tgrd_topup", "submit_tgrd_topup"];
 export const RESOURCE_URIS = ["tensorgrid://status", "tensorgrid://models", "tensorgrid://openapi", "tensorgrid://x402"];
 export const PROMPT_NAMES = ["generate_image_paid", "compare_gpu_prices"];
 
@@ -578,6 +578,37 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
     description: "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the unused balance goes back to the payer's credits; an x402 rental stopped before it is ready is refunded in full into the paying wallet's account credits as cash credit." + keyNote,
     inputSchema: { job_id: z.string() },
   }, async (a) => cout(await api("DELETE", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
+
+  // 0.21.0 CPU machines (no GPU), rented like a GPU from credits. Status and stop use get_gpu_rental and stop_gpu_rental.
+  server.registerTool("list_cpu_offers", {
+    title: "Live CPU machines", annotations: ro,
+    description: "Live CPU-only machines (no GPU): vCPUs, memory, storage, cloud, regions and our_usdg_per_hour, the credit rate billed per second once the machine is ready. Rent one with rent_cpu_with_credits, or book one for later with create_booking (kind cpu).",
+    inputSchema: {},
+  }, async () => out(await api("GET", "/api/v1/cpu/offers")));
+
+  server.registerTool("rent_cpu_with_credits", {
+    title: "Rent a CPU machine from credits", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    description: "Start a CPU machine from list_cpu_offers, paid per second from credits. Same rules as rent_gpu_with_credits: holds up to max_minutes, billed from the moment it is ready, the unused balance is returned to credits when it stops. Check it with get_gpu_rental and stop it with stop_gpu_rental (same job_id). Spends real credits: confirm with the user first. Before you retry after a timeout, call list_my_jobs or get_gpu_rental so a retry does not start a second machine." + keyNote,
+    inputSchema: { instance_type: z.string(), cloud: z.string(), region: z.string(), ssh_public_key: z.string().describe("the user's SSH public key"), max_minutes: z.number().int().min(1).max(1440).optional(), idle_stop_minutes: z.number().int().min(5).max(240).optional() },
+  }, async (a) => cout(await api("POST", "/api/v1/account/cpu/rentals", { body: a })));
+
+  server.registerTool("create_booking", {
+    title: "Book a GPU or CPU machine for later", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    description: "Book a GPU (kind gpu, offer from list_gpu_offers) or a CPU machine (kind cpu, offer from list_cpu_offers) for a later start, paid up front from credits: the booked rate times the minutes is held now. At start_at it starts on its own (the same machine type elsewhere if the booked one is busy, never above the booked rate), billed per second once ready, and the unused balance is returned to credits. Cancel before the start time with cancel_booking and the whole amount comes back. Spends real credits: confirm with the user first. Before you retry after a timeout, call list_bookings." + keyNote,
+    inputSchema: { kind: z.enum(["gpu", "cpu"]).optional().describe("gpu (default) or cpu"), instance_type: z.string(), cloud: z.string(), region: z.string().optional().describe("optional; empty means any listed region"), minutes: z.number().int().min(1).max(1440).describe("run time; the server checks it against the rental minimum and maximum"), start_at: z.string().optional().describe("UTC ISO time, for example 2026-12-20T14:00:00Z"), starts_in_minutes: z.number().int().min(1).optional().describe("instead of start_at"), ssh_public_key: z.string().describe("the user's SSH public key"), idle_stop_minutes: z.number().int().min(5).max(240).optional() },
+  }, async (a) => { const k = defaultIdemKey("create_booking", a); return cout(await api("POST", "/api/v1/account/bookings", { body: { ...a, pay_with: "credits" }, headers: idemHdr(k) }), k); });
+
+  server.registerTool("list_bookings", {
+    title: "My bookings", annotations: ro,
+    description: "Your bookings, newest first: status (scheduled, started, completed, cancelled, could_not_start), a plain note, the start time, the held amount, the rental job_id once started, what was charged and returned, and invoice links." + keyNote,
+    inputSchema: { status: z.enum(["scheduled", "started", "completed", "cancelled", "could_not_start"]).optional(), limit: z.number().int().min(1).max(100).optional() },
+  }, async (a) => cout(await api("GET", "/api/v1/account/bookings" + qs({ status: a.status, limit: a.limit }))));
+
+  server.registerTool("cancel_booking", {
+    title: "Cancel a booking", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: true },
+    description: "Cancel a booking before its start time. The whole held amount is returned to credits. Once it has started, stop the machine with stop_gpu_rental instead." + keyNote,
+    inputSchema: { booking_id: z.string() },
+  }, async (a) => cout(await api("DELETE", `/api/v1/account/bookings/${encodeURIComponent(a.booking_id)}`)));
 }
 
 // Optional direct GPU route (server/gpuDirect.js). Not part of TOOL_NAMES. The hosted endpoint registers these tools only
