@@ -23,9 +23,9 @@
 
 TensorGrid compares GPU prices across clouds, rents GPUs, and sells AI outputs (images, video, speech, text, 3D, quantum jobs) priced per output. You pay in USDG, the dollar stablecoin, on Robinhood Chain (chain 4663), in one of two ways. Over the [x402](https://x402.org) HTTP payment protocol, you ask for a price, your own wallet signs the payment, and the output comes back with a receipt. That needs no account and no API key. Or you sign in with your wallet once, add USDG as prepaid credits, and call the API with an API key. Both paths run the same spend cap and checks, and both give a receipt.
 
-Amazon Ergo 1.0 is available on TensorGrid. It is a text model (`amazon-ergo-1-0`) with a fixed price per job: 0.018023 USDG at the 4,096 token output cap and 0.03154 USDG at 8,192. Prompts can be up to 3,000 characters, an empty answer is refunded, and the real token use is written on the receipt. It is one of 27 models in 9 categories (Text, Image generation, Image editing, Upscale and cutout, Video, Speech, music and sound, Speech to text, 3D, and QGrid quantum). See [Models and pricing](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/models-and-pricing.md#text-models).
+Amazon Ergo 1.0 is available on TensorGrid. It is a text model (`amazon-ergo-1-0`) with a fixed price per job: 0.018023 USDG at the 4,096 token output cap and 0.03154 USDG at 8,192. Prompts can be up to 3,000 characters, an empty answer is not charged (the amount goes back to credits), and the real token use is written on the receipt. It is one of 27 models in 9 categories (Text, Image generation, Image editing, Upscale and cutout, Video, Speech, music and sound, Speech to text, 3D, and QGrid quantum). See [Models and pricing](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/models-and-pricing.md#text-models).
 
-QGrid (category `quantum`) is the quantum layer of TensorGrid: quantum compute for AI agents, on IBM Quantum hardware, in limited preview on a shared IBM free allowance (simulator jobs are paid per job). Receipt onchain. Six catalog models (`qflip-hw`, `qgrid-qpu`, `qgrid-qdraw-hw`, `qgrid-optimize-hw`, `qgrid-energy-hw`, `qgrid-entangle-hw`) run on a real IBM QPU: jobs return `queued`, you poll `get_job`, and the receipt names the device, the IBM job id and the QPU seconds. Priced at 1.76 USDG per QPU second: you get a quote for the exact job from its circuits and shots before you pay, only the QPU seconds used are charged, and the unused balance goes back to your credits. No silent fallback, a failed or timed-out job is refunded. In the Playground Lab, a free preview runs in your browser before you pay (not hardware): step through any circuit gate by gate with a Bloch sphere per qubit, build circuits from templates or by clicking gates onto wires, follow a paid job on a tracker with the actual times, and compare ideal chances with the hardware counts. QFlip (`qflip-hw`) is an entangled decision: a fair draw between two options for raffles, giveaways, matchups and agent yes/no or A/B choices. More tools run as Lab presets on `qgrid-qpu` (including your own OpenQASM 2 circuit, up to 8 qubits, 64 gates and 1,024 shots) and as application models. The receipt hash commits to backend, qubits, shots, circuit hash and result, so anyone can recompute it.
+QGrid (category `quantum`) is the quantum layer of TensorGrid: quantum compute for AI agents, on IBM Quantum hardware, in limited preview on a shared IBM free allowance (simulator jobs are paid per job). Receipt onchain. Six catalog models (`qflip-hw`, `qgrid-qpu`, `qgrid-qdraw-hw`, `qgrid-optimize-hw`, `qgrid-energy-hw`, `qgrid-entangle-hw`) run on a real IBM QPU: jobs return `queued`, you poll `get_job`, and the receipt names the device, the IBM job id and the QPU seconds. Priced at 1.76 USDG per QPU second: you get a quote for the exact job from its circuits and shots before you pay, only the QPU seconds used are charged, and the unused balance goes back to your credits. No silent fallback, a failed or timed-out job is not charged (the amount goes back to credits). In the Playground Lab, a free preview runs in your browser before you pay (not hardware): step through any circuit gate by gate with a Bloch sphere per qubit, build circuits from templates or by clicking gates onto wires, follow a paid job on a tracker with the actual times, and compare ideal chances with the hardware counts. QFlip (`qflip-hw`) is an entangled decision: a fair draw between two options for raffles, giveaways, matchups and agent yes/no or A/B choices. More tools run as Lab presets on `qgrid-qpu` (including your own OpenQASM 2 circuit, up to 8 qubits, 64 gates and 1,024 shots) and as application models. The receipt hash commits to backend, qubits, shots, circuit hash and result, so anyone can recompute it.
 
 This repository has what you need to use TensorGrid from your code or your AI agent: the MCP server, examples, docs and the OpenAPI spec.
 
@@ -77,7 +77,7 @@ claude mcp add --transport http tensorgrid https://mcp.tensorgrid.run/mcp
 
 Clients that start a local server can run it from npm, no checkout needed: `npx -y tensorgrid-mcp` ([npm](https://www.npmjs.com/package/tensorgrid-mcp)), with `{ "command": "npx", "args": ["-y", "tensorgrid-mcp"] }` in the client config. Also published as `tensorgrid` and `@tensorgrid/mcp`. More: see [`mcp/`](https://github.com/runtensorgrid/tensorgrid/blob/main/mcp/) and [`examples/mcp-config/`](https://github.com/runtensorgrid/tensorgrid/blob/main/examples/mcp-config/). VS Code and more are in the [MCP guide](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/mcp.md).
 
-The MCP server has 42 tools, such as GPU prices, live GPU offers, CPU machines, bookings, the model catalog, quotes, spend checks, payments, prepaid credits, quantum random draws and auto-route. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
+The MCP server has 44 tools, such as GPU prices, live GPU offers, CPU machines, bookings, the model catalog, quotes, spend checks, payments, prepaid credits, quantum random draws and auto-route. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
 
 It is listed in the official MCP Registry as `run.tensorgrid/mcp`. A skill file for agents is in [`skills/tensorgrid/SKILL.md`](skills/tensorgrid/SKILL.md), and the same text is served at [`api.tensorgrid.run/skill.md`](https://api.tensorgrid.run/skill.md).
 
@@ -126,7 +126,7 @@ curl -s -X POST https://api.tensorgrid.run/api/v1/account/gpu/bids \
   -d '{"gpu":"A4000","duration_minutes":30,"max_usdg_per_hour":"0.30","ssh_public_key":"ssh-ed25519 AAAA... you@laptop"}'
 ```
 
-Strike is paid from credits only, takes one GPU per order and fills offers under the general hourly cap. B200 and B300 are rented directly, one GPU per rental. MCP tools: `place_gpu_bid`, `get_gpu_bid`, `list_gpu_bids`, `cancel_gpu_bid`. Guide: [docs/STRIKE.md](docs/STRIKE.md).
+Strike is paid from credits only, takes one GPU per order and fills offers under the general hourly cap. A few top GPU types are rented directly, one GPU per rental. MCP tools: `place_gpu_bid`, `get_gpu_bid`, `list_gpu_bids`, `cancel_gpu_bid`. Guide: [docs/STRIKE.md](docs/STRIKE.md).
 
 ## Status
 
@@ -139,7 +139,7 @@ Strike is paid from credits only, takes one GPU per order and fills offers under
 | Model catalog, price previews and quotes | Operational |
 | Spend cap checked before any payment | Operational |
 | x402 payment requirements and EIP-3009 signature check | Operational |
-| Hosted MCP server, 42 tools | Operational |
+| Hosted MCP server, 44 tools | Operational |
 | Quantum random draws (pick, shuffle, dice, coin) with a public verify page | Operational |
 | Auto-route: compare targets for a job by exact price and limits | Operational |
 | Paid AI runs (images, video, speech, text), paid with `exact` or prepaid credits | Operational |
@@ -152,14 +152,15 @@ Strike is paid from credits only, takes one GPU per order and fills offers under
 | Invite links and gift links (bonus credits only, never USDG) | Operational |
 | Free first run: a new wallet claims 1 USDG of bonus credit once (200 claims in total, 50 USDG per UTC day, resets at 00:00 UTC) | Operational |
 | GPU rental (from credits or x402, billed per second; unused balance returned to credits) | Operational |
+| Privacy settings: keep history, delete content after 7 days or don't store it; Private mode locks results with a key made from your wallet signature; API key scopes (read, run, money); share links for one file; data export; devices list with remote sign-out; hide amounts (see [tensorgrid.run/privacy](https://tensorgrid.run/privacy)) | Operational |
 | CPU machines: machines with no GPU, rented from credits and billed per second, same stop, meter and receipts as GPUs | Operational |
 | Book ahead: book a GPU or a CPU machine for a later start, paid up front from credits; it starts on its own, and cancel before the start returns the whole amount to credits | Operational |
 | IBM Quantum hardware jobs at 1.76 USDG per QPU second: quote before you pay, only the seconds used are charged, the unused balance returned to credits | Limited preview |
 | Direct GPUs route (answers `503 direct_route_paused`, nothing is charged; rent GPUs with the normal GPU rental) | Paused |
 | Pay with $TGRD, 10% off compute: buy credits with TGRD (transfer or Permit2 signature), or pay one x402 job with TGRD (the second `exact` entry of the 402, after USDG) | Operational |
-| Refunds to credits when a paid run fails, or when a paid GPU never becomes ready | Operational |
+| Amount returned to credits when a paid run fails, or when a paid GPU never becomes ready | Operational |
 | Plain USDG transfer hash as payment for a run (`transfer_proof_not_accepted`) | Not accepted (use `exact` or credits; a transfer adds credits) |
-| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.21.0, 42 tools (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
+| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.22.0, 44 tools (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
 | Strike: a standing GPU order paid from credits, filled at the live lowest offer at or under your max (see [docs/STRIKE.md](docs/STRIKE.md)) | Operational |
 | Optional Sigil pinned memory pointer (`sigil_memory`) saved on the receipt and part of its hash, with lookup of your own receipts by pointer | Operational |
 | Optional market data jobs, opt-in only: `strategy-backtest` (0.03 USDG) and `market-scan` (0.02 USDG), computed by an outside market data provider | Operational |

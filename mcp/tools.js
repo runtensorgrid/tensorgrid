@@ -138,7 +138,7 @@ const inputsFor = (partnerJobs) => (partnerJobs ? { ...INPUTS, ...PARTNER_INPUTS
 const pickInputs = (a, inputs = INPUTS) => Object.fromEntries(Object.keys(inputs).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
 const sigilField = (a) => (a.sigil_memory !== undefined ? { sigil_memory: a.sigil_memory } : {});
 
-export const TOOL_NAMES = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "check_token_holder", "contract_check", "deep_contract_scan_offer", "get_credit_balance", "run_with_credits", "list_my_jobs", "rent_gpu_with_credits", "get_gpu_rental", "keepalive_gpu_rental", "stop_gpu_rental", "list_cpu_offers", "rent_cpu_with_credits", "create_booking", "list_bookings", "cancel_booking", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job", "place_gpu_bid", "get_gpu_bid", "list_gpu_bids", "cancel_gpu_bid", "quote_tgrd_topup", "submit_tgrd_topup"];
+export const TOOL_NAMES = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "check_token_holder", "contract_check", "deep_contract_scan_offer", "get_credit_balance", "run_with_credits", "list_my_jobs", "get_locked_result", "set_result_key", "rent_gpu_with_credits", "get_gpu_rental", "keepalive_gpu_rental", "stop_gpu_rental", "list_cpu_offers", "rent_cpu_with_credits", "create_booking", "list_bookings", "cancel_booking", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job", "place_gpu_bid", "get_gpu_bid", "list_gpu_bids", "cancel_gpu_bid", "quote_tgrd_topup", "submit_tgrd_topup"];
 export const RESOURCE_URIS = ["tensorgrid://status", "tensorgrid://models", "tensorgrid://openapi", "tensorgrid://x402"];
 export const PROMPT_NAMES = ["generate_image_paid", "compare_gpu_prices"];
 
@@ -306,7 +306,7 @@ function registerQuantumTools(server, api) {
 
   server.registerTool("run_quantum_circuit", {
     title: "Run a QGrid circuit", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    description: "Run one QGrid circuit and get counts, a plain-words answer and a receipt anyone can recompute. Default target is the QGrid simulator (qflip, qgrid-sim or qgrid-qasm). target 'hardware' must be chosen explicitly: it runs on IBM Quantum via the matching catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw) and costs far more (hardware_price_usdc in list_quantum_presets is a quote; only the QPU seconds used are charged and the unused balance goes back to credits). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback: if hardware is not configured the call returns 503 and a paid job is refunded. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. How it pays: pay_with 'credits' (API key on the connection), pay_with 'trial' (simulator only), or payer for x402 in two steps like pay_and_run. With none of these it only returns the free price preview: nothing runs and nothing is charged. Show the price and get the user's OK first.",
+    description: "Run one QGrid circuit and get counts, a plain-words answer and a receipt anyone can recompute. Default target is the QGrid simulator (qflip, qgrid-sim or qgrid-qasm). target 'hardware' must be chosen explicitly: it runs on IBM Quantum via the matching catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw) and costs far more (hardware_price_usdc in list_quantum_presets is a quote; only the QPU seconds used are charged and the unused balance goes back to credits). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback: if hardware is not configured the call returns 503 and a paid job's full amount goes back to credits. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. How it pays: pay_with 'credits' (API key on the connection), pay_with 'trial' (simulator only), or payer for x402 in two steps like pay_and_run. With none of these it only returns the free price preview: nothing runs and nothing is charged. Show the price and get the user's OK first.",
     inputSchema: {
       preset: z.enum(["bell", "ghz", "grover", "qrandom", "teleport", "bv", "dj", "qdraw", "optimize", "energy", "entangle", "custom"]).describe("bell = qflip / qflip-hw, custom = qgrid-qasm or qgrid-qpu, application presets can use their own hardware model"),
       target: z.enum(["simulator", "hardware"]).optional().default("simulator").describe("simulator (default): the QGrid simulator, the lowest-priced target. hardware: IBM Quantum, a higher price; set it only when the user asks for real hardware. No silent fallback either way."),
@@ -555,15 +555,27 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
     inputSchema: { sigil_memory: sigilLookup("jobs") },
   }, async (a) => cout(await api("GET", "/api/v1/account/jobs" + qs({ sigil_memory: a.sigil_memory }))));
 
+  server.registerTool("get_locked_result", {
+    title: "Locked result (ciphertext)", annotations: ro,
+    description: "A locked result of the API key's account (Private mode, or a key with its own result key): the wrapped data key, the encrypted manifest (prompt, inputs, output, result) and the encrypted file links. Open it on your side with your X25519 private key (spec in the docs, Private mode). TensorGrid and this tool never see the private key, so nothing here is readable until you open it. A job with content.state deleted has nothing left to fetch." + keyNote,
+    inputSchema: { job_id: z.string() },
+  }, async (a) => cout(await api("GET", "/api/v1/account/jobs/" + encodeURIComponent(a.job_id) + "/locked")));
+
+  server.registerTool("set_result_key", {
+    title: "Set this key's result key", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: true },
+    description: "Give the API key its own result key: send only an X25519 public key (32 bytes, base64url). Runs this key starts are then locked for that key (and for the wallet too when Private mode is on); open them with get_locked_result and your private key. Keep the private key on your side: if it is lost, results locked only for it cannot be opened by anyone. public_key null stops locking new runs for this key." + keyNote,
+    inputSchema: { public_key: z.string().nullable().describe("X25519 public key, base64url (43 characters), or null to clear") },
+  }, async (a) => cout(await api("POST", "/api/v1/account/keys/self/private-key", { body: { public_key: a.public_key } })));
+
   server.registerTool("rent_gpu_with_credits", {
     title: "Rent a GPU from credits", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    description: "Start a GPU from list_gpu_offers, paid per second from credits. Needs credit for the minimum rental time (accounts.gpu_min_minutes in GET /api/v1/config); holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start is refunded in full. Spends real credits: confirm with the user first. Before you retry after a timeout or an unclear answer, call list_my_jobs or get_gpu_rental first, so a retry does not start a second GPU." + keyNote,
+    description: "Start a GPU from list_gpu_offers, paid per second from credits. Needs credit for the minimum rental time (accounts.gpu_min_minutes in GET /api/v1/config); holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start returns its full amount to credits. Spends real credits: confirm with the user first. Before you retry after a timeout or an unclear answer, call list_my_jobs or get_gpu_rental first, so a retry does not start a second GPU." + keyNote,
     inputSchema: { instance_type: z.string(), cloud: z.string(), region: z.string(), ssh_public_key: z.string().describe("the user's SSH public key"), max_minutes: z.number().int().min(1).max(1440).optional().describe("the server checks it against accounts.gpu_min_minutes and gpu_max_minutes in GET /api/v1/config"), idle_stop_minutes: z.number().int().min(5).max(240).optional().describe("stop after this many minutes without keepalive_gpu_rental"), sigil_memory: SIGIL_RENTAL },
   }, async (a) => cout(await api("POST", "/api/v1/account/gpu/rentals", { body: a })));
 
   server.registerTool("get_gpu_rental", {
     title: "GPU rental status", annotations: ro,
-    description: "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx, unused_balance (unused time returned to credits) and refund; a GPU that never became ready is refunded in full into the wallet's account credits as cash credit). stops_at is empty until the GPU is ready." + keyNote,
+    description: "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx, unused_balance (unused time returned to credits); a GPU that never became ready returns its full amount to the wallet's account credits as cash credit). stops_at is empty until the GPU is ready." + keyNote,
     inputSchema: { job_id: z.string() },
   }, async (a) => cout(await api("GET", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
 
@@ -575,7 +587,7 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
 
   server.registerTool("stop_gpu_rental", {
     title: "Stop a GPU rental", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true },
-    description: "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the unused balance goes back to the payer's credits; an x402 rental stopped before it is ready is refunded in full into the paying wallet's account credits as cash credit." + keyNote,
+    description: "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the unused balance goes back to the payer's credits; an x402 rental stopped before it is ready returns its full amount to the paying wallet's account credits as cash credit." + keyNote,
     inputSchema: { job_id: z.string() },
   }, async (a) => cout(await api("DELETE", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
 
@@ -659,7 +671,7 @@ export function registerDirectTools(server, api) {
   }, async (a) => dout(await api("GET", `/api/v1/gpu/direct/rentals/${a.job_id}`, hdr(a.rental_token))));
   const t4 = server.registerTool("stop_direct_gpu_rental", {
     title: "Stop a direct GPU rental", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    description: "Ends the rental now. Billing is per second from the time the GPU is running: the unused part of the booked time goes back to the payer's TensorGrid credits at once (see rental.billing), and a stop before it started is refunded in full. Confirm with the user first.",
+    description: "Ends the rental now. Billing is per second from the time the GPU is running: the unused part of the booked time goes back to the payer's TensorGrid credits at once (see rental.billing), and a stop before it started returns the full amount to credits. Confirm with the user first.",
     inputSchema: { job_id: z.string().regex(/^[A-Za-z0-9_-]{4,64}$/), rental_token: tok },
   }, async (a) => dout(await api("DELETE", `/api/v1/gpu/direct/rentals/${a.job_id}`, hdr(a.rental_token))));
   const t5 = server.registerTool("get_direct_gpu_receipts", {
@@ -683,7 +695,7 @@ function registerBidTools(server, api) {
     title: "Place a GPU limit order (Strike)", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     description: "Place a Strike: a standing GPU order paid from credits. TensorGrid holds max_usdg_per_hour times duration_minutes, then starts the live lowest matching offer at or under that max. The user pays the offer rate at fill time, not the max, and the unused hold comes back to their balance. Send gpu (a whole name such as A4000 or L40S; A100 matches every A100 size), min_vram_gb, or min_compute_class (Entry, Mid, High or Top, a spec rating from list_gpu_offers, not a benchmark). The max is capped by the rental price cap and duration by the rental time limit (get_service_status, gpu_launch.caps). A machine that never becomes ready is not charged and the order closes as failed_launch. The same open order is returned if this is sent twice. Spends real credits: confirm with the user first." + keyNote,
     inputSchema: {
-      gpu: z.string().optional().describe("exact name of a GPU on the live offer list, any case, for example A4000, L40S or A100. Other names, and B200 or B300, are refused (400 bad_gpu with the allowed list)"),
+      gpu: z.string().optional().describe("exact name of a GPU on the live offer list, any case, for example A4000, L40S or A100. Other names are refused (400 bad_gpu with the allowed list)"),
       min_vram_gb: z.number().positive().max(1024).optional().describe("minimum VRAM in GB"),
       min_compute_class: z.enum(["Entry", "Mid", "High", "Top"]).optional().describe("minimum compute class (spec rating, not a benchmark)"),
       num_gpus: z.number().int().min(1).max(1).optional().describe("1: Strike books one GPU per order"),

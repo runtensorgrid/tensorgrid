@@ -2,9 +2,9 @@
 
 MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices, and pay-per-output AI paid in USDG on Robinhood Chain (chain id 4663) over x402. The payer's policy and spend cap are checked before any payment is asked for.
 
-**This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. The credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `keepalive_gpu_rental`, `stop_gpu_rental` and the Strike tools) use a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry. `get_gpu_rental` and `stop_gpu_rental` also cover GPUs this wallet paid over x402; a GPU that never becomes ready is refunded in full into account credits.
+**This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. The credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `keepalive_gpu_rental`, `stop_gpu_rental` and the Strike tools) use a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry. `get_gpu_rental` and `stop_gpu_rental` also cover GPUs this wallet paid over x402; if a GPU never becomes ready, the full payment is returned to account credits.
 
-- 42 tools in this release (the 6 Direct GPUs tools are paused in 0.21.0), the same list on the hosted server and in the npm package (including the credit tools, `keepalive_gpu_rental`, `stop_gpu_rental`, `submit_tgrd_topup` and the published four Strike tools), 4 resources, 2 prompts. An optional route can add its own tools on a host only while that route is switched on there; this package then lists them too, so `tools/list` always shows exactly what your host serves
+- 44 tools in this release (the 6 Direct GPUs tools are paused in 0.22.0), the same list on the hosted server and in the npm package (including the credit tools, `keepalive_gpu_rental`, `stop_gpu_rental`, `submit_tgrd_topup` and the published four Strike tools), 4 resources, 2 prompts. An optional route can add its own tools on a host only while that route is switched on there; this package then lists them too, so `tools/list` always shows exactly what your host serves
 - stdio transport, a thin client of the TensorGrid HTTP API
 - Node.js 20 or newer, MIT licensed, on npm as [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp)
 
@@ -82,7 +82,9 @@ To use a local image with `run_with_credits` or `get_quote`, upload it first wit
 | `get_credit_balance` | Prepaid credit balance, holds, totals and the cashback tier of the API key's account | API key |
 | `run_with_credits` | Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). A failed run is not charged | credits (API key) |
 | `list_my_jobs` | Jobs and receipts of the API key's account, newest first. Optional `sigil_memory` | API key |
-| `rent_gpu_with_credits` | Start a GPU from `list_gpu_offers`, billed per second from credits, with auto stop and a full refund if it never starts | credits (API key) |
+| `get_locked_result` | A locked result as ciphertext, to open with your own X25519 private key (spec: docs, Private mode) | API key |
+| `set_result_key` | Give the API key its own X25519 public key so its runs are locked for it; the private key stays with you | API key |
+| `rent_gpu_with_credits` | Start a GPU from `list_gpu_offers`, billed per second from credits, with auto stop and the full amount returned to credits if it never starts | credits (API key) |
 | `get_gpu_rental` | State, SSH and Jupyter details and the live per-second meter of one rental | API key |
 | `keepalive_gpu_rental` | Reset the idle timer of a rental started with `idle_stop_minutes`. Spends nothing by itself; the rental keeps billing per second | API key |
 | `stop_gpu_rental` | Stop a rental now. The used seconds are charged and the rest goes back to the balance | API key |
@@ -113,7 +115,7 @@ Direct GPUs tools (paused in this release):
 | `get_direct_gpu_receipts` | Both receipts of one Direct GPU rental (TensorGrid's, re-read from Robinhood Chain, and the market's own), cross-checked | rental token |
 | `check_budget_proof` | Check a zero-knowledge budget proof and whether an amount fits the payer's daily spend cap. Read only, nothing is charged | none |
 
-Paused in this release (0.21.0): the Direct GPUs route is off. Its tools are not listed; if called, they answer that the route is paused, and nothing is charged. Rent GPUs with the normal GPU rental tools.
+Paused in this release (0.22.0): the Direct GPUs route is off. Its tools are not listed; if called, they answer that the route is paused, and nothing is charged. Rent GPUs with the normal GPU rental tools.
 
 Resources: `tensorgrid://status`, `tensorgrid://models`, `tensorgrid://openapi`, `tensorgrid://x402`.
 

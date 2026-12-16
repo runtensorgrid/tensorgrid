@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.21.0",
+    "version": "0.22.0",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Strike is a standing GPU order: set a max USDG per hour and TensorGrid fills it from the lowest matching offer, with the unused hold released. Site: https://tensorgrid.run . Announcements: https://x.com/runtensorgrid . MCP: https://mcp.tensorgrid.run/mcp . Docs: https://docs.tensorgrid.run . Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -46,6 +46,9 @@
     },
     {
       "name": "Auto-route"
+    },
+    {
+      "name": "Privacy"
     }
   ],
   "paths": {
@@ -405,7 +408,7 @@
             }
           },
           "403": {
-            "description": "over_price_cap, one_gpu_per_rental (multi-GPU B200/B300 offers) or a policy check. Nothing was charged",
+            "description": "over_price_cap, one_gpu_per_rental (multi-GPU offers of a few top GPU types) or a policy check. Nothing was charged",
             "content": {
               "application/json": {
                 "schema": {
@@ -660,7 +663,7 @@
         "tags": [
           "GPU"
         ],
-        "summary": "Rental status, SSH host and end time. ends_at is empty until the GPU is ready (then ready time + paid minutes); start_deadline is when an unready GPU is given up. A GPU that never became ready is refunded in full into the wallet's account credits (refund)",
+        "summary": "Rental status, SSH host and end time. ends_at is empty until the GPU is ready (then ready time + paid minutes); start_deadline is when an unready GPU is given up. A GPU that never became ready returns its full amount into the wallet's account credits (refund)",
         "parameters": [
           {
             "name": "job_id",
@@ -16186,10 +16189,6 @@
                     "summary": {
                       "type": "object",
                       "properties": {
-                        "cap_overrides_usd_per_hour": {
-                          "type": "object",
-                          "properties": {}
-                        },
                         "cap_usd_per_hour": {
                           "type": "number"
                         },
@@ -18094,7 +18093,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Your cashback and bonus-credit statement as CSV: holder cashback, invite rewards, gifts, grants and refunds into credits, one row per event, oldest first, with a running balance and a total per currency and bucket. ?from= and ?to= are UTC days (YYYY-MM-DD, both included).",
+        "summary": "Your cashback and bonus-credit statement as CSV: holder cashback, invite rewards, gifts, grants and amounts returned to credits, one row per event, oldest first, with a running balance and a total per currency and bucket. ?from= and ?to= are UTC days (YYYY-MM-DD, both included).",
         "security": [
           {
             "bearer": []
@@ -22155,7 +22154,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Create an API key with a daily spend cap. The secret is returned once.",
+        "summary": "Create an API key with a daily spend cap and scopes: read (balance, ledger, lists, export), run (runs, machines, orders) and money (withdrawals to the account's own wallet). Default scopes: read and run. Keys made before 0.22.0 keep read and run. The secret is returned once.",
         "security": [
           {
             "bearer": []
@@ -22173,6 +22172,17 @@
                   },
                   "daily_cap_usdc": {
                     "type": "string"
+                  },
+                  "scopes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "read",
+                        "run",
+                        "money"
+                      ]
+                    }
                   }
                 }
               }
@@ -22323,6 +22333,1302 @@
           },
           "429": {
             "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/privacy": {
+      "get": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "Your privacy settings: history (keep, 7d or none), hide_amounts, and Private mode (on, mode wallet or server, key ids). Defaults: history keep, Private mode off.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "history": {
+                      "type": "string",
+                      "enum": [
+                        "keep",
+                        "7d",
+                        "none"
+                      ]
+                    },
+                    "hide_amounts": {
+                      "type": "boolean"
+                    },
+                    "private_mode": {
+                      "type": "object"
+                    },
+                    "available": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "Change history (keep, 7d: content deleted 7 days after the run, none: deleted 1 hour after the run) and hide_amounts. Deletes only the prompt and output content; the run row (model, time, cost, status, receipt) stays and shows content deleted. Signed-in session only.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "history": {
+                    "type": "string",
+                    "enum": [
+                      "keep",
+                      "7d",
+                      "none"
+                    ]
+                  },
+                  "hide_amounts": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/privacy/private-mode": {
+      "post": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "Private mode on or off (signed-in session only). Wallet mode: sign the key message twice, check both signatures match, make the X25519 key from the signature on your side and send only public_key with signature_stable true and accept_warning true. Server mode (wallets whose signature changes): locked at rest with a key TensorGrid holds. Runs that finish while it is on are locked. Turning it off leaves locked results locked and still openable with the same key.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "on"
+                ],
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "wallet",
+                      "server"
+                    ]
+                  },
+                  "public_key": {
+                    "type": "string",
+                    "description": "32 byte X25519 public key, base64url"
+                  },
+                  "key_id": {
+                    "type": "string"
+                  },
+                  "signature_stable": {
+                    "type": "boolean"
+                  },
+                  "accept_warning": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "type": "object"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "warning_not_accepted, signature_not_checked, bad_public_key or key_id_mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "private_mode_paused or server_lock_paused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/privacy/key-message": {
+      "get": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "The exact text to sign for your Private mode key (versioned, names TensorGrid, chain 4663 and your account). Never send the signature anywhere.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "chain_id": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/jobs/{job_id}/locked": {
+      "get": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "A locked result as stored: wrapped data keys (one per reader), the locked manifest (prompt, inputs, output, result) and the locked files with their chunk info and links. Open it on your side with your X25519 private key. Session or any API key of the account.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job_id": {
+                      "type": "string"
+                    },
+                    "wraps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "manifest": {
+                      "type": "object"
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/jobs/{job_id}/content": {
+      "get": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "A result locked at rest with the server-held key (server mode only), opened for the owner's session or a read key. Wallet-locked results answer 409 locked_with_wallet_key.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job_id": {
+                      "type": "string"
+                    },
+                    "manifest": {
+                      "type": "object"
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "locked_with_wallet_key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "locked_content_unreadable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/keys/self/private-key": {
+      "post": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "For agents: set (public_key) or clear (public_key null) this API key's own X25519 public key. Runs this key starts are then locked for it too; the agent keeps the private key and opens results with GET /api/v1/account/jobs/{id}/locked.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "public_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key_id": {
+                      "type": "string"
+                    },
+                    "reader": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_public_key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "key_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/keys/{id}/private-key": {
+      "post": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "Owner session: set or clear an API key's own X25519 public key (same as the self route).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "public_key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key_id": {
+                      "type": "string"
+                    },
+                    "reader": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_public_key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/shares": {
+      "get": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "Your share links (signed-in session only): id, run, output number, expiry, one view, views and state (active, expired, used or revoked). Never the link token.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shares": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "Share one output of your run (signed-in session only): it opens for anyone with the link until hours pass (1 to 168) or, with one_view, after the first view. Up to 50 active links. For wallet-locked results the app adds the file's key after # in the link, so it never reaches TensorGrid.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "job_id"
+                ],
+                "properties": {
+                  "job_id": {
+                    "type": "string"
+                  },
+                  "n": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "hours": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 168
+                  },
+                  "one_view": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "share": {
+                      "type": "object"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "needs_key": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_hours or bad_output",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found or no_output",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "content_deleted, too_many_shares or share_needs_wallet_lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/shares/{id}": {
+      "delete": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "Turn a share link off now (signed-in session only).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "share": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shares/view": {
+      "get": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "Public: what a share link opens (kind, locked, expiry). Send the link token as the X-Share-Token header. The file itself is GET /api/v1/shares/file with the same header; that read takes the one view.",
+        "parameters": [
+          {
+            "name": "X-Share-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "locked": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "one_view": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "share_ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/export": {
+      "get": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "Download your data as one JSON file (export only, no import): runs with status, cost and receipts, locked results as stored, ledger, privacy settings and API keys (never secrets). Session or a read key.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "format": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer"
+                    },
+                    "runs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "ledger": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/{id}": {
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Sign out one device (signed-in session only), by its id from GET /api/v1/auth/sessions.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signed_out": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
             "content": {
               "application/json": {
                 "schema": {
@@ -22869,7 +24175,7 @@
         "tags": [
           "Account"
         ],
-        "summary": "Switch a key off or on, change its daily cap or name",
+        "summary": "Switch a key off or on, change its daily cap, name or scopes (read, run, money)",
         "security": [
           {
             "bearer": []
@@ -22900,6 +24206,17 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "scopes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "read",
+                        "run",
+                        "money"
+                      ]
+                    }
                   }
                 }
               }
@@ -23527,7 +24844,7 @@
           "Account",
           "GPU"
         ],
-        "summary": "Rent a GPU from credits: needs credit for the minimum time (accounts.gpu_min_minutes in /api/v1/config), holds up to max_minutes, bills per second, stops when the hold is used up, on Stop, or after idle_stop_minutes without a keep-alive. A GPU that fails to start is refunded in full.",
+        "summary": "Rent a GPU from credits: needs credit for the minimum time (accounts.gpu_min_minutes in /api/v1/config), holds up to max_minutes, bills per second, stops when the hold is used up, on Stop, or after idle_stop_minutes without a keep-alive. A GPU that fails to start returns its full amount to credits.",
         "security": [
           {
             "bearer": []
@@ -28428,7 +29745,7 @@
                 "properties": {
                   "gpu": {
                     "type": "string",
-                    "description": "Exact name of a GPU on the live offer list (any case or spacing), for example A4000, RTX A4000 or L40S. A name without a memory size matches every size of that chip (A100 matches A100 40GB and A100 80GB). Never a partial match. Names that match no listed GPU, and B200 or B300, are refused with 400 bad_gpu."
+                    "description": "Exact name of a GPU on the live offer list (any case or spacing), for example A4000, RTX A4000 or L40S. A name without a memory size matches every size of that chip (A100 matches A100 40GB and A100 80GB). Never a partial match. Names that match no listed GPU, and GPU types Strike does not cover, are refused with 400 bad_gpu."
                   },
                   "min_vram_gb": {
                     "type": "number"
@@ -30327,7 +31644,7 @@
             }
           },
           "400": {
-            "description": "bad_duration, ssh_public_key_required, bad_ssh_public_key, gpu_or_vram_required, bad_gpu (not the exact name of a listed GPU Strike can book; B200 and B300 are not in Strike; allowed lists the names), bad_min_compute_class, bad_min_vram_gb, bad_max_price, bad_num_gpus (Strike books 1 GPU), bad_allow_list, bad_idle_stop_minutes, bad_expires_in_minutes, bad_sigil_memory or pay_with_credits_only (Strike is paid from credits only). Nothing was held",
+            "description": "bad_duration, ssh_public_key_required, bad_ssh_public_key, gpu_or_vram_required, bad_gpu (not the exact name of a listed GPU Strike can book; a few top GPU types are not in Strike; allowed lists the names), bad_min_compute_class, bad_min_vram_gb, bad_max_price, bad_num_gpus (Strike books 1 GPU), bad_allow_list, bad_idle_stop_minutes, bad_expires_in_minutes, bad_sigil_memory or pay_with_credits_only (Strike is paid from credits only). Nothing was held",
             "content": {
               "application/json": {
                 "schema": {
@@ -33841,7 +35158,7 @@
           },
           "status": {
             "type": "string",
-            "description": "queued, running, completed, failed_refunded, failed_refund_due, refunded_to_credits (the refund went into account credits as cash credit; refund.credit_entry), failed_refunding and refunded_onchain (only if the operator turns on on-chain refunds; refund.tx_hash), ... IBM Quantum hardware jobs return queued first; poll this route until the status is no longer queued or running. A failed or timed-out hardware job is refunded"
+            "description": "queued, running, completed, failed_refunded, failed_refund_due, refunded_to_credits (the amount went back into account credits as cash credit; refund.credit_entry), failed_refunding and refunded_onchain (only if the operator turns on on-chain returns; refund.tx_hash), ... IBM Quantum hardware jobs return queued first; poll this route until the status is no longer queued or running. A failed or timed-out hardware job returns its amount to credits"
           },
           "model": {
             "type": "string"
@@ -34032,13 +35349,6 @@
           },
           "cap_usd_per_hour": {
             "type": "number"
-          },
-          "cap_overrides_usd_per_hour": {
-            "type": "object",
-            "description": "Higher rental cap for named GPU types only (GPU type to USD per GPU per hour, our rate). Empty when none.",
-            "additionalProperties": {
-              "type": "number"
-            }
           },
           "fetched_at": {
             "type": "string"

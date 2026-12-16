@@ -1764,9 +1764,63 @@
       }
     },
     {
+      "name": "get_locked_result",
+      "title": "Locked result (ciphertext)",
+      "description": "A locked result of the API key's account (Private mode, or a key with its own result key): the wrapped data key, the encrypted manifest (prompt, inputs, output, result) and the encrypted file links. Open it on your side with your X25519 private key (spec in the docs, Private mode). TensorGrid and this tool never see the private key, so nothing here is readable until you open it. A job with content.state deleted has nothing left to fetch. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "set_result_key",
+      "title": "Set this key's result key",
+      "description": "Give the API key its own result key: send only an X25519 public key (32 bytes, base64url). Runs this key starts are then locked for that key (and for the wallet too when Private mode is on); open them with get_locked_result and your private key. Keep the private key on your side: if it is lost, results locked only for it cannot be opened by anyone. public_key null stops locking new runs for this key. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "public_key": {
+            "description": "X25519 public key, base64url (43 characters), or null to clear",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "public_key"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
       "name": "rent_gpu_with_credits",
       "title": "Rent a GPU from credits",
-      "description": "Start a GPU from list_gpu_offers, paid per second from credits. Needs credit for the minimum rental time (accounts.gpu_min_minutes in GET /api/v1/config); holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start is refunded in full. Spends real credits: confirm with the user first. Before you retry after a timeout or an unclear answer, call list_my_jobs or get_gpu_rental first, so a retry does not start a second GPU. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
+      "description": "Start a GPU from list_gpu_offers, paid per second from credits. Needs credit for the minimum rental time (accounts.gpu_min_minutes in GET /api/v1/config); holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start returns its full amount to credits. Spends real credits: confirm with the user first. Before you retry after a timeout or an unclear answer, call list_my_jobs or get_gpu_rental first, so a retry does not start a second GPU. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1829,7 +1883,7 @@
     {
       "name": "get_gpu_rental",
       "title": "GPU rental status",
-      "description": "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx, unused_balance (unused time returned to credits) and refund; a GPU that never became ready is refunded in full into the wallet's account credits as cash credit). stops_at is empty until the GPU is ready. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
+      "description": "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx, unused_balance (unused time returned to credits); a GPU that never became ready returns its full amount to the wallet's account credits as cash credit). stops_at is empty until the GPU is ready. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -1879,7 +1933,7 @@
     {
       "name": "stop_gpu_rental",
       "title": "Stop a GPU rental",
-      "description": "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the unused balance goes back to the payer's credits; an x402 rental stopped before it is ready is refunded in full into the paying wallet's account credits as cash credit. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
+      "description": "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the unused balance goes back to the payer's credits; an x402 rental stopped before it is ready returns its full amount to the paying wallet's account credits as cash credit. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -2102,7 +2156,7 @@
         "type": "object",
         "properties": {
           "gpu": {
-            "description": "exact name of a GPU on the live offer list, any case, for example A4000, L40S or A100. Other names, and B200 or B300, are refused (400 bad_gpu with the allowed list)",
+            "description": "exact name of a GPU on the live offer list, any case, for example A4000, L40S or A100. Other names are refused (400 bad_gpu with the allowed list)",
             "type": "string"
           },
           "min_vram_gb": {
@@ -2432,7 +2486,7 @@
     {
       "name": "run_quantum_circuit",
       "title": "Run a QGrid circuit",
-      "description": "Run one QGrid circuit and get counts, a plain-words answer and a receipt anyone can recompute. Default target is the QGrid simulator (qflip, qgrid-sim or qgrid-qasm). target 'hardware' must be chosen explicitly: it runs on IBM Quantum via the matching catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw) and costs far more (hardware_price_usdc in list_quantum_presets is a quote; only the QPU seconds used are charged and the unused balance goes back to credits). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback: if hardware is not configured the call returns 503 and a paid job is refunded. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. How it pays: pay_with 'credits' (API key on the connection), pay_with 'trial' (simulator only), or payer for x402 in two steps like pay_and_run. With none of these it only returns the free price preview: nothing runs and nothing is charged. Show the price and get the user's OK first.",
+      "description": "Run one QGrid circuit and get counts, a plain-words answer and a receipt anyone can recompute. Default target is the QGrid simulator (qflip, qgrid-sim or qgrid-qasm). target 'hardware' must be chosen explicitly: it runs on IBM Quantum via the matching catalog model (qflip-hw, qgrid-qpu, or an application model such as qgrid-qdraw-hw) and costs far more (hardware_price_usdc in list_quantum_presets is a quote; only the QPU seconds used are charged and the unused balance goes back to credits). Hardware jobs return status queued; poll get_job until completed. There is no silent fallback: if hardware is not configured the call returns 503 and a paid job's full amount goes back to credits. Presets: bell, ghz, grover, qrandom, teleport, bv, dj, qdraw, optimize, energy, entangle, custom. How it pays: pay_with 'credits' (API key on the connection), pay_with 'trial' (simulator only), or payer for x402 in two steps like pay_and_run. With none of these it only returns the free price preview: nothing runs and nothing is charged. Show the price and get the user's OK first.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -3401,5 +3455,5 @@
       }
     }
   ],
-  "version": "0.21.0"
+  "version": "0.22.0"
 }

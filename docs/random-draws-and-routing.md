@@ -8,7 +8,7 @@ Pick winners, shuffle a reveal order, roll dice or flip coins for raffles, givea
 
 | Backend | Model | Price | Use |
 |---|---|---|---|
-| IBM Quantum hardware | `qgrid-draw-hw` | about 4.15 USDG quoted per draw (1.76 USDG per QPU second, quoted from the draw's shots); you pay only for the QPU seconds IBM reports and the unused balance goes back to your credits | Live draws. Queued; poll the job. Refunded if it fails or waits more than 30 minutes |
+| IBM Quantum hardware | `qgrid-draw-hw` | about 4.15 USDG quoted per draw (1.76 USDG per QPU second, quoted from the draw's shots); you pay only for the QPU seconds IBM reports and the unused balance goes back to your credits | Live draws. Queued; poll the job. Amount returned to credits if it fails or waits more than 30 minutes |
 | Simulator | `qgrid-draw` | 0.0022 USDG per draw | Testing your integration. Software random numbers, not hardware, and labelled that way |
 
 ### Request

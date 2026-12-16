@@ -1,6 +1,6 @@
 # MCP guide
 
-TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **42 tools (the same list on the hosted server and in the published npm stdio package; the 6 Direct GPUs tools are paused in this release), 4 resources and 2 prompts**, and it holds no keys. An optional route can add its own tools on a host only while that route is switched on there; the npm package then lists them too, so `tools/list` always shows exactly what your host serves.
+TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **44 tools (the same list on the hosted server and in the published npm stdio package; the 6 Direct GPUs tools are paused in this release), 4 resources and 2 prompts**, and it holds no keys. An optional route can add its own tools on a host only while that route is switched on there; the npm package then lists them too, so `tools/list` always shows exactly what your host serves.
 
 - [Two ways to connect](#two-ways-to-connect)
 - [Client setup](#client-setup)
@@ -108,7 +108,9 @@ To use a local image, upload it first with `POST /api/v1/uploads` (API key, mult
 | `get_credit_balance` | Prepaid credit balance, holds, totals and the cashback tier of the API key's account | none | API key |
 | `run_with_credits` | Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). A failed run is not charged | `model` plus its inputs | credits (API key) |
 | `list_my_jobs` | Jobs and receipts of the API key's account, newest first. Optional `sigil_memory` | none | API key |
-| `rent_gpu_with_credits` | Start a GPU from `list_gpu_offers`, billed per second from credits, with auto stop and a full refund if it never starts | `instance_type`, `cloud`, `region`, `ssh_public_key` | credits (API key) |
+| `get_locked_result` | A locked result (Private mode or a key with its own result key) as ciphertext: wrapped data key, encrypted manifest, encrypted file links. Open it on your side with your X25519 private key; this tool never sees it | `job_id` | API key |
+| `set_result_key` | Give the API key its own X25519 public key (base64url); runs it starts are locked for it. Only the public key is sent; null clears it | `public_key` | API key |
+| `rent_gpu_with_credits` | Start a GPU from `list_gpu_offers`, billed per second from credits, with auto stop and the full amount returned to credits if it never starts | `instance_type`, `cloud`, `region`, `ssh_public_key` | credits (API key) |
 | `get_gpu_rental` | State, SSH and Jupyter details and the live per-second meter of one rental | `job_id` | API key |
 | `keepalive_gpu_rental` | Reset the idle timer of a rental started with `idle_stop_minutes`. Spends nothing by itself; the rental keeps billing per second | `job_id` | API key |
 | `stop_gpu_rental` | Stop a rental now. The used seconds are charged and the rest goes back to the balance | `job_id` | API key |

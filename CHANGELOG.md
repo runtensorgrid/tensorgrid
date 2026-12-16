@@ -2,6 +2,42 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.22.0] - 2026-12-16
+
+### What changed since 0.21.0
+
+- Privacy settings in the app (Account, Settings, Privacy) and a new page: what is public and what is private (/privacy).
+- Private mode (off by default): runs that end while it is on are locked with a key made from your wallet signature. Only you can open them.
+- History auto-delete: keep (default), 7 days, or don't store. Only the content goes; the run row stays and shows "content deleted".
+- API key scopes: read, run and money. Old keys keep exactly what they could do before.
+- Share links for one output (a set time or one view, end it any time), data export, hide amounts, and a devices list with sign out per device.
+- MCP package 0.22.0 (44 tools: 2 new).
+
+### Private mode
+
+- Turn it on in Settings. The wallet signs a fixed text (app, purpose, version 1, chain 4663, account) twice; the app checks both match, makes an X25519 key on the device and sends only the public key. Wallets with a changing signature get a server-held lock instead, labelled as one TensorGrid holds.
+- A run that ends while it is on is locked right after: TensorGrid fetches the output, encrypts the prompt, inputs, output and files with a new random key (AES-256-GCM, 1 MiB chunks), wraps that key for the public key, then removes the provider link and its copies of the prompt. Files up to the output size limit, video and audio included.
+- Open it in the app by signing again, on any device. GPU and CPU rentals, bookings and random draws carry no content and are not changed.
+- Agents: an API key can hold its own X25519 public key (`POST /api/v1/account/keys/self/private-key`); its runs are locked for it too. New `GET /api/v1/account/jobs/{job_id}/locked` and file routes.
+- Turning it off locks no new runs; locked results stay locked and still open with the same wallet. Lost wallet: locked results can't be opened by anyone.
+
+### Privacy settings
+
+- History: `PATCH /api/v1/account/privacy` with `history` keep, 7d or none (about one hour after the run). Content is the prompt, inputs, output and result; model, cost, time and receipt stay.
+- Share links: `POST /api/v1/account/shares` for one output file, 1 to 168 hours or one view; `DELETE /api/v1/account/shares/{id}` ends it. The token sits after # and never reaches server logs. Locked results share with that one file's key after #.
+- Export: `GET /api/v1/account/export` (runs, receipts, ledger, settings, locked results as stored; never secrets). No import.
+- Hide amounts: an eye button next to the balance in the header and in Account. The choice is saved on the account.
+- Devices: each session shows its browser and system (no IP address) and last active time. `DELETE /api/v1/auth/sessions/{id}` signs one device out.
+
+### API keys
+
+- Scopes: read, run, money. New keys default to read and run. Keys made before 0.22.0 keep read and run, exactly as before. A key with money can request withdrawals, which go only to the account's own wallet. Gift links, privacy settings and key management stay session only.
+
+### MCP and docs
+
+- 2 new tools: `get_locked_result`, `set_result_key`. 44 tools on the hosted server and in the npm package `tensorgrid-mcp` 0.22.0. Tool texts use "returned to credits" wording.
+- Docs: new Privacy and Private mode section with the lock format and a Node example, scopes in API keys, reference rows and OpenAPI for every new operation.
+
 ## [0.21.0] - 2026-12-15
 
 ### What changed since 0.20.1

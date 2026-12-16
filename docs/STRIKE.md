@@ -8,7 +8,7 @@ A Strike is a GPU order that waits for a price. You set the most you will pay pe
 - Cancel any time before a fill and the whole hold comes back. Nothing is charged.
 - If the filled machine never becomes ready, the order closes as `failed_launch`, nothing is charged and the whole hold comes back.
 
-Strike is paid from credits (session or API key). It uses the same rental limits as renting a GPU directly: the hourly price cap, the shortest and longest run time, one running GPU per account and the free platform slots. Strike fills offers at or under the general hourly cap ($2.00/hr today, `max_usdg_per_hour_cap` in the book). GPU types with their own higher cap (B200 and B300) are rented directly and are not in Strike yet.
+Strike is paid from credits (session or API key). It uses the same rental limits as renting a GPU directly: the hourly price cap, the shortest and longest run time, one running GPU per account and the free platform slots. Strike fills offers at or under the general hourly cap ($2.00/hr today, `max_usdg_per_hour_cap` in the book). Some GPU types are rented directly and are not in Strike yet.
 
 ## Place a Strike
 
