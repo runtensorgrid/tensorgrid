@@ -4,7 +4,7 @@ MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices
 
 **This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. The credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `keepalive_gpu_rental`, `stop_gpu_rental` and the Strike tools) use a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry. `get_gpu_rental` and `stop_gpu_rental` also cover GPUs this wallet paid over x402; if a GPU never becomes ready, the full payment is returned to account credits.
 
-- 44 tools in this release (the 6 Direct GPUs tools are paused in 0.22.0), the same list on the hosted server and in the npm package (including the credit tools, `keepalive_gpu_rental`, `stop_gpu_rental`, `submit_tgrd_topup` and the published four Strike tools), 4 resources, 2 prompts. An optional route can add its own tools on a host only while that route is switched on there; this package then lists them too, so `tools/list` always shows exactly what your host serves
+- 55 tools in this release (the 6 Direct GPUs tools are paused), the same list on the hosted server and in the npm package (including the credit tools, `keepalive_gpu_rental`, `stop_gpu_rental`, `submit_tgrd_topup` and the published four Strike tools), 4 resources, 2 prompts. An optional route can add its own tools on a host only while that route is switched on there; this package then lists them too, so `tools/list` always shows exactly what your host serves
 - stdio transport, a thin client of the TensorGrid HTTP API
 - Node.js 20 or newer, MIT licensed, on npm as [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp)
 
@@ -101,6 +101,17 @@ To use a local image with `run_with_credits` or `get_quote`, upload it first wit
 | `cancel_gpu_bid` | Cancel an open Strike and release the whole hold. Charges nothing | API key |
 | `quote_tgrd_topup` | Quote credits paid with TGRD at 10% off compute (live pool price, no fallback price, 90 second quote) | none |
 | `submit_tgrd_topup` | Pay a TGRD credit quote with a transfer tx hash or a Permit2 signature | the user's wallet pays TGRD |
+| `quote_hourbox` | Hourbox quote: lock the live lowest rate for a GPU type and a number of minutes | none |
+| `buy_hourbox` | Buy the quoted Hourbox (HBOX token on Robinhood Chain), from credits or with x402 | API key or wallet (x402) |
+| `get_hourbox` | One Hourbox: GPU type, minutes, locked rate, redeem-by date, holder, status and receipts | none |
+| `list_hourboxes` | Hourboxes a wallet holds right now (read on chain) | none |
+| `start_hourbox_redeem` | Step 1 of a redeem (GPU or credits): every check first, then the typed data the holding wallet signs | API key |
+| `redeem_hourbox` | Step 2 of a redeem: send the holder signature; the token is used up on chain | API key |
+| `list_qpu_devices` | Compare quantum devices: our simulator, IBM Quantum and Amazon Braket devices (Braket for comparison only) | none |
+| `quote_qpu_job` | Estimate one quantum job: seconds of QPU time and our price where we run it. Nothing is submitted | none (input: `device`) |
+| `run_hybrid_job` | One job, one payment, one receipt: a quantum step (quantum simulation by default) seeds a FLUX.1 [schnell] image made on GPUs | wallet (x402) or API key |
+| `verify_receipt` | Check a receipt by its hash: anchor on chain and the ML-DSA-65 post-quantum signature | none |
+| `claim_raeto_settle` | Add credits for a paid Raeto Settle invoice (Stock Tokens or WETH swapped to USDG on Robinhood Chain), once per invoice and once per tx | API key |
 
 Paying one x402 job in TGRD: name the payer (`X-Payer` header or `payer` in the body) so the 402 offers the TGRD entry, allow the TGRD asset in your client (`allowedAssets`), and approve Permit2 for TGRD once from the wallet (`412 permit2_allowance_required` gives the call). See https://docs.tensorgrid.run/#pay-tgrd.
 

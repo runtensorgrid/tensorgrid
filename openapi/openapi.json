@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.22.0",
+    "version": "0.23.0",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Strike is a standing GPU order: set a max USDG per hour and TensorGrid fills it from the lowest matching offer, with the unused hold released. Site: https://tensorgrid.run . Announcements: https://x.com/runtensorgrid . MCP: https://mcp.tensorgrid.run/mcp . Docs: https://docs.tensorgrid.run . Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -22,6 +22,9 @@
     },
     {
       "name": "Bookings"
+    },
+    {
+      "name": "Hourbox"
     },
     {
       "name": "Outputs"
@@ -49,6 +52,9 @@
     },
     {
       "name": "Privacy"
+    },
+    {
+      "name": "QPU compare"
     }
   ],
   "paths": {
@@ -1196,6 +1202,8 @@
                 "qgrid-qdraw-hw",
                 "qgrid-draw-hw",
                 "qgrid-draw",
+                "qgrid-hybrid-image",
+                "qgrid-hybrid-image-hw",
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
@@ -1336,7 +1344,7 @@
         "tags": [
           "Status"
         ],
-        "summary": "Aggregate proof. paid_runs = finished runs paid with USDG (direct payment or deposited credits); credit_funded_runs = finished runs paid with bonus credits (no USDG moved); total_runs is both. receipts_anchored covers every finished run. Also the newest anchor transaction, per-day counts for 14 UTC days and run counts per model (runs_by_model for all finished runs, paid_runs_by_model for paid only). No wallets, prompts or outputs.",
+        "summary": "Aggregate proof. paid_runs = finished runs paid with USDG (direct payment or deposited credits); credit_funded_runs = finished runs paid with bonus credits (no USDG moved); total_runs is all finished runs (paid in USDG, bonus credits or TGRD). Also the newest anchor transaction, per-day counts for 14 UTC days and run counts per model (runs_by_model for all finished runs, paid_runs_by_model for paid only). No wallets, prompts or outputs.",
         "responses": {
           "200": {
             "description": "OK",
@@ -1354,20 +1362,11 @@
                     "credit_funded_runs": {
                       "type": "integer"
                     },
-                    "day_basis": {
-                      "type": "string"
-                    },
                     "generated_at": {
                       "type": [
                         "string",
                         "null"
                       ]
-                    },
-                    "most_run_threshold": {
-                      "type": "integer"
-                    },
-                    "most_run_visible": {
-                      "type": "boolean"
                     },
                     "newest_anchor": {
                       "type": [
@@ -1388,12 +1387,6 @@
                           "type": "string"
                         }
                       }
-                    },
-                    "note": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
                     },
                     "paid_runs": {
                       "type": "integer"
@@ -1439,12 +1432,6 @@
                         }
                       }
                     },
-                    "paid_runs_direct": {
-                      "type": "integer"
-                    },
-                    "paid_runs_from_deposited_credits": {
-                      "type": "integer"
-                    },
                     "per_day": {
                       "type": "array",
                       "items": {
@@ -1467,15 +1454,6 @@
                           }
                         }
                       }
-                    },
-                    "receipts_anchored": {
-                      "type": "integer"
-                    },
-                    "receipts_anchored_paid": {
-                      "type": [
-                        "integer",
-                        "null"
-                      ]
                     },
                     "runs_by_model": {
                       "type": [
@@ -1521,13 +1499,7 @@
                     "tgrd_paid_runs": {
                       "type": "integer"
                     },
-                    "tgrd_paid_runs_direct": {
-                      "type": "integer"
-                    },
                     "total_runs": {
-                      "type": "integer"
-                    },
-                    "unclassified_runs": {
                       "type": "integer"
                     }
                   }
@@ -1590,6 +1562,8 @@
                 "qgrid-qdraw-hw",
                 "qgrid-draw-hw",
                 "qgrid-draw",
+                "qgrid-hybrid-image",
+                "qgrid-hybrid-image-hw",
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
@@ -1868,6 +1842,8 @@
                       "qgrid-qdraw-hw",
                       "qgrid-draw-hw",
                       "qgrid-draw",
+                      "qgrid-hybrid-image",
+                      "qgrid-hybrid-image-hw",
                       "qgrid-optimize-hw",
                       "qgrid-energy-hw",
                       "qgrid-entangle-hw",
@@ -2269,6 +2245,8 @@
                 "qgrid-qdraw-hw",
                 "qgrid-draw-hw",
                 "qgrid-draw",
+                "qgrid-hybrid-image",
+                "qgrid-hybrid-image-hw",
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
@@ -9404,6 +9382,390 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receipts/verify": {
+      "post": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "Post-quantum check (0.20.0). With { leaf, signature } (and optional public_key, base64): verifies an ML-DSA-65 signature over the UTF-8 message 'tensorgrid-receipt-v1:' + leaf, against the key sent or this host's key. Pure math, nothing stored. With { leaf } only: looks the receipt up and checks its stored signature. Shows no wallet and no job id.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "leaf"
+                ],
+                "properties": {
+                  "leaf": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{64}$"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "description": "base64 ML-DSA-65 signature (3,309 bytes), from pq_signature.signature on the receipt"
+                  },
+                  "public_key": {
+                    "type": "string",
+                    "description": "base64 ML-DSA-65 public key (1,952 bytes). Default: this host's key from GET /api/v1/receipts/pq-key"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "valid": {
+                      "type": "boolean"
+                    },
+                    "pq_check": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request: a field is missing or not valid (error names it). Nothing was charged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receipts/pq-key": {
+      "get": {
+        "tags": [
+          "Jobs"
+        ],
+        "summary": "This host's ML-DSA-65 (FIPS 204) receipt signing public key (base64), its key_id and the exact signed message format. enabled is false when the host has no key loaded.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "alg": {
+                      "type": "string"
+                    },
+                    "key_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "public_key": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "verify": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/qpu/devices": {
+      "get": {
+        "tags": [
+          "QPU compare"
+        ],
+        "summary": "Quantum devices we run on or know of, with sources (IBM Quantum, billed per second; Amazon Braket, per task plus per shot, shown for comparison only), qubits where checked (null if not), whether TensorGrid offers it, and an example 1,024-shot estimate. Read only: no provider call, nothing charged.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "limits": {
+                      "type": "object"
+                    },
+                    "checked": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/qpu/quote": {
+      "post": {
+        "tags": [
+          "QPU compare"
+        ],
+        "summary": "Estimate one job on one device: seconds of QPU time (IBM quick formula 2 + 0.00035 x circuits x shots), and our price where we run it (simulator: flat per job; IBM hardware: 1.76 USDG per second of QPU time, the quote is the most you pay), inside our limits of 8 qubits, 64 gates, 1,024 shots, 1 circuit. Read only: nothing is submitted or charged.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "device"
+                ],
+                "properties": {
+                  "device": {
+                    "type": "string",
+                    "description": "id from GET /api/v1/qpu/devices, e.g. ibm_fez, tensorgrid-simulator, rigetti-cepheus"
+                  },
+                  "shots": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000,
+                    "default": 1024
+                  },
+                  "circuits": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "default": 1
+                  },
+                  "qubits": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 2
+                  },
+                  "gates": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "device": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "job": {
+                      "type": "object"
+                    },
+                    "estimate": {
+                      "type": "object"
+                    },
+                    "our_price": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "not_offered_reason": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request: a field is missing or not valid (error names it). Nothing was charged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hybrid": {
+      "get": {
+        "tags": [
+          "QPU compare"
+        ],
+        "summary": "Hybrid GPU plus quantum job (0.20.0): one job, one payment, one receipt. A quantum step makes 32 random bits (qgrid-hybrid-image: quantum simulation on our simulator; qgrid-hybrid-image-hw: real IBM Quantum hardware, off unless the host switches it on), then a FLUX.1 [schnell] image is made on GPU servers with those bits as its seed. Shows both models, prices, availability and how to pay. Run it like any model: POST /api/v1/x402/qgrid-hybrid-image or POST /api/v1/jobs.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "what": {
+                      "type": "string"
+                    },
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "pay": {
+                      "type": "object"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
@@ -17176,7 +17538,7 @@
         "tags": [
           "Token"
         ],
-        "summary": "Optional free exploit check of a contract that is live on Robinhood Chain (chain 4663), done by an independent exploit checker. An exploit check, not an audit: no exploit found does not prove a contract is safe. Only runs when you call it, never used for payments. Results are cached for 6 hours and each connection gets 10 checks a day. If the checker is busy, slow or paused the answer is 200 with status check_unavailable and nothing else is affected. If found is true only a summary and a flag are returned.",
+        "summary": "Optional free exploit check of a contract that is live on Robinhood Chain (chain 4663), done by an independent exploit checker. An exploit check, not an audit: no exploit found does not prove a contract is safe. Only runs when you call it, never used for payments. Results are cached for 6 hours. Without sign-in each connection gets 10 checks a day; with a session or API key (Authorization: Bearer) the count is per account instead (50 a day by default, partners can have more). If the checker is busy, slow or paused the answer is 200 with status check_unavailable and nothing else is affected. If found is true only a summary and a flag are returned.",
         "parameters": [
           {
             "name": "address",
@@ -19417,6 +19779,223 @@
           },
           "410": {
             "description": "upload_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/raeto-settle/claim": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Raeto Settle: credits for a Raeto Settle invoice you paid from your Stock Tokens. The invoice must be paid, pay to pay_to and receive USDG. Send it signed in as the wallet that sent the swap. Credits exactly the invoice amount, once per invoice and once per tx. Also served at /v1/payments/raeto-settle/claim.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "invoiceId",
+                  "txHash"
+                ],
+                "properties": {
+                  "invoiceId": {
+                    "type": "string"
+                  },
+                  "txHash": {
+                    "type": "string"
+                  },
+                  "jobSpec": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Already credited: the same entry, nothing added twice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "already": {
+                      "type": "boolean"
+                    },
+                    "entry_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "amount_usdc": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "invoice_id": {
+                      "type": "string"
+                    },
+                    "tx_hash": {
+                      "type": "string"
+                    },
+                    "entry_id": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string"
+                    },
+                    "amount_usdc": {
+                      "type": "string"
+                    },
+                    "job": {},
+                    "job_error": {
+                      "type": "string"
+                    },
+                    "next": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request, or a signed payment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The invoice is not paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the wallet that sent the swap",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such invoice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Does not match the invoice, already used, or not confirmed yet (retryable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Raeto or the chain did not answer (retryable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Raeto Settle claims are paused",
             "content": {
               "application/json": {
                 "schema": {
@@ -27654,6 +28233,1180 @@
         }
       }
     },
+    "/api/v1/hourbox": {
+      "get": {
+        "tags": [
+          "Hourbox"
+        ],
+        "summary": "How Hourbox works: on or paused, the token contract (ERC-721 on Robinhood Chain), the minutes range, the redeem-by days and the rules in plain sentences. A token is prepaid GPU time, not an investment.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "contract": {
+                      "type": "string"
+                    },
+                    "chain_id": {
+                      "type": "integer"
+                    },
+                    "minutes": {
+                      "type": "object"
+                    },
+                    "valid_days": {
+                      "type": "integer"
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hourbox/quote": {
+      "post": {
+        "tags": [
+          "Hourbox"
+        ],
+        "summary": "Lock the live lowest rate for a GPU type for a number of minutes. Returns the price of the token (rate times minutes) and a quote_id valid for a few minutes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "gpu",
+                  "minutes"
+                ],
+                "properties": {
+                  "gpu": {
+                    "type": "string",
+                    "description": "GPU name from the live list, for example RTX A4000"
+                  },
+                  "minutes": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "quote_id": {
+                      "type": "string"
+                    },
+                    "gpu": {
+                      "type": "string"
+                    },
+                    "minutes": {
+                      "type": "integer"
+                    },
+                    "rate_per_hour": {
+                      "type": "number"
+                    },
+                    "price": {
+                      "type": "number"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "provider_count": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_gpu or bad_minutes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "no_offer_now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "gpu_hours_paused or offers_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hourbox/buy": {
+      "post": {
+        "tags": [
+          "Hourbox",
+          "Payments"
+        ],
+        "summary": "Buy the quoted token. From credits: send quote_id (and optional to) with a session or API key. With x402: send quote_id, payer and to; the 402 gives the exact amount and typed_data (EIP-3009); call again with the signed payment in X-PAYMENT or PAYMENT-SIGNATURE. The token is minted to 'to'; the mint transaction is the on-chain buy receipt.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "quote_id"
+                ],
+                "properties": {
+                  "quote_id": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "payer": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The same quote again: the token already minted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "object",
+                      "properties": {
+                        "token_id": {
+                          "type": "string"
+                        },
+                        "gpu": {
+                          "type": "string"
+                        },
+                        "minutes": {
+                          "type": "integer"
+                        },
+                        "rate_per_hour": {
+                          "type": "number"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "valid_until": {
+                          "type": "string"
+                        },
+                        "holder": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "mint_tx": {
+                          "type": "string"
+                        },
+                        "redeem_tx": {
+                          "type": "string"
+                        },
+                        "receipt_hash": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "receipt_hash": {
+                      "type": "string"
+                    },
+                    "mint_tx": {
+                      "type": "string"
+                    },
+                    "paid": {
+                      "type": "number"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "object",
+                      "properties": {
+                        "token_id": {
+                          "type": "string"
+                        },
+                        "gpu": {
+                          "type": "string"
+                        },
+                        "minutes": {
+                          "type": "integer"
+                        },
+                        "rate_per_hour": {
+                          "type": "number"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "valid_until": {
+                          "type": "string"
+                        },
+                        "holder": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "mint_tx": {
+                          "type": "string"
+                        },
+                        "redeem_tx": {
+                          "type": "string"
+                        },
+                        "receipt_hash": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "receipt_hash": {
+                      "type": "string"
+                    },
+                    "mint_tx": {
+                      "type": "string"
+                    },
+                    "paid": {
+                      "type": "number"
+                    },
+                    "duplicate": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "mint_pending or payment_pending: call again with the same quote_id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_quote_id, bad_to, payer_required or bad_payment_header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "x402 payment requirements, payment_invalid (wrong amount, pay_to or signature; nothing charged) or insufficient_credits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "quote_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "quote_used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "quote_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "mint_failed (nothing charged)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "gpu_hours_paused or x402_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hourbox/tokens/{token_id}": {
+      "get": {
+        "tags": [
+          "Hourbox"
+        ],
+        "summary": "One token: GPU type, minutes, locked rate, value, redeem-by date, holder on chain, status, mint and redeem transactions and the buy receipt",
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token_id": {
+                      "type": "string"
+                    },
+                    "gpu": {
+                      "type": "string"
+                    },
+                    "minutes": {
+                      "type": "integer"
+                    },
+                    "rate_per_hour": {
+                      "type": "number"
+                    },
+                    "value": {
+                      "type": "number"
+                    },
+                    "valid_until": {
+                      "type": "string"
+                    },
+                    "holder": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "mint_tx": {
+                      "type": "string"
+                    },
+                    "redeem_tx": {
+                      "type": "string"
+                    },
+                    "receipt_hash": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "token_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hourbox/wallet/{address}": {
+      "get": {
+        "tags": [
+          "Hourbox"
+        ],
+        "summary": "Tokens a wallet holds right now (read on chain)",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "tokens": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "token_id": {
+                            "type": "string"
+                          },
+                          "gpu": {
+                            "type": "string"
+                          },
+                          "minutes": {
+                            "type": "integer"
+                          },
+                          "rate_per_hour": {
+                            "type": "number"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "valid_until": {
+                            "type": "string"
+                          },
+                          "holder": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "mint_tx": {
+                            "type": "string"
+                          },
+                          "redeem_tx": {
+                            "type": "string"
+                          },
+                          "receipt_hash": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "chain_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hourbox/receipts/{hash}": {
+      "get": {
+        "tags": [
+          "Hourbox"
+        ],
+        "summary": "Check a buy receipt hash: the stored fields, the hash computed again and the mint transaction whose Minted event carries it",
+        "parameters": [
+          {
+            "name": "hash",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hash": {
+                      "type": "string"
+                    },
+                    "matches": {
+                      "type": "boolean"
+                    },
+                    "fields": {
+                      "type": "object"
+                    },
+                    "mint_tx": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_hash",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "receipt_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/hourbox": {
+      "get": {
+        "tags": [
+          "Account",
+          "Hourbox"
+        ],
+        "summary": "Tokens this account bought or redeemed",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tokens": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "token_id": {
+                            "type": "string"
+                          },
+                          "gpu": {
+                            "type": "string"
+                          },
+                          "minutes": {
+                            "type": "integer"
+                          },
+                          "rate_per_hour": {
+                            "type": "number"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "valid_until": {
+                            "type": "string"
+                          },
+                          "holder": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "mint_tx": {
+                            "type": "string"
+                          },
+                          "redeem_tx": {
+                            "type": "string"
+                          },
+                          "receipt_hash": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/hourbox/redeem/start": {
+      "post": {
+        "tags": [
+          "Account",
+          "Hourbox"
+        ],
+        "summary": "Step 1 of a redeem. Every check before anything is used: the token is unused, for mode gpu the redeem-by date, a live offer at or under the locked rate and no GPU already running. Returns typed_data (EIP-712 Redeem) for the wallet that holds the token to sign.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token_id"
+                ],
+                "properties": {
+                  "token_id": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "gpu",
+                      "credits"
+                    ],
+                    "default": "gpu"
+                  },
+                  "ssh_public_key": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticket_id": {
+                      "type": "string"
+                    },
+                    "token_id": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string"
+                    },
+                    "typed_data": {
+                      "type": "object"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_token_id, bad_mode, ssh_public_key_required or bad_ssh_public_key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "token_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_redeemed, no_offer_at_locked_price or rental_running (nothing used)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "token_expired: it can't start a GPU; mode credits still works",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "gpu_hours_paused, gpu_launch_unavailable, offers_unavailable, capacity_full or chain_unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/hourbox/redeem": {
+      "post": {
+        "tags": [
+          "Account",
+          "Hourbox"
+        ],
+        "summary": "Step 2 of a redeem: the holder's signature. Only the wallet that holds the token now can redeem it, once. The token is used up on chain (the redeem tx is the receipt), its value goes to credits and, for mode gpu, a Strike order at the locked rate is placed at once. Billing is per second at the live rate; the unused balance is returned to credits.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ticket_id",
+                  "signature"
+                ],
+                "properties": {
+                  "ticket_id": {
+                    "type": "string"
+                  },
+                  "signature": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "object",
+                      "properties": {
+                        "token_id": {
+                          "type": "string"
+                        },
+                        "gpu": {
+                          "type": "string"
+                        },
+                        "minutes": {
+                          "type": "integer"
+                        },
+                        "rate_per_hour": {
+                          "type": "number"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "valid_until": {
+                          "type": "string"
+                        },
+                        "holder": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "mint_tx": {
+                          "type": "string"
+                        },
+                        "redeem_tx": {
+                          "type": "string"
+                        },
+                        "receipt_hash": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "redeem_tx": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string"
+                    },
+                    "rental": {
+                      "type": "object"
+                    },
+                    "credits_added": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "redeem_pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_ticket_id or bad_signature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first: send Authorization: Bearer with a session token (tgs_...) or an API key (tgk_...)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "not_holder (nothing used)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ticket_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "already_redeemed, ticket_used, no_offer_at_locked_price, rental_running or redeem_refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "ticket_expired or token_expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bookings": {
       "get": {
         "tags": [
@@ -34269,7 +36022,8 @@
               "gift_claimed",
               "first_run",
               "gift_returned",
-              "grant"
+              "grant",
+              "gpu_hours"
             ]
           },
           "amount": {
@@ -34534,6 +36288,8 @@
               "qgrid-qdraw-hw",
               "qgrid-draw-hw",
               "qgrid-draw",
+              "qgrid-hybrid-image",
+              "qgrid-hybrid-image-hw",
               "qgrid-optimize-hw",
               "qgrid-energy-hw",
               "qgrid-entangle-hw",

@@ -67,6 +67,19 @@ TensorGrid gives you multi-cloud GPU prices and pay-per-output AI. Payment is US
 - The price is the latest live pool price only. `503 tgrd_price_unavailable` or `503 tgrd_paused` means nothing was charged: offer USDG or try later. `409 tgrd_price_moved` means ask for a new quote. Quotes last 90 seconds.
 - Money returned for a TGRD payment goes back as TGRD credit, not USDG. TGRD credits can't be withdrawn.
 
+## Hourbox: prepaid GPU time as a token
+
+- An Hourbox is prepaid GPU time as an ERC-721 token on Robinhood Chain (Hourbox, HBOX, contract `0x05bbb815c11eef631aa27bd11ecebffa36f363cf`): one GPU type, a number of minutes and a locked rate. Prepaid compute, not an investment.
+- Quote: `POST /api/v1/hourbox/quote` with `gpu` and `minutes` (MCP: `quote_hourbox`). Buy: `POST /api/v1/hourbox/buy` with `quote_id` and `to`, from credits with an API key or with x402 (MCP: `buy_hourbox`). Show the USDG price and get a yes first.
+- Redeem: `POST /api/v1/account/hourbox/redeem/start` with `token_id`, `mode` (`gpu` or `credits`) and `ssh_public_key` (MCP: `start_hourbox_redeem`), the holding wallet signs the `typed_data`, then `POST /api/v1/account/hourbox/redeem` with `ticket_id` and `signature` (MCP: `redeem_hourbox`).
+- `409 no_offer_at_locked_price` means no GPU at or under the locked rate right now; nothing is used. `410 token_expired` means the GPU redeem window (30 days) passed; `mode: credits` still works.
+
+## Pay with Raeto Settle (Stock Tokens)
+
+- A user can pay a Raeto Settle invoice from Stock Tokens or WETH on Robinhood Chain. Settle swaps to USDG and sends it to TensorGrid's `pay_to` (`GET /api/v1/config`).
+- After the user's wallet paid, claim it once with `POST /api/v1/payments/raeto-settle/claim` and `{"invoiceId":"inv_...","txHash":"0x..."}` (MCP: `claim_raeto_settle` with `invoice_id` and `tx_hash`), using the API key of the same wallet that sent the tx. The exact invoice amount is added to credits.
+- `409 not_enough_confirmations` means wait a minute and claim again (40 confirmations). A repeat claim answers `already: true` and adds nothing. `403 not_your_tx` means the key belongs to a different wallet than the one that paid.
+
 ## Rules for agents
 
 - Never ask for, store or print a private key or seed phrase. Signing happens in the user's wallet.

@@ -2,6 +2,73 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.23.0] - 2026-12-17
+
+### What changed since 0.22.4
+
+### Hourbox: prepaid GPU time as a token
+
+- Buy an Hourbox: one GPU type, a number of minutes and a locked rate (the live lowest rate for that GPU type when you buy). Paid in USDG from credits or with x402.
+- The token is an ERC-721 on Robinhood Chain (Hourbox, HBOX, contract 0x05bbb815c11eef631aa27bd11ecebffa36f363cf). Hold it or send it to any wallet.
+- Redeem it on TensorGrid: the wallet that holds it signs, TensorGrid sends it on chain and pays the gas, and the token is used up. A GPU redeem starts a Strike for that GPU type with the locked rate as its max: billed per second at the live rate, never above the locked rate, and the unused balance is returned to credits. A credits redeem moves its value to credits.
+- Checks before anything is used: the holder, one redeem per token, a live offer at or under the locked rate, the redeem-by date (30 days for a GPU; credits any time), one running GPU per account.
+- Receipts: the mint transaction carries the buy receipt hash (`GET /api/v1/hourbox/receipts/{hash}`); the redeem transaction is the redeem receipt.
+- New routes under `/api/v1/hourbox` and `/api/v1/account/hourbox`, the app page GPUs, Hourbox, and 6 MCP tools: quote_hourbox, buy_hourbox, get_hourbox, list_hourboxes, start_hourbox_redeem, redeem_hourbox.
+- Prepaid compute, not an investment: no yield, it is not bought back, and a token's value never goes up.
+- Live on the hosted service from 0.23.0. On a self-hosted server it is off by default: `TENSORGRID_GPU_HOURS=1` and `TENSORGRID_GPU_HOURS_CONTRACT` turn it on.
+
+### Strike: receipts name the real funding
+
+- Strike receipts and the order card name what paid for the run: USDG, bonus, TGRD credits or a mix, with the TGRD part shown on settlement. A failed run paid with TGRD says it came back as TGRD credit.
+
+### QPU pack: quantum compare, hybrid jobs and post-quantum receipt signatures (flag `TENSORGRID_QPU_PACK`)
+
+- QPU compare (read only): `GET /api/v1/qpu/devices` lists our simulator, IBM Quantum devices and Amazon Braket devices (comparison only), and `POST /api/v1/qpu/quote` estimates one quantum job: seconds of QPU time and our price where TensorGrid runs it (simulator: flat per job; IBM hardware: per second of QPU time, the quote is the most you pay).
+- Hybrid job: one job, one payment, one receipt. A quantum step makes 32 random bits, then a FLUX.1 [schnell] image is made on GPU servers with those bits as its seed. `qgrid-hybrid-image` runs the quantum step on our simulator (quantum simulation) and `qgrid-hybrid-image-hw` uses IBM Quantum (off unless the host sets `TENSORGRID_HYBRID_HARDWARE=1`). `GET /api/v1/hybrid` describes both.
+- Post-quantum receipt signatures: receipts can carry an ML-DSA-65 (FIPS 204) signature. `POST /api/v1/receipts/verify` checks any receipt by its hash, the on-chain anchor and the post-quantum signature, and `GET /api/v1/receipts/pq-key` gives the public key.
+- 4 new MCP tools: list_qpu_devices, quote_qpu_job, run_hybrid_job, verify_receipt.
+- Built and switched off on the hosted service for now: `TENSORGRID_QPU_PACK=1` turns it on. While it is off, these routes answer 503 paused and nothing is charged.
+
+### Public stats
+
+- Public stats response is simpler: repeated and internal fields removed.
+
+### MCP
+
+- 10 new tools (6 Hourbox, 4 QPU pack), 55 in total with `claim_raeto_settle` from 0.22.4, the same list on the hosted server and in the npm package 0.23.0.
+
+## [0.22.4] - 2026-12-17
+
+### What changed since 0.22.3
+
+- Pay with Raeto Settle: pay a Raeto Settle invoice from your Stock Tokens or WETH on Robinhood Chain. Settle swaps them to USDG and sends it to TensorGrid's pay-to address, then you claim it once and the exact invoice amount is added to your credits. The credits pay for AI runs, GPU and CPU rentals, bookings and QPU jobs.
+- API: `POST /api/v1/payments/raeto-settle/claim` (also `/v1/payments/raeto-settle/claim`) with `{"invoiceId":"inv_...","txHash":"0x..."}`, signed in with your wallet or an API key with the run scope. Answers `201` credited with `amount_usdc` and `entry_id`, or `200` with `already: true` on a repeat.
+- Checks before any credit: the invoice is paid, pays USDG to TensorGrid's pay-to address and has a valid amount; the transaction was sent by the signed-in wallet, succeeded on Robinhood Chain (chain 4663) with 40 confirmations, is at most 7 days old and is not a signed x402 payment. Each invoice and each transaction is credited once, on the same lock as deposits and signed payments.
+- App: Add credits now has a "Paid with Raeto Settle?" box. Enter the invoice ID and the transaction hash, press Claim credits, and see the amount added and your new balance. The ledger shows the entry as a Raeto Settle payment.
+- MCP: new tool `claim_raeto_settle` (`invoice_id`, `tx_hash`), 45 tools on the hosted server and in the npm package 0.22.4.
+- Docs: a new Pay with Raeto Settle section (steps, request and answer, MCP example, checks and every error code), plus `llms.txt`, `llms-full.txt`, the agent skill and the MCP guide.
+
+## [0.22.3] - 2026-12-17
+
+### What changed since 0.22.2
+
+- Invites, free first run and gift links: a short operator list of wallets, with an end time, can skip only the per network daily limits and the same network review until that time. After the end time the list stops by itself. Every other rule stays the same. Settings: `TENSORGRID_TEST_ALLOWLIST_UNTIL`, `TENSORGRID_TEST_ALLOWLIST_FILE` (read again when the file changes) and `TENSORGRID_TEST_ALLOWLIST_WALLETS`.
+
+## [0.22.2] - 2026-12-16
+
+### What changed since 0.22.1
+
+- Smart accounts can pay per run with a signed payment (x402 exact): a deployed smart account's own ERC-1271 signature is checked with the account on chain before anything moves, then settled with the USDG transfer that takes the signature as bytes. Wallet signatures work as before.
+- Deposits: a signed payment pasted as a deposit now gets a plain answer: signed payments pay for runs and are not counted as deposits, so use a plain transfer or your account's deposit address. The smart accounts docs now give the same 0.1 USDG minimum as the rest of the docs.
+- Contract check: with a session or API key the daily count is per account (50 a day by default) instead of per connection, and partners can have a higher limit. Without sign-in it stays 10 a day per connection.
+- Operators: an owner tool credits once, by hand, a signed payment that was meant as a deposit, and holds that transfer so it can never be credited twice.
+
+## [0.22.1] - 2026-12-16
+
+### What changed since 0.22.0
+
+- Withdrawals: a payout can also be recorded when the USDG was sent from a separate payout wallet set by the operator, not only from the pay-to wallet. Nothing changes for users.
+
 ## [0.22.0] - 2026-12-16
 
 ### What changed since 0.21.0

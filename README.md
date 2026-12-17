@@ -77,7 +77,7 @@ claude mcp add --transport http tensorgrid https://mcp.tensorgrid.run/mcp
 
 Clients that start a local server can run it from npm, no checkout needed: `npx -y tensorgrid-mcp` ([npm](https://www.npmjs.com/package/tensorgrid-mcp)), with `{ "command": "npx", "args": ["-y", "tensorgrid-mcp"] }` in the client config. Also published as `tensorgrid` and `@tensorgrid/mcp`. More: see [`mcp/`](https://github.com/runtensorgrid/tensorgrid/blob/main/mcp/) and [`examples/mcp-config/`](https://github.com/runtensorgrid/tensorgrid/blob/main/examples/mcp-config/). VS Code and more are in the [MCP guide](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/mcp.md).
 
-The MCP server has 44 tools, such as GPU prices, live GPU offers, CPU machines, bookings, the model catalog, quotes, spend checks, payments, prepaid credits, quantum random draws and auto-route. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
+The MCP server has 55 tools, such as GPU prices, live GPU offers, CPU machines, bookings, the model catalog, quotes, spend checks, payments, prepaid credits, quantum random draws and auto-route. It never holds or asks for a private key: your wallet signs x402 payments, and an optional API key pays from your credits.
 
 It is listed in the official MCP Registry as `run.tensorgrid/mcp`. A skill file for agents is in [`skills/tensorgrid/SKILL.md`](skills/tensorgrid/SKILL.md), and the same text is served at [`api.tensorgrid.run/skill.md`](https://api.tensorgrid.run/skill.md).
 
@@ -139,7 +139,7 @@ Strike is paid from credits only, takes one GPU per order and fills offers under
 | Model catalog, price previews and quotes | Operational |
 | Spend cap checked before any payment | Operational |
 | x402 payment requirements and EIP-3009 signature check | Operational |
-| Hosted MCP server, 44 tools | Operational |
+| Hosted MCP server, 55 tools | Operational |
 | Quantum random draws (pick, shuffle, dice, coin) with a public verify page | Operational |
 | Auto-route: compare targets for a job by exact price and limits | Operational |
 | Paid AI runs (images, video, speech, text), paid with `exact` or prepaid credits | Operational |
@@ -160,8 +160,10 @@ Strike is paid from credits only, takes one GPU per order and fills offers under
 | Pay with $TGRD, 10% off compute: buy credits with TGRD (transfer or Permit2 signature), or pay one x402 job with TGRD (the second `exact` entry of the 402, after USDG) | Operational |
 | Amount returned to credits when a paid run fails, or when a paid GPU never becomes ready | Operational |
 | Plain USDG transfer hash as payment for a run (`transfer_proof_not_accepted`) | Not accepted (use `exact` or credits; a transfer adds credits) |
-| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.22.0, 44 tools (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
+| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.23.0, 55 tools (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
 | Strike: a standing GPU order paid from credits, filled at the live lowest offer at or under your max (see [docs/STRIKE.md](docs/STRIKE.md)) | Operational |
+| Hourbox: prepaid GPU time as a token on Robinhood Chain (Hourbox, HBOX, `0x05bbb815c11eef631aa27bd11ecebffa36f363cf`), bought with credits or x402 and redeemed for a GPU or credits (see [docs/HOURBOX.md](docs/HOURBOX.md)) | Operational |
+| Pay with Raeto Settle: pay a Raeto Settle invoice from Stock Tokens or WETH, then claim it once for credits (`POST /api/v1/payments/raeto-settle/claim`, MCP `claim_raeto_settle`) | Operational |
 | Optional Sigil pinned memory pointer (`sigil_memory`) saved on the receipt and part of its hash, with lookup of your own receipts by pointer | Operational |
 | Optional market data jobs, opt-in only: `strategy-backtest` (0.03 USDG) and `market-scan` (0.02 USDG), computed by an outside market data provider | Operational |
 | Open models (fewer filters), opt-in only, never a default; harmful requests refused before payment | Operational |

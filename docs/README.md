@@ -11,6 +11,7 @@ The same guides are published at [docs.tensorgrid.run](https://docs.tensorgrid.r
 | Know what each model costs and how billing units work | [Models and pricing](models-and-pricing.md) |
 | Copy a ready client | [Examples](../examples/README.md) |
 | Place a standing GPU order that fills at your price | [Strike](STRIKE.md) |
+| Buy prepaid GPU time as a token and redeem it later | [Hourbox](HOURBOX.md) |
 | Get a quick answer | [FAQ](faq.md) |
 
 ## Conventions used in these docs

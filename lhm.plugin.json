@@ -975,7 +975,7 @@
                 "type": "string"
               },
               "signature": {
-                "description": "exact: 65-byte EIP-712 signature 0x...",
+                "description": "exact: EIP-712 signature 0x... (65 bytes from a wallet, or a smart account's own ERC-1271 signature as hex bytes)",
                 "type": "string"
               },
               "authorization": {
@@ -1348,6 +1348,40 @@
         "readOnlyHint": false,
         "openWorldHint": true,
         "destructiveHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "claim_raeto_settle",
+      "title": "Claim credits for a Raeto Settle payment",
+      "description": "Add TensorGrid credits for a Raeto Settle invoice that was paid on Robinhood Chain (chain 4663): the user's wallet paid the invoice from its Stock Tokens or WETH, Raeto Settle swapped it to USDG and the USDG landed at TensorGrid's pay_to. Send invoice_id (inv_...) and tx_hash (the swap tx). TensorGrid checks the invoice with Raeto (paid, pay_to is ours, paid in USDG) and the tx on chain (sent by this key's account wallet, USDG to pay_to, 40 confirmations, at most 7 days old, not a signed x402 payment), then credits exactly the invoice amount to the account once. Each invoice and each tx counts once: a repeat answers already: true and adds nothing. Answers 201 credited with amount_usdc and entry_id, or a clear error such as invoice_not_paid, not_your_tx, not_enough_confirmations (try again in a minute), tx_already_used or invoice_already_used. Moves no money by itself; the credits then pay for AI runs, GPU and CPU rentals, bookings and QPU jobs. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "pattern": "^inv_[A-Za-z0-9_-]{6,80}$",
+            "description": "the paid Raeto Settle invoice id, inv_..."
+          },
+          "tx_hash": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{64}$",
+            "description": "the Robinhood Chain tx that paid the invoice (the swap tx sent by your wallet)"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "tx_hash"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
       },
       "execution": {
         "taskSupport": "forbidden"
@@ -2325,6 +2359,211 @@
         "openWorldHint": true,
         "destructiveHint": false,
         "idempotentHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "quote_hourbox",
+      "title": "Quote an Hourbox",
+      "description": "Locks the live lowest rate for a GPU type (TensorGrid's rate across the clouds it compares) for a number of minutes and gives the price of an Hourbox. The token is prepaid GPU time, not an investment: no yield, and its value never goes up. The quote is valid for a few minutes.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "gpu": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 31,
+            "description": "GPU name from the live list, for example RTX A4000"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 240,
+            "description": "GPU minutes the token covers, inside the rental range"
+          }
+        },
+        "required": [
+          "gpu",
+          "minutes"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "buy_hourbox",
+      "title": "Buy an Hourbox",
+      "description": "Buys the quoted token and mints it to the wallet 'to' on Robinhood Chain. Pay from credits (API key, no payer) or with x402: call with payer and no payment to get HTTP 402 and typed_data (EIP-3009 TransferWithAuthorization), have the payer wallet sign it, then call again with payment { authorization, signature }. Returns the token with its mint tx (the on-chain buy receipt). Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). (credits only)",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "quote_id": {
+            "type": "string"
+          },
+          "to": {
+            "description": "wallet that receives the token; default the payer or the API key's wallet",
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "payer": {
+            "description": "x402 only: the wallet that pays",
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "authorization": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "signature": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "authorization",
+              "signature"
+            ]
+          }
+        },
+        "required": [
+          "quote_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "get_hourbox",
+      "title": "Get an Hourbox",
+      "description": "One Hourbox: GPU type, minutes, locked rate, value, redeem-by date, who holds it on chain, status (active, active_expired, redeemed), mint and redeem transactions, and the buy receipt.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "token_id": {
+            "type": "string",
+            "pattern": "^[0-9]{1,12}$"
+          }
+        },
+        "required": [
+          "token_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "list_hourboxes",
+      "title": "List Hourboxes in a wallet",
+      "description": "Hourboxes a wallet holds right now (read on chain).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "wallet": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          }
+        },
+        "required": [
+          "wallet"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "start_hourbox_redeem",
+      "title": "Start redeeming an Hourbox",
+      "description": "Checks everything before anything is used (the token is unused, the redeem-by date for a GPU, a live offer at or under the locked rate, no GPU already running) and returns typed_data for the wallet that holds the token to sign (EIP-712 Redeem). mode gpu starts a GPU at the live rate (never above the locked rate; the unused balance is returned to credits); mode credits moves the token's value to credits. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "token_id": {
+            "type": "string",
+            "pattern": "^[0-9]{1,12}$"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "gpu",
+              "credits"
+            ]
+          },
+          "ssh_public_key": {
+            "description": "needed for mode gpu",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "redeem_hourbox",
+      "title": "Redeem an Hourbox",
+      "description": "Sends the holder's signature from start_hourbox_redeem. Only the wallet that holds the token now can redeem it, and only once. The token is used up on chain (the redeem tx is the receipt) and, for mode gpu, a GPU order at the locked rate starts at once. Follow the GPU with get_gpu_bid and get_gpu_rental. Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "ticket_id": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{130}$"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "signature"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": true
       },
       "execution": {
         "taskSupport": "forbidden"
@@ -3453,7 +3692,194 @@
       "execution": {
         "taskSupport": "forbidden"
       }
+    },
+    {
+      "name": "list_qpu_devices",
+      "title": "Compare QPUs",
+      "description": "Quantum devices TensorGrid runs on or knows of: our simulator (quantum simulation), IBM Quantum Heron devices (billed per second) and Amazon Braket devices (per task plus per shot, for comparison only, not offered by TensorGrid). Each has qubits where checked (null if not), whether TensorGrid offers it, whether it is available on this host, sources, and an example 1,024-shot estimate. Read only: no provider call, nothing charged. Never describe the simulator as a real QPU.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "quote_qpu_job",
+      "title": "Quote a QPU job",
+      "description": "Estimate one quantum job on one device before running anything: seconds of QPU time (IBM quick formula 2 + 0.00035 x circuits x shots), and our price where TensorGrid runs it (simulator: flat per job; IBM hardware: 1.76 USDG per second of QPU time, the quote is the most you pay), inside our limits: 8 qubits, 64 gates, 1,024 shots, 1 circuit. Estimates only. Read only: nothing is submitted or charged.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "description": "device id from list_qpu_devices, e.g. ibm_fez, tensorgrid-simulator, rigetti-cepheus"
+          },
+          "shots": {
+            "description": "default 1,024",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "circuits": {
+            "description": "default 1",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "qubits": {
+            "description": "qubits the circuit uses, default 2",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "gates": {
+            "description": "optional gate count, checked against our 64-gate limit",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "device"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "run_hybrid_job",
+      "title": "Run a hybrid GPU plus quantum job",
+      "description": "One job, one payment, one receipt: a quantum step makes 32 random bits, then a FLUX.1 [schnell] image is made on GPU servers with those bits as its seed. quantum 'simulation' (default, model qgrid-hybrid-image) runs the quantum step on our simulator and is labelled quantum simulation, never a real QPU. quantum 'hardware' (qgrid-hybrid-image-hw) uses IBM Quantum and is off unless the host switches it on (503 hybrid_hardware_off). The job, the output and the receipt say which one ran (hybrid.quantum). Pays like pay_and_run (x402: call without payment for the price, sign, call again) or with credits (pay_with credits and an API key). Show the price and get the user's OK first.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "what the image should show"
+          },
+          "size": {
+            "description": "square_hd (default), square, portrait_4_3, portrait_16_9, landscape_4_3, landscape_16_9",
+            "type": "string"
+          },
+          "quantum": {
+            "default": "simulation",
+            "type": "string",
+            "enum": [
+              "simulation",
+              "hardware"
+            ]
+          },
+          "pay_with": {
+            "description": "credits needs an API key on the MCP connection",
+            "type": "string",
+            "enum": [
+              "x402",
+              "credits"
+            ]
+          },
+          "payer": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "quote_id": {
+            "type": "string"
+          },
+          "quote_token": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "payment": {
+            "type": "object",
+            "properties": {
+              "scheme": {
+                "type": "string",
+                "enum": [
+                  "exact",
+                  "usdg-transfer"
+                ]
+              },
+              "tx_hash": {
+                "type": "string"
+              },
+              "signature": {
+                "type": "string"
+              },
+              "authorization": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "verify_receipt",
+      "title": "Verify a receipt (with the post-quantum signature)",
+      "description": "Public check of any receipt by its hash (leaf): leaf recomputed, the Robinhood Chain anchor read from the chain, and the ML-DSA-65 (FIPS 204) post-quantum signature checked (pq_check: valid, invalid, or not_signed for receipts made before 0.20.0, which still verify by hash and anchor). With signature (and optional public_key) it checks that signature over the leaf instead. Shows no wallet and no job id. Free.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "leaf": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{64}$",
+            "description": "receipt hash"
+          },
+          "signature": {
+            "description": "base64 ML-DSA-65 signature to check (pq_signature.signature)",
+            "type": "string"
+          },
+          "public_key": {
+            "description": "base64 ML-DSA-65 public key; default this host's key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "leaf"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
     }
   ],
-  "version": "0.22.0"
+  "version": "0.23.0"
 }

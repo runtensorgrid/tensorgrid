@@ -658,6 +658,32 @@ Full guide: [STRIKE.md](STRIKE.md). A sent but invalid SSH key answers `400 bad_
 
 Billing is per second from the moment the machine is ready (`active_at`), so boot time is free: `ceil(rate_per_hour × seconds / 3600)`, never more than the hold. The held minutes and the inactivity window also start at ready; until then `stops_at` and `ends_at` are empty and `start_deadline` shows when an unready machine is given up. A rental that never became ready returns its full amount to credits (credit rentals: the hold is released; x402 rentals: the payment goes into the paying wallet's account credits as cash credit). One active rental per account (`409 rental_limit_reached`). The rental's SSH key is removed from the cloud account when it ends. A rental stops when its held time is used up (`credits_used_up` or `time_limit_reached`), when no keep-alive arrives within `idle_stop_minutes` (`inactive`), or by the operator's kill switch. If the machine never becomes ready within `TENSORGRID_LAUNCH_START_TIMEOUT_MIN` (25), it is deleted and the whole hold is released (`start_timeout`). While GPU launch is not Operational, `POST` answers `503 gpu_launch_unavailable` before anything is held.
 
+### `POST /api/v1/payments/raeto-settle/claim` (session or API key with the run scope)
+
+Credits for a Raeto Settle invoice paid from Stock Tokens. Also served at `/v1/payments/raeto-settle/claim`. Off unless `TENSORGRID_RAETO_SETTLE=1`.
+
+Body: `{ "invoiceId": "inv_...", "txHash": "0x...", "jobSpec": {} }` (`jobSpec` optional). The credited account is always the signed-in wallet; a body field never picks it.
+
+What is checked: the invoice (public Raeto lookup) is paid, pays to `pay_to` and receives USDG; if it names its swap tx, that tx must be `txHash`. The tx was sent by the signed-in wallet, succeeded on chain 4663 with the usual confirmations, is at most 7 days old, has no signed payment (EIP-3009) in it, and sends at least the invoice amount of USDG to `pay_to`. If the invoice names no tx, the tx must also be a swap that pays exactly the invoice amount from a pool, inside the invoice's time window. The invoice and the tx can each be used once, and the tx lock is the same one deposits and signed payments use.
+
+Answers: `201` credited (exactly the invoice amount), `200` already credited (nothing added). Errors: `invoice_not_found`, `invoice_not_paid`, `invoice_pay_to_mismatch`, `invoice_not_usdg`, `invoice_tx_mismatch`, `invoice_payer_mismatch`, `invoice_amount_invalid`, `not_your_tx`, `not_a_settle_swap`, `amount_not_exact`, `unknown_swap_pool`, `tx_outside_invoice_window`, `tx_not_found`, `tx_failed`, `tx_too_old`, `not_enough_confirmations`, `no_usdg_to_pay_to`, `underpaid`, `signed_payment_not_settle`, `invoice_already_used`, `tx_already_used`, `tx_busy`, `raeto_unavailable`, `raeto_settle_paused`. With `jobSpec`, a job that fails to start leaves the credits on the account (`job_error` in the answer).
+
+### Hourbox: prepaid GPU time as a token
+
+Full guide: [HOURBOX.md](HOURBOX.md). Token: Hourbox (HBOX), ERC-721 on Robinhood Chain, contract `0x05bbb815c11eef631aa27bd11ecebffa36f363cf`.
+
+| Route | Description |
+|---|---|
+| `GET /api/v1/hourbox` | Public: on or paused, the token contract, the minutes range, the redeem-by days and the rules |
+| `POST /api/v1/hourbox/quote` | `gpu`, `minutes`. Locks the live lowest rate for that GPU type; returns the price (rate times minutes) and a `quote_id` valid for a few minutes |
+| `POST /api/v1/hourbox/buy` | `quote_id`, optional `to`. From credits (session or API key) or with x402 (`payer`, then the signed payment). The token is minted to `to` |
+| `GET /api/v1/hourbox/tokens/{token_id}` | One token: GPU type, minutes, locked rate, value, redeem-by date, holder on chain, status, mint and redeem transactions |
+| `GET /api/v1/hourbox/wallet/{address}` | Tokens a wallet holds right now (read on chain) |
+| `GET /api/v1/hourbox/receipts/{hash}` | Check a buy receipt hash against the mint transaction |
+| `GET /api/v1/account/hourbox` | Tokens this account bought or redeemed |
+| `POST /api/v1/account/hourbox/redeem/start` | `token_id`, `mode` (`gpu` or `credits`), `ssh_public_key` for gpu. Every check first, then `typed_data` for the holding wallet to sign |
+| `POST /api/v1/account/hourbox/redeem` | `ticket_id`, `signature`. Only the wallet that holds the token now, once. Errors: `403 not_holder`, `409 already_redeemed`, `409 no_offer_at_locked_price`, `410 token_expired` |
+
 ## Invites and gift links
 
 Invite links and gift links are available to every signed-in wallet. The only invite a wallet cannot use is its own. Invite rewards and claimed gifts are bonus credits: they can be spent on runs and GPUs and cannot be withdrawn. Rules and today's budget: `GET /api/v1/referrals/rules`.

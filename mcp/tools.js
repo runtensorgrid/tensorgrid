@@ -138,7 +138,7 @@ const inputsFor = (partnerJobs) => (partnerJobs ? { ...INPUTS, ...PARTNER_INPUTS
 const pickInputs = (a, inputs = INPUTS) => Object.fromEntries(Object.keys(inputs).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
 const sigilField = (a) => (a.sigil_memory !== undefined ? { sigil_memory: a.sigil_memory } : {});
 
-export const TOOL_NAMES = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "check_token_holder", "contract_check", "deep_contract_scan_offer", "get_credit_balance", "run_with_credits", "list_my_jobs", "get_locked_result", "set_result_key", "rent_gpu_with_credits", "get_gpu_rental", "keepalive_gpu_rental", "stop_gpu_rental", "list_cpu_offers", "rent_cpu_with_credits", "create_booking", "list_bookings", "cancel_booking", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job", "place_gpu_bid", "get_gpu_bid", "list_gpu_bids", "cancel_gpu_bid", "quote_tgrd_topup", "submit_tgrd_topup"];
+export const TOOL_NAMES = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "check_token_holder", "contract_check", "deep_contract_scan_offer", "get_credit_balance", "run_with_credits", "list_my_jobs", "get_locked_result", "set_result_key", "rent_gpu_with_credits", "get_gpu_rental", "keepalive_gpu_rental", "stop_gpu_rental", "list_cpu_offers", "rent_cpu_with_credits", "create_booking", "list_bookings", "cancel_booking", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job", "place_gpu_bid", "get_gpu_bid", "list_gpu_bids", "cancel_gpu_bid", "quote_hourbox", "buy_hourbox", "get_hourbox", "list_hourboxes", "start_hourbox_redeem", "redeem_hourbox", "quote_tgrd_topup", "submit_tgrd_topup", "list_qpu_devices", "quote_qpu_job", "run_hybrid_job", "verify_receipt", "claim_raeto_settle"];
 export const RESOURCE_URIS = ["tensorgrid://status", "tensorgrid://models", "tensorgrid://openapi", "tensorgrid://x402"];
 export const PROMPT_NAMES = ["generate_image_paid", "compare_gpu_prices"];
 
@@ -193,7 +193,7 @@ export function registerTools(server, api, { partnerJobs = false } = {}) {
       payment: z.object({
         scheme: z.enum(["exact", "usdg-transfer"]).optional().describe("exact (default): the signed EIP-3009 authorization. usdg-transfer only on self-hosted test servers that list it in accepts"),
         tx_hash: z.string().optional().describe("usdg-transfer: only on self-hosted test servers that list it in accepts; the hosted service refuses it"),
-        signature: z.string().optional().describe("exact: 65-byte EIP-712 signature 0x..."),
+        signature: z.string().optional().describe("exact: EIP-712 signature 0x... (65 bytes from a wallet, or a smart account's own ERC-1271 signature as hex bytes)"),
         authorization: AUTH.optional().describe("exact: the typed_data.message you signed"),
         permit2612: PERMIT2612.optional().describe("Permit2 networks only: the EIP-2612 permit message you signed"),
         permit2612_signature: z.string().optional().describe("exact: signature of permit2612"),
@@ -244,6 +244,7 @@ export function registerTools(server, api, { partnerJobs = false } = {}) {
   registerExtras(server, api);
   registerCreditTools(server, api, IN, partnerJobs);
   registerBidTools(server, api);
+  registerGpuHoursTools(server, api);
 
   server.registerTool("verify_payment", {
     title: "Verify a signed payment", annotations: ro,
@@ -266,6 +267,7 @@ export function registerTools(server, api, { partnerJobs = false } = {}) {
   registerQuantumTools(server, api);
   registerDrawTools(server, api);
   registerRouteTools(server, api);
+  registerQpuTools(server, api);
 }
 
 // x402 two-step pay and run (shared by pay_and_run and run_quantum_circuit).
@@ -532,6 +534,12 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
     inputSchema: { quote_id: z.string(), quote_token: z.string().optional(), tx_hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional(), authorization: AUTH.optional(), signature: z.string().optional() },
   }, async (a) => cout(await api("POST", "/api/v1/tgrd/topups", { body: a })));
 
+  server.registerTool("claim_raeto_settle", {
+    title: "Claim credits for a Raeto Settle payment", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: true },
+    description: "Add TensorGrid credits for a Raeto Settle invoice that was paid on Robinhood Chain (chain 4663): the user's wallet paid the invoice from its Stock Tokens or WETH, Raeto Settle swapped it to USDG and the USDG landed at TensorGrid's pay_to. Send invoice_id (inv_...) and tx_hash (the swap tx). TensorGrid checks the invoice with Raeto (paid, pay_to is ours, paid in USDG) and the tx on chain (sent by this key's account wallet, USDG to pay_to, 40 confirmations, at most 7 days old, not a signed x402 payment), then credits exactly the invoice amount to the account once. Each invoice and each tx counts once: a repeat answers already: true and adds nothing. Answers 201 credited with amount_usdc and entry_id, or a clear error such as invoice_not_paid, not_your_tx, not_enough_confirmations (try again in a minute), tx_already_used or invoice_already_used. Moves no money by itself; the credits then pay for AI runs, GPU and CPU rentals, bookings and QPU jobs." + keyNote,
+    inputSchema: { invoice_id: z.string().regex(/^inv_[A-Za-z0-9_-]{6,80}$/, "inv_... invoice id").describe("the paid Raeto Settle invoice id, inv_..."), tx_hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/, "0x tx hash").describe("the Robinhood Chain tx that paid the invoice (the swap tx sent by your wallet)") },
+  }, async (a) => cout(await api("POST", "/api/v1/payments/raeto-settle/claim", { body: { invoiceId: a.invoice_id, txHash: a.tx_hash } })));
+
   server.registerTool("get_credit_balance", {
     title: "Credit balance", annotations: ro,
     description: "Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals, open holds and the token holder status and cashback tier of the wallet (compute cashback in credits)." + keyNote,
@@ -727,4 +735,104 @@ function registerBidTools(server, api) {
     description: "Cancel an open Strike and release its whole hold back to the balance. Charges nothing. Safe to repeat. Refused with already_filled once a rental has started (stop it with stop_gpu_rental), or fill_in_progress while a GPU is starting." + keyNote,
     inputSchema: { bid_id: z.string() },
   }, async (a) => out(await api("DELETE", `/api/v1/account/gpu/bids/${encodeURIComponent(a.bid_id)}`)));
+}
+
+// GPU Hours: prepaid GPU time as a token on Robinhood Chain. Buy with credits (API key) or x402 (the payer wallet signs),
+// hold or send it like any ERC-721 token, then redeem: the holding wallet signs typed_data, TensorGrid sends it.
+function registerGpuHoursTools(server, api) {
+  const ro = { readOnlyHint: true, openWorldHint: true };
+  const keyNote = " Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server).";
+  const tokenId = z.string().regex(/^[0-9]{1,12}$/, "token id");
+  server.registerTool("quote_hourbox", {
+    title: "Quote an Hourbox", annotations: ro,
+    description: "Locks the live lowest rate for a GPU type (TensorGrid's rate across the clouds it compares) for a number of minutes and gives the price of an Hourbox. The token is prepaid GPU time, not an investment: no yield, and its value never goes up. The quote is valid for a few minutes.",
+    inputSchema: { gpu: z.string().min(2).max(31).describe("GPU name from the live list, for example RTX A4000"), minutes: z.number().int().min(1).max(240).describe("GPU minutes the token covers, inside the rental range") },
+  }, async (a) => out(await api("POST", "/api/v1/hourbox/quote", { body: { gpu: a.gpu, minutes: a.minutes } })));
+  server.registerTool("buy_hourbox", {
+    title: "Buy an Hourbox", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    description: "Buys the quoted token and mints it to the wallet 'to' on Robinhood Chain. Pay from credits (API key, no payer) or with x402: call with payer and no payment to get HTTP 402 and typed_data (EIP-3009 TransferWithAuthorization), have the payer wallet sign it, then call again with payment { authorization, signature }. Returns the token with its mint tx (the on-chain buy receipt)." + keyNote + " (credits only)",
+    inputSchema: { quote_id: z.string(), to: addr.optional().describe("wallet that receives the token; default the payer or the API key's wallet"), payer: addr.optional().describe("x402 only: the wallet that pays"),
+      payment: z.object({ authorization: AUTH, signature: z.string() }).optional() },
+  }, async (a) => {
+    if (!a.payer && !a.payment) return out(await api("POST", "/api/v1/hourbox/buy", { body: { quote_id: a.quote_id, to: a.to } }));
+    if (!a.payment) {
+      const r = await api("POST", "/api/v1/hourbox/buy", { body: { quote_id: a.quote_id, to: a.to, payer: a.payer } });
+      if (r.status === 402 && isChallenge(r.body)) return out({ status: 402, body: { ...r.body, next_step: "Sign accepts[0].extra.typed_data with the payer wallet (eth_signTypedData_v4), then call buy_hourbox again with quote_id, payer, to and payment { authorization (typed_data.message), signature }." } });
+      return out(r);
+    }
+    const hdr = await exactHeader(api, a.payment, a);
+    return out(await api("POST", "/api/v1/hourbox/buy", { body: { quote_id: a.quote_id, to: a.to, payer: a.payer }, headers: { "x-payment": hdr } }), { paid: true });
+  });
+  server.registerTool("get_hourbox", {
+    title: "Get an Hourbox", annotations: ro,
+    description: "One Hourbox: GPU type, minutes, locked rate, value, redeem-by date, who holds it on chain, status (active, active_expired, redeemed), mint and redeem transactions, and the buy receipt.",
+    inputSchema: { token_id: tokenId },
+  }, async (a) => out(await api("GET", "/api/v1/hourbox/tokens/" + a.token_id)));
+  server.registerTool("list_hourboxes", {
+    title: "List Hourboxes in a wallet", annotations: ro,
+    description: "Hourboxes a wallet holds right now (read on chain).",
+    inputSchema: { wallet: addr },
+  }, async (a) => out(await api("GET", "/api/v1/hourbox/wallet/" + a.wallet)));
+  server.registerTool("start_hourbox_redeem", {
+    title: "Start redeeming an Hourbox", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    description: "Checks everything before anything is used (the token is unused, the redeem-by date for a GPU, a live offer at or under the locked rate, no GPU already running) and returns typed_data for the wallet that holds the token to sign (EIP-712 Redeem). mode gpu starts a GPU at the live rate (never above the locked rate; the unused balance is returned to credits); mode credits moves the token's value to credits." + keyNote,
+    inputSchema: { token_id: tokenId, mode: z.enum(["gpu", "credits"]).optional(), ssh_public_key: z.string().optional().describe("needed for mode gpu") },
+  }, async (a) => out(await api("POST", "/api/v1/account/hourbox/redeem/start", { body: { token_id: a.token_id, mode: a.mode, ssh_public_key: a.ssh_public_key } })));
+  server.registerTool("redeem_hourbox", {
+    title: "Redeem an Hourbox", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    description: "Sends the holder's signature from start_hourbox_redeem. Only the wallet that holds the token now can redeem it, and only once. The token is used up on chain (the redeem tx is the receipt) and, for mode gpu, a GPU order at the locked rate starts at once. Follow the GPU with get_gpu_bid and get_gpu_rental." + keyNote,
+    inputSchema: { ticket_id: z.string(), signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/) },
+  }, async (a) => out(await api("POST", "/api/v1/account/hourbox/redeem", { body: { ticket_id: a.ticket_id, signature: a.signature } })));
+}
+
+// 0.20.0: QPU compare and quote (read only), the hybrid GPU plus quantum job, and receipt checks with the
+// ML-DSA-65 post-quantum signature.
+function registerQpuTools(server, api) {
+  const ro = { readOnlyHint: true, openWorldHint: true };
+  server.registerTool("list_qpu_devices", {
+    title: "Compare QPUs", annotations: ro,
+    description: "Quantum devices TensorGrid runs on or knows of: our simulator (quantum simulation), IBM Quantum Heron devices (billed per second) and Amazon Braket devices (per task plus per shot, for comparison only, not offered by TensorGrid). Each has qubits where checked (null if not), whether TensorGrid offers it, whether it is available on this host, sources, and an example 1,024-shot estimate. Read only: no provider call, nothing charged. Never describe the simulator as a real QPU.",
+    inputSchema: {},
+  }, async () => out(await api("GET", "/api/v1/qpu/devices")));
+
+  server.registerTool("quote_qpu_job", {
+    title: "Quote a QPU job", annotations: ro,
+    description: "Estimate one quantum job on one device before running anything: seconds of QPU time (IBM quick formula 2 + 0.00035 x circuits x shots), and our price where TensorGrid runs it (simulator: flat per job; IBM hardware: 1.76 USDG per second of QPU time, the quote is the most you pay), inside our limits: 8 qubits, 64 gates, 1,024 shots, 1 circuit. Estimates only. Read only: nothing is submitted or charged.",
+    inputSchema: {
+      device: z.string().describe("device id from list_qpu_devices, e.g. ibm_fez, tensorgrid-simulator, rigetti-cepheus"),
+      shots: z.number().int().min(1).max(100000).optional().describe("default 1,024"),
+      circuits: z.number().int().min(1).max(100).optional().describe("default 1"),
+      qubits: z.number().int().min(1).optional().describe("qubits the circuit uses, default 2"),
+      gates: z.number().int().min(0).optional().describe("optional gate count, checked against our 64-gate limit"),
+    },
+  }, async (a) => out(await api("POST", "/api/v1/qpu/quote", { body: a })));
+
+  server.registerTool("run_hybrid_job", {
+    title: "Run a hybrid GPU plus quantum job", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    description: "One job, one payment, one receipt: a quantum step makes 32 random bits, then a FLUX.1 [schnell] image is made on GPU servers with those bits as its seed. quantum 'simulation' (default, model qgrid-hybrid-image) runs the quantum step on our simulator and is labelled quantum simulation, never a real QPU. quantum 'hardware' (qgrid-hybrid-image-hw) uses IBM Quantum and is off unless the host switches it on (503 hybrid_hardware_off). The job, the output and the receipt say which one ran (hybrid.quantum). Pays like pay_and_run (x402: call without payment for the price, sign, call again) or with credits (pay_with credits and an API key). Show the price and get the user's OK first.",
+    inputSchema: {
+      prompt: z.string().min(1).max(2000).describe("what the image should show"),
+      size: z.string().optional().describe("square_hd (default), square, portrait_4_3, portrait_16_9, landscape_4_3, landscape_16_9"),
+      quantum: z.enum(["simulation", "hardware"]).default("simulation"),
+      pay_with: z.enum(["x402", "credits"]).optional().describe("credits needs an API key on the MCP connection"),
+      payer: addr.optional(), quote_id: z.string().optional(), quote_token: z.string().optional(),
+      idempotency_key: z.string().max(255).optional(),
+      payment: z.object({ scheme: z.enum(["exact", "usdg-transfer"]).optional(), tx_hash: z.string().optional(), signature: z.string().optional(), authorization: AUTH.optional() }).optional(),
+    },
+  }, async (a) => {
+    const model = a.quantum === "hardware" ? "qgrid-hybrid-image-hw" : "qgrid-hybrid-image";
+    const inputs = { prompt: a.prompt, ...(a.size ? { size: a.size } : {}) };
+    if (a.pay_with === "credits") return out(await api("POST", "/api/v1/account/runs", { body: { model, ...inputs }, headers: a.idempotency_key ? { "idempotency-key": a.idempotency_key } : {} }));
+    return payAndRun(api, { model, payer: a.payer, quote_id: a.quote_id, quote_token: a.quote_token, idempotency_key: a.idempotency_key, payment: a.payment, ...inputs }, "run_hybrid_job");
+  });
+
+  server.registerTool("verify_receipt", {
+    title: "Verify a receipt (with the post-quantum signature)", annotations: ro,
+    description: "Public check of any receipt by its hash (leaf): leaf recomputed, the Robinhood Chain anchor read from the chain, and the ML-DSA-65 (FIPS 204) post-quantum signature checked (pq_check: valid, invalid, or not_signed for receipts made before 0.20.0, which still verify by hash and anchor). With signature (and optional public_key) it checks that signature over the leaf instead. Shows no wallet and no job id. Free.",
+    inputSchema: {
+      leaf: z.string().regex(/^0x[0-9a-fA-F]{64}$/).describe("receipt hash"),
+      signature: z.string().optional().describe("base64 ML-DSA-65 signature to check (pq_signature.signature)"),
+      public_key: z.string().optional().describe("base64 ML-DSA-65 public key; default this host's key"),
+    },
+  }, async (a) => out(a.signature ? await api("POST", "/api/v1/receipts/verify", { body: a }) : await api("GET", `/api/v1/receipts/verify/${encodeURIComponent(a.leaf)}`)));
 }
