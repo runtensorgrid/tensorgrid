@@ -2,6 +2,26 @@
 
 Changes to the TensorGrid API, the MCP server and the examples. The API version is shown by `GET /api/v1/status`.
 
+## [0.23.1] - 2026-12-18
+
+### What changed since 0.23.0
+
+### QPU pack live on the hosted service
+
+- QPU device comparison and quotes (`GET /api/v1/qpu/devices`, `POST /api/v1/qpu/quote`), hybrid jobs on quantum simulation and on IBM Quantum hardware (`GET /api/v1/hybrid`), and ML-DSA-65 post-quantum receipt signatures (`GET /api/v1/receipts/pq-key`) are live on the hosted service.
+
+### Retry-safe rentals and bookings over HTTP and MCP
+
+- The MCP tools `rent_gpu_with_credits`, `rent_cpu_with_credits` and `create_booking` take an optional `idempotency_key`. Without one, the tool makes a key and returns it, and the same call within 5 minutes reuses it. A retry with the same key returns the first rental or booking and never starts a second machine or takes a second hold.
+- Available on the hosted MCP server and in the npm packages `tensorgrid-mcp` and `@tensorgrid/mcp` 0.23.1.
+- OpenAPI lists the `Idempotency-Key` header on `POST /api/v1/account/gpu/rentals`, the same as on `POST /api/v1/account/cpu/rentals` and `POST /api/v1/account/bookings`. The HTTP API already honoured the header on all three.
+
+### Status checks recover by themselves
+
+- QPU hardware: after a failed time check the status stayed degraded until the server restarted. It now checks again on each status request and goes back to operational as soon as a check passes.
+- Market data jobs: after a failed provider check the status could stay at outage for up to 10 minutes, even when quotes already worked. A failed check now counts for at most 60 seconds, and a successful quote or provider check clears it.
+- Direct GPUs uses the same 60 second window for its status.
+
 ## [0.23.0] - 2026-12-17
 
 ### What changed since 0.22.4
