@@ -27,7 +27,7 @@ Changes to the TensorGrid API, the MCP server and the examples. The API version 
 - Hybrid job: one job, one payment, one receipt. A quantum step makes 32 random bits, then a FLUX.1 [schnell] image is made on GPU servers with those bits as its seed. `qgrid-hybrid-image` runs the quantum step on our simulator (quantum simulation) and `qgrid-hybrid-image-hw` uses IBM Quantum (off unless the host sets `TENSORGRID_HYBRID_HARDWARE=1`). `GET /api/v1/hybrid` describes both.
 - Post-quantum receipt signatures: receipts can carry an ML-DSA-65 (FIPS 204) signature. `POST /api/v1/receipts/verify` checks any receipt by its hash, the on-chain anchor and the post-quantum signature, and `GET /api/v1/receipts/pq-key` gives the public key.
 - 4 new MCP tools: list_qpu_devices, quote_qpu_job, run_hybrid_job, verify_receipt.
-- Built and switched off on the hosted service for now: `TENSORGRID_QPU_PACK=1` turns it on. While it is off, these routes answer 503 paused and nothing is charged.
+- Live on the hosted service: `TENSORGRID_QPU_PACK=1` is on, so QPU compare and quote, the hybrid job on quantum simulation and ML-DSA-65 post-quantum receipt signatures all work. The IBM Quantum hardware hybrid job (`qgrid-hybrid-image-hw`) is live on the hosted service too. On a self-hosted server the QPU pack is off by default: `TENSORGRID_QPU_PACK=1` turns it on, and while it is off these routes answer 503 paused and nothing is charged.
 
 ### Public stats
 
