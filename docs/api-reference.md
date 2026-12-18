@@ -637,7 +637,7 @@ Only public keys are stored. Pick one in the app when you rent a GPU; it is sent
 
 | Route | Description |
 |---|---|
-| `POST /api/v1/account/gpu/rentals` | `instance_type`, `cloud`, `region`, `ssh_public_key`, optional `max_minutes` and `idle_stop_minutes` (5 to 240). Needs credits for at least `TENSORGRID_CREDIT_GPU_MIN_MINUTES` (10). Holds up to `max_minutes` or what the balance covers, then launches. Optional `sigil_memory` (checked first, `400 bad_sigil_memory` even while rentals are not open) is saved on the rental record only |
+| `POST /api/v1/account/gpu/rentals` | `instance_type`, `cloud`, `region`, `ssh_public_key`, optional `max_minutes` and `idle_stop_minutes` (5 to 240). Needs credits for at least `TENSORGRID_CREDIT_GPU_MIN_MINUTES` (10). Holds up to `max_minutes` or what the balance covers, then launches. Optional `sigil_memory` (checked first, `400 bad_sigil_memory` even while rentals are not open) is saved on the rental record only. Send an `Idempotency-Key`: the same key with the same body returns the first rental and never starts a second GPU or takes a second hold |
 | `GET /api/v1/account/gpu/rentals` | Your rentals, newest first: credit rentals, and rentals this wallet paid over x402 (`billing: "x402"`, with `paid_usdc`, `payment_tx` and `refund`). Each rental shows `sigil_memory` when one was saved; optional `?sigil_memory=` keeps only those |
 | `GET /api/v1/account/gpu/rentals/{id}` | `state` (`creating`, `active`, `terminated`), `connect.ssh`, `connect.jupyter_tunnel`, `meter` (`seconds`, `accrued_usdc`, `hold_usdc`, and after the end `charged_usdc` and `released_usdc`), `stops_at` (empty until the GPU is ready), `sigil_memory` when one was saved |
 | `DELETE /api/v1/account/gpu/rentals/{id}` | Stop now and settle (also x402 rentals paid by this wallet) |
@@ -830,7 +830,7 @@ A client is one IPv4 address or one IPv6 /48, taken from the Cloudflare connecti
 
 ## Idempotency
 
-Send `Idempotency-Key: <1 to 255 of A-Z a-z 0-9 _ - : .>` on `POST /api/v1/jobs`, the paid retry of `POST /api/v1/x402/{model}`, `POST /api/v1/images/generations` with `X-PAYMENT` or `PAYMENT-SIGNATURE`, and the credit runs `POST /api/v1/account/runs` and `POST /api/v1/account/qgrid-trial`.
+Send `Idempotency-Key: <1 to 255 of A-Z a-z 0-9 _ - : .>` on `POST /api/v1/jobs`, the paid retry of `POST /api/v1/x402/{model}`, `POST /api/v1/images/generations` with `X-PAYMENT` or `PAYMENT-SIGNATURE`, the credit runs `POST /api/v1/account/runs` and `POST /api/v1/account/qgrid-trial`, and the credit rentals and bookings `POST /api/v1/account/gpu/rentals`, `POST /api/v1/account/cpu/rentals` and `POST /api/v1/account/bookings`.
 
 - Same key, same request: the stored answer comes back with `Idempotent-Replayed: true`. No second job is made.
 - Same key, different request: `422 idempotency_key_reused`.

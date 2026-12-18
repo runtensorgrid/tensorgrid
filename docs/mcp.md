@@ -110,13 +110,13 @@ To use a local image, upload it first with `POST /api/v1/uploads` (API key, mult
 | `list_my_jobs` | Jobs and receipts of the API key's account, newest first. Optional `sigil_memory` | none | API key |
 | `get_locked_result` | A locked result (Private mode or a key with its own result key) as ciphertext: wrapped data key, encrypted manifest, encrypted file links. Open it on your side with your X25519 private key; this tool never sees it | `job_id` | API key |
 | `set_result_key` | Give the API key its own X25519 public key (base64url); runs it starts are locked for it. Only the public key is sent; null clears it | `public_key` | API key |
-| `rent_gpu_with_credits` | Start a GPU from `list_gpu_offers`, billed per second from credits, with auto stop and the full amount returned to credits if it never starts | `instance_type`, `cloud`, `region`, `ssh_public_key` | credits (API key) |
+| `rent_gpu_with_credits` | Start a GPU from `list_gpu_offers`, billed per second from credits, with auto stop and the full amount returned to credits if it never starts | `instance_type`, `cloud`, `region`, `ssh_public_key`, optional `idempotency_key` | credits (API key) |
 | `get_gpu_rental` | State, SSH and Jupyter details and the live per-second meter of one rental | `job_id` | API key |
 | `keepalive_gpu_rental` | Reset the idle timer of a rental started with `idle_stop_minutes`. Spends nothing by itself; the rental keeps billing per second | `job_id` | API key |
 | `stop_gpu_rental` | Stop a rental now. The used seconds are charged and the rest goes back to the balance | `job_id` | API key |
 | `list_cpu_offers` | Live CPU machines (no GPU) with vCPUs, memory, storage and our rate per hour | none | none |
-| `rent_cpu_with_credits` | Rent a CPU machine paid per second from credits. Check and stop it with `get_gpu_rental` and `stop_gpu_rental` | `instance_type`, `cloud`, `region`, `ssh_public_key`, `max_minutes`, `idle_stop_minutes` | API key |
-| `create_booking` | Book a GPU or CPU machine for a later start, paid up front from credits. It starts on its own; the unused balance is returned to credits | `kind`, `instance_type`, `cloud`, `region`, `minutes`, `start_at` or `starts_in_minutes`, `ssh_public_key` | API key |
+| `rent_cpu_with_credits` | Rent a CPU machine paid per second from credits. Check and stop it with `get_gpu_rental` and `stop_gpu_rental` | `instance_type`, `cloud`, `region`, `ssh_public_key`, `max_minutes`, `idle_stop_minutes`, optional `idempotency_key` | API key |
+| `create_booking` | Book a GPU or CPU machine for a later start, paid up front from credits. It starts on its own; the unused balance is returned to credits | `kind`, `instance_type`, `cloud`, `region`, `minutes`, `start_at` or `starts_in_minutes`, `ssh_public_key`, optional `idempotency_key` | API key |
 | `list_bookings` | Your bookings with status, start time, rental, charged and returned | `status`, `limit` | API key |
 | `cancel_booking` | Cancel a booking before its start time. The whole amount is returned to credits | `booking_id` | API key |
 | `list_quantum_presets` | QGrid tools and presets, including IBM Quantum hardware prices, plus whether hardware is configured | none | none |
