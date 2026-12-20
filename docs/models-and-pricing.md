@@ -2,7 +2,7 @@
 
 TensorGrid sells AI outputs at a fixed price per unit, in USDG (1 USDG counts as 1 USD). Every displayed price, quote and charge is the same number. You always see the exact amount before you pay, and the amount you pay is the amount quoted.
 
-The catalog is served at `GET /api/v1/models`. Prices were checked on **27 Nov 2026** against each model's public price and the provider's pricing page.
+The catalog is defined in [`config/models.json`](../config/models.json) and served at `GET /api/v1/models`. Prices were checked on **27 Nov 2026** against each model's public price and the provider's pricing page.
 
 ## How billing works
 
@@ -64,7 +64,7 @@ Rules:
 - **Same as every model.** The quote shows the exact USDG price before you pay, the same spend cap and checks apply, every paid run gets the same anchored receipt, and a run that fails after payment goes back to your TensorGrid credits.
 - Each model's own license applies to what you make.
 
-## Optional market data jobs (0.19.11, live on the hosted API; off by default when self-hosting)
+## Optional market data jobs (0.19.11, off by default)
 
 Two optional jobs, `strategy-backtest` and `market-scan`, in the category `market-data` ("Market data (optional)"). They are computed by an outside market data provider over x402 in USDG on Robinhood Chain. You pay TensorGrid (x402 or credits); TensorGrid pays the provider from its own payer wallet after your payment is settled.
 
@@ -73,7 +73,7 @@ Two optional jobs, `strategy-backtest` and `market-scan`, in the category `marke
 | `strategy-backtest` | Replays momentum, mean reversion or your own rules on 1 to 3 markets over the last 1 to 30 days of hourly prices, compared with holding | `strategy`, `markets` (1 to 3), optional `days`, `capital`, `max_position_pct`, `stop_loss_pct`, `venue`, `compact`, `rules` | 0.03 USDG per backtest |
 | `market-scan` | Every market the provider tracks at the latest hourly close, with price, changes, z-score, RSI and trend | none | 0.02 USDG per scan |
 
-Rules: opt-in only. They run only when you name the model id. They are never a default and the router never picks them unless `job.models` lists the id. They are available only when the operator sets `TENSORGRID_PARTNER_JOBS=1`; while off they are not listed, answer `unknown_model` and no page, spec or MCP schema mentions them. They are not part of the default model list or its total: list them with `GET /api/v1/models?category=market-data`. `markets` is a comma separated string or a list; an unknown market is refused before payment with `400 bad_partner_input` and `field` `markets`. Nothing contacts the provider at startup or on page load. If the provider is unavailable before you pay, the answer is `503 partner_job_unavailable` and nothing is charged. If it fails after you paid, the amount is Unused balance returned to credits on your account. The receipt adds a `partner` block (`provider`, `job`, `provider_payment_tx`, `result_hash`) before the optional `sigil_memory`. Results are **Hypothetical, not financial advice**: every finished result carries `output.disclaimer` with that label, and the app shows it above the result.
+Rules: opt-in only. They run only when you name the model id. They are never a default and the router never picks them unless `job.models` lists the id. They are available only when the operator sets `TENSORGRID_PARTNER_JOBS=1`; while off they are not listed, answer `unknown_model` and no page, spec or MCP schema mentions them. They are not part of the default model list or its total: list them with `GET /api/v1/models?category=market-data`. `markets` is a comma separated string or a list; an unknown market is refused before payment with `400 bad_partner_input` and `field` `markets`. Nothing contacts the provider at startup or on page load. If the provider is unavailable before you pay, the answer is `503 partner_job_unavailable` and nothing is charged. If it fails after you paid, the amount is Unused balance returned to credits on your account. The receipt adds a `partner` block (`provider`, `job`, `provider_payment_tx`, `result_hash`) before the optional `sigil_memory`. Results are **Hypothetical, not financial advice**: every finished result carries `output.disclaimer` with that label, and the app shows it above the result. A job can take up to about a minute, because the provider runs it, settles, and then returns the result; TensorGrid waits up to 75 seconds for the provider. If the provider fails or times out after you paid, the amount is Unused balance returned to credits.
 
 ## Get a price
 
@@ -98,11 +98,15 @@ curl -s $B/api/v1/models/kling-2.5-turbo-pro-t2v | jq '.model.inputs[] | {name, 
 ## When a run fails
 
 - **Before payment** (input error, refusal, paid runs not open): nothing is charged.
-- **After payment, the model fails:** no receipt is written and the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). The API answers HTTP 500 with the job JSON, not 502. Use the credits for runs and GPUs, or ask to withdraw them to the same wallet. A GPU paid over x402 that never becomes ready is refunded the same way, in full, as cash credit (the same class as deposited USDG).
+- **After payment, the model fails:** no receipt is written and the amount goes back to TensorGrid credits on the paying wallet's account automatically (status `refunded_to_credits`). Use the credits for runs and GPUs, or ask to withdraw them to the same wallet.
 
 ## GPU prices are different
 
 GPU prices in `/api/v1/gpus` are **market data**, not TensorGrid prices: weekly hourly rates across providers from weekly market price data (CC BY 4.0). Renting a GPU through TensorGrid costs our hourly rate, shown before you rent, billed per second from the moment the machine is ready.
+
+## Adding or changing a model
+
+See [CONTRIBUTING.md#adding-a-model](../CONTRIBUTING.md#adding-a-model). Every price change needs a link to the provider's current price page in the pull request.
 
 ## Text models
 

@@ -14,7 +14,6 @@ TensorGrid exposes one versioned REST API under `/api/v1`. This page documents e
 - [Discovery](#discovery)
 - [Accounts and credits](#accounts-and-credits)
 - [Owner-only routes](#owner-only-routes)
-- [Uploads](#uploads)
 - [Errors](#errors)
 - [Rate limits](#rate-limits)
 - [Idempotency](#idempotency)
@@ -56,7 +55,7 @@ curl -s $B/api/v1/status
 {
   "ok": true,
   "service": "tensorgrid",
-  "version": "0.19.14",
+  "version": "0.9.3",
   "mode": "live",
   "components": {
     "gpu_prices":           { "status": "operational", "note": "Weekly GPU market price data (CC BY 4.0), served from cache." },
@@ -159,11 +158,9 @@ Live on-demand offers. When `gpu_launch` status is `operational`, signed-in acco
 curl -s "$B/api/v1/gpu/offers?limit=2"
 ```
 
-Each offer has `gpu`, `gpu_name` (display name), `num_gpus`, `vram_gb`, `generation`, `compute_class`, `spec_tflops_bf16`, `spec_approx`, `spec_source`, `cloud`, `regions`, `hourly_usd`, `boot_min`, `boot_max`, `our_usdc_per_hour` and `rentable`. The answer also has `summary`, the counts over all offers before any filter or page (see below). `rentable` is `false` when the offer is above the per-hour price cap for rentals (`gpu_launch.caps.max_usd_per_hour` in `GET /api/config`); renting it returns `403 over_price_cap` and nothing is charged. A few top GPU types are rented one GPU per rental: a multi-GPU offer of one of them has `rentable: false` and `not_rentable_reason: "one_gpu_per_rental"` (quote and rent answer `403 one_gpu_per_rental`). Offers carry `max_minutes_now`, the longest rental the cloud account behind the offer can cover right now; a quote longer than that answers `409 gpu_minutes_over_limit` with `max_minutes`, and an offer that cannot cover the minimum is `rentable: false` with `not_rentable_reason: "capacity"`. Secure Cloud region ids and instance types are neutral TensorGrid ids such as `eu-6350` and `b200-1x`.
+Each offer has `gpu`, `gpu_name` (display name), `num_gpus`, `vram_gb`, `generation`, `compute_class`, `spec_tflops_bf16`, `spec_approx`, `spec_source`, `cloud`, `regions`, `hourly_usd`, `boot_min`, `boot_max`, `our_usdc_per_hour` `rentable`, and for offers under the cap `max_minutes_now` (the longest rental the cloud behind it can cover right now). When `rentable` is `false`, `not_rentable_reason` says why: `over_cap`, `one_gpu_per_rental` (multi-GPU offers of a few top GPU types) or `capacity` (cannot be booked right now). The answer also has `summary`, the counts over all offers before any filter or page (see below). `rentable` is `false` when the offer is above the per-hour price cap for rentals (`gpu_launch.caps.max_usd_per_hour` in `GET /api/config`); renting it returns `403 over_price_cap` and nothing is charged.
 
 `vram_gb` is the VRAM per GPU as the cloud lists it. `generation` (for example Ampere, Ada, Hopper, Blackwell) and `compute_class` come from our GPU spec table: `compute_class` is `Entry` (under 100), `Mid` (100 to 249), `High` (250 to 699) or `Top` (700 and up), by `spec_tflops_bf16`, the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU without sparsity. When one GPU type mixes form factors with different figures (H100 SXM 989 and H100 PCIe 756, H200 SXM 989 and H200 NVL 835), the offer gets the figure of its form factor only when the catalog names say it. Otherwise it gets the lower figure, so the figure is never too high. Read it as "up to". A100 SXM and PCIe have the same figure (312), and A100 40GB and A100 80GB are separate GPU types. `spec_approx` is `true` when the figure is worked out from a vendor number (half of a with-sparsity figure, or FP8 sparse divided by 4). `spec_source` links the vendor page or datasheet. A GPU type that is not in the table has `generation: null`, `compute_class: "Not rated"` and `spec_tflops_bf16: null`. The answer's `compute_class_note` says: "Compute class groups GPUs by the vendor's peak dense BF16/FP16 tensor throughput per GPU. It is a spec rating, not a benchmark we ran. Real speed depends on your model, memory bandwidth, how many GPUs are linked, and the cloud."
-
-`gpu_specs` in the same answer is the spec sheet (`generation`, `compute_class`, `spec_vram_gb`, `spec_tflops_bf16`, `spec_approx`, `spec_source`) for every GPU type in our spec table, keyed by the raw GPU type, so a client can show a GPU that has no live offer right now (for example B200 and B300, which the clouds we read from currently list as unavailable). `rentable` is the server's own answer: it already applies the rental price cap, including a higher per-GPU cap for named GPU types when the operator sets one (`TENSORGRID_LAUNCH_GPU_CAP_OVERRIDES`), so a client should trust it instead of comparing the price with `gpu_launch.caps.max_usd_per_hour`. The live offers list is refreshed by the server about every 60 seconds.
 
 ### `GET /api/v1/gpu/summary`
 
@@ -210,7 +207,7 @@ curl -s $B/api/v1/models/flux-schnell/stats
 
 ### `GET /api/v1/stats/public`
 
-Aggregate counts only, with no wallets and no prompts. Two separate run numbers, never mixed: `paid_runs` is finished runs paid with USDG (a direct payment, or credits the user deposited; split into `paid_runs_direct` and `paid_runs_from_deposited_credits`), and `credit_funded_runs` is finished runs paid with bonus credits (granted by the platform, invite rewards, gifts, cashback), where no USDG moved. `tgrd_paid_runs` is finished runs paid with TGRD (a direct x402 TGRD payment or TGRD credits; `tgrd_paid_runs_direct` is the direct part) and is never in `paid_runs` or `credit_funded_runs`. A run that used any bonus credit counts as credit funded. `total_runs` is both together, and `unclassified_runs` is credit runs without a funding record (0 once every record is classified; never counted as paid). `receipts_anchored` covers every finished run, because each gets a receipt on chain; `receipts_anchored_paid` is the paid subset. Also `newest_anchor` (`tx_hash`, `explorer_url`, `at`), `per_day` (14 UTC days of `runs` (paid), `credit_runs` and `anchored`), `runs_by_model` (every finished run) and `paid_runs_by_model` (paid only), both for 7 and 30 days and all time. `most_run_visible` turns `true` only after `most_run_threshold` (200) paid runs; until then clients should not rank models by use. Cached for 60 seconds.
+Aggregate counts only, with no wallets and no prompts. Separate run numbers, never mixed: `paid_runs` is finished runs paid with USDG (a direct payment, or credits the user deposited), `credit_funded_runs` is finished runs paid with bonus credits (granted by the platform, invite rewards, gifts, cashback), where no USDG moved, and `tgrd_paid_runs` is finished runs paid with TGRD (a direct x402 TGRD payment or TGRD credits), never in `paid_runs` or `credit_funded_runs`. A run that used any bonus credit counts as credit funded. `total_runs` is all finished runs together. Also `newest_anchor` (`tx_hash`, `explorer_url`, `at`), `per_day` (14 UTC days of `runs` (paid), `credit_runs`, `tgrd_runs` and `anchored`), `runs_by_model` (every finished run) and `paid_runs_by_model` (paid only), both for 7 and 30 days and all time, plus `chain_id` and `generated_at`. Clients that rank models by use should wait until `paid_runs` reaches 200. Cached for 60 seconds.
 
 ```bash
 curl -s $B/api/v1/stats/public
@@ -303,7 +300,7 @@ First call, no payment header:
 
 | Status | Meaning |
 |---|---|
-| `402` | Payment required. Body (x402 v1) has `accepts[]` with the signed payment entry (`exact`); the `PAYMENT-REQUIRED` header (x402 v2) has the same price and `payTo` with `amount` and the CAIP-2 network `eip155:4663`. With a payer: the checks passed and `accepts[].extra` has `quote_id`, `quote_token` and `typed_data`. With no payer: the price only (`extra.quote: "per_payer"`, no quote id). The body is checked as sent first: a body that could not run (for example `{}` with no prompt) is a `400` with the `field`, never a 402. |
+| `402` | Payment required. Body (x402 v1) has `accepts[]` with the signed payment entry (`exact`); the `PAYMENT-REQUIRED` header (x402 v2) has the same price and `payTo` with `amount` and the CAIP-2 network `eip155:4663`. With a payer: the checks passed and `accepts[].extra` has `quote_id`, `quote_token` and `typed_data`. With no payer: the price only (`extra.quote: "per_payer"`, no quote id). The body is checked as sent first: a body that could not run (for example `{}` with no prompt) is a `400` with the `field`, never a 402. Hosts that accept plain transfer proofs (self-hosted test servers) also list `usdg-transfer` |
 | `403` | The spend cap or policy said no. Body has the reason and `checks`. Nothing is charged |
 | `400` | Input error, with `field`, or a `payer` that is sent but is not a wallet address (`payer_required`) |
 | `503` | `runs_opening_soon` on a host where paid runs are not switched on yet. Nothing is charged |
@@ -318,7 +315,7 @@ Checks an EIP-3009 payload against a quote **without moving money**: signer, rec
 
 The non-x402 way to settle: after `commit`, pay, then send the proof here.
 
-Body: `quote_id` (or `quote_token`) and `authorization` plus `signature` (EIP-3009). Accepts `Idempotency-Key`. A plain transfer `tx_hash` is refused on the hosted service with `400 transfer_proof_not_accepted` (nothing is charged), because a transfer does not prove who is asking; the 402 lists only `exact`. To pay from a wallet without signing each run, add credits once.
+Body: `quote_id` (or `quote_token`) and `authorization` plus `signature` (EIP-3009). Accepts `Idempotency-Key`. A plain transfer `tx_hash` is refused on the hosted service with `400 transfer_proof_not_accepted` (nothing is charged), because a transfer does not prove who is asking; it works only where `TENSORGRID_TRANSFER_PROOFS=1`. To pay from a wallet without signing each run, add credits once.
 
 | Status | Meaning |
 |---|---|
@@ -332,6 +329,10 @@ Body: `quote_id` (or `quote_token`) and `authorization` plus `signature` (EIP-30
 ## Random draws and auto-route
 
 `POST /api/v1/random/quote`, `POST /api/v1/random/draw`, `GET /api/v1/random/draws/{leaf}`, `POST /api/v1/route/quote` and `POST /api/v1/route/run` are described with request and response examples in [random-draws-and-routing.md](random-draws-and-routing.md). Paid calls use the same x402 flow (402 first, then `X-PAYMENT`) or credits (API key) as every other run.
+
+## QPU compare, hybrid jobs and post-quantum receipts
+
+`GET /api/v1/qpu/devices`, `POST /api/v1/qpu/quote`, `GET /api/v1/hybrid`, `GET /api/v1/receipts/pq-key` and `POST /api/v1/receipts/verify` are described with request and response examples in [quantum-qpu.md](quantum-qpu.md). The two QPU routes and both receipt routes are public and read only. The hybrid job is paid like any model (`POST /api/v1/x402/qgrid-hybrid-image` or `POST /api/v1/account/runs`).
 
 ## Jobs and receipts
 
@@ -492,7 +493,7 @@ Read-only token balance and cashback tier for a wallet on Robinhood Chain. Query
 
 ### `GET /api/v1/contract-check/{address}`
 
-Optional, free exploit check of a contract that is already live on Robinhood Chain (chain 4663), run by an independent exploit checker on a fresh test chain. The contract's source must be published and verified. No sign-in, no payment, no gas. It only runs when you call it: it is never used for quotes, payments or routing, and a payment never waits on it. Optional query `chain_id` must be 4663. A bad address is `400 bad_address`, another chain `400 unsupported_chain`.
+Optional, free exploit check of a contract that is already live on Robinhood Chain (chain 4663), run by an independent exploit checker on a fresh test chain. The contract's source must be published and verified. No sign-in needed, no payment, no gas. Daily limits: 10 checks per connection without sign-in; with a session or an API key the count is per account instead (50 a day by default, partners can have a higher limit). Cached answers are free. It only runs when you call it: it is never used for quotes, payments or routing, and a payment never waits on it. Optional query `chain_id` must be 4663. A bad address is `400 bad_address`, another chain `400 unsupported_chain`.
 
 The answer has `status` (`checked`, `no_contract` (a wallet, nothing to check), `not_verified`, `not_checked` or `check_unavailable`), `found` (true or false when checked, otherwise null), `summary`, `attempts`, `conditions_checked`, `contract_name` when known, `checked_at`, `cached`, `chain_id`, `checker` and `disclaimer`: "This is an exploit check, not an audit. No exploit found does not prove a contract is safe." If `found` is true you get only a summary and `flag: "exploit_found"`, never exploit code. If the checker is busy, slow, over its daily limit or paused, the answer is HTTP 200 with `status: "check_unavailable"` and a `reason` (`paused`, `timeout`, `error`, `quota`, `busy` or `daily_limit`); nothing else on TensorGrid is affected. Checked results are kept for 6 hours. Each connection gets 10 checks a day (`429 rate_limited` after that). MCP: `contract_check`.
 
@@ -562,7 +563,18 @@ Body is the model (`qflip`, `qgrid-sim` or `qgrid-qasm`) and its inputs, the sam
 
 ### `POST /api/v1/account/deposits` (session)
 
-Body `{"tx_hash":"0x..."}`: a USDG transfer on chain 4663 from the signed-in wallet to `deposit.pay_to`, at least `TENSORGRID_MIN_DEPOSIT_USDC` (0.1 USDG on live) and at most `TENSORGRID_DEPOSIT_MAX_AGE_SEC` old (7 days). `201` with `amount_usdc` and `entry_id`. A smaller transfer is kept, not lost: `202` with `kept: true`, `credited: false`, `kept_total_usdc` and `kept_count`. Kept transfers from the same wallet add up and are credited as one deposit once they reach 0.1 USDG, or together with that wallet's next deposit; until then `GET /api/v1/account` shows them in `deposit.below_minimum`. Transfers mined before the 1 USDG minimum started keep the old 0.01 USDG minimum (below it: `400 amount_too_low`). Not mined or not confirmed yet: `409` with `retryable: true`. Already used for a deposit or a payment: `409 payment_already_used`. From another wallet: `400 deposit_from_other_wallet`.
+Body `{"tx_hash":"0x..."}`: a USDG transfer on chain 4663 from the signed-in wallet to `deposit.pay_to`, at least `TENSORGRID_MIN_DEPOSIT_USDC` (0.1 USDG on live) and at most `TENSORGRID_DEPOSIT_MAX_AGE_SEC` old (7 days). `201` with `amount_usdc` and `entry_id`. A smaller transfer is kept, not lost: `202` with `kept: true`, `credited: false`, `kept_total_usdc` and `kept_count`. Kept transfers from the same wallet add up and are credited as one deposit once they reach 0.1 USDG, or together with that wallet's next deposit; until then `GET /api/v1/account` shows them in `deposit.below_minimum`. Transfers mined before the 1 USDG minimum started keep the old 0.01 USDG minimum (below it: `400 amount_too_low`). A signed payment (x402 `exact`) below the minimum: `400 signed_payment_not_deposit` (signed payments pay for runs and are not counted as deposits; send a plain transfer to `deposit.pay_to` or use the account's deposit address). Not mined or not confirmed yet: `409` with `retryable: true`. Already used for a deposit or a payment: `409 payment_already_used`. From another wallet: `400 deposit_from_other_wallet`.
+
+
+### `POST /api/v1/payments/raeto-settle/claim` (session or API key with the run scope)
+
+Credits for a Raeto Settle invoice paid from Stock Tokens. Also served at `/v1/payments/raeto-settle/claim`. Off unless `TENSORGRID_RAETO_SETTLE=1`.
+
+Body: `{ "invoiceId": "inv_...", "txHash": "0x...", "jobSpec": {} }` (`jobSpec` optional). The credited account is always the signed-in wallet; a body field never picks it.
+
+What is checked: the invoice (public Raeto lookup) is paid, pays to `pay_to` and receives USDG; if it names its swap tx, that tx must be `txHash`. The tx was sent by the signed-in wallet, succeeded on chain 4663 with the usual confirmations, is at most 7 days old, has no signed payment (EIP-3009) in it, and sends at least the invoice amount of USDG to `pay_to`. If the invoice names no tx, the tx must also be a swap that pays exactly the invoice amount from a pool, inside the invoice's time window. The invoice and the tx can each be used once, and the tx lock is the same one deposits and signed payments use.
+
+Answers: `201` credited (exactly the invoice amount), `200` already credited (nothing added). Errors: `invoice_not_found`, `invoice_not_paid`, `invoice_pay_to_mismatch`, `invoice_not_usdg`, `invoice_tx_mismatch`, `invoice_payer_mismatch`, `invoice_amount_invalid`, `not_your_tx`, `not_a_settle_swap`, `amount_not_exact`, `unknown_swap_pool`, `tx_outside_invoice_window`, `tx_not_found`, `tx_failed`, `tx_too_old`, `not_enough_confirmations`, `no_usdg_to_pay_to`, `underpaid`, `signed_payment_not_settle`, `invoice_already_used`, `tx_already_used`, `tx_busy`, `raeto_unavailable`, `raeto_settle_paused`. With `jobSpec`, a job that fails to start leaves the credits on the account (`job_error` in the answer).
 
 ### Pay with $TGRD, 10% off compute
 
@@ -604,11 +616,12 @@ A key that is off answers `403 key_disabled`; paused keys `403 keys_paused`; ove
 
 ### Smart accounts and machine accounts
 
-Made for wallets that are contracts (ERC-4337 smart accounts, robot or machine accounts) and can't sign an EIP-3009 payment.
+Made for wallets that are contracts (ERC-4337 smart accounts, robot or machine accounts). Such an account pays from credits (steps 1 to 3) or with a signed payment of its own (step 4).
 
-1. **Top up with a plain transfer.** Send USDG on chain 4663 to `deposit.pay_to` with a normal `transfer` from the account (a UserOperation through a bundler is fine). After 40 blocks (the watcher runs every 20 seconds, so expect about half a minute) the sending address gets the same amount as deposited credits, once per transfer, with no tx hash to paste. The account is made on first use. At least `0.01` USDG; smaller transfers are recorded and not credited. The ledger line says `USDG deposit (transfer to pay_to)` with the tx hash. Signed payments (x402 `exact`, EIP-3009) are payments for a run and never count as a deposit. Pasting the same hash in `POST /api/v1/account/deposits` adds nothing.
+1. **Top up with a plain transfer.** Send USDG on chain 4663 to `deposit.pay_to` with a normal `transfer` from the account (a UserOperation through a bundler is fine). After 40 blocks (a few seconds) the sending address gets the same amount as deposited credits, once per transfer, with no tx hash to paste. The account is made on first use. At least `0.1` USDG; smaller transfers are kept and credited together once they reach 0.1 USDG (or with the next larger transfer). The ledger line says `USDG deposit (transfer to pay_to)` with the tx hash. Signed payments (x402 `exact`, EIP-3009) are payments for a run and never count as a deposit: a signed payment pasted in `POST /api/v1/account/deposits` answers `400 signed_payment_not_deposit`, so top up with a plain transfer or the account's own deposit address. Pasting the hash of a plain transfer that was already credited adds nothing.
 2. **Sign in with the account's own signature.** `POST /api/v1/auth/nonce` with the account address, then `POST /api/v1/auth/verify` with a signature the account accepts in `isValidSignature` (ERC-1271) for the EIP-191 hash of `message`. An account that is not deployed yet can sign in with an ERC-6492 signature (factory, factory calldata, inner signature). Accounts that wrap the hash before checking it (an EIP-712 wrapped message, for example `Message(bytes32 hash)` under the account's own domain) want that wrapped form, with `hash` = the EIP-191 hash of `message`. A session key that is not the owner can't sign in.
 3. **Make an API key** from the signed-in session (`POST /api/v1/account/keys`) and give it to the robot or agent. Runs and GPU rentals with that key are paid from the account's credits, within the key's daily cap.
+4. **Or pay per run with a signed payment (x402 `exact`).** A deployed smart account can pay a quote itself: sign the quote's `TransferWithAuthorization` typed data with `from` = the account, so that the account's `isValidSignature` (ERC-1271) accepts it for the EIP-712 digest, and send that signature as hex bytes (up to 4 KB) in `signature`. TensorGrid checks it with the account on chain before anything moves, then the relayer settles it with USDG's `transferWithAuthorization` that takes the signature as bytes. Wallet (EOA) signatures work exactly as before. An account that is not deployed yet pays from credits.
 
 ### Stop an account (pause only)
 
@@ -643,30 +656,20 @@ Only public keys are stored. Pick one in the app when you rent a GPU; it is sent
 | `DELETE /api/v1/account/gpu/rentals/{id}` | Stop now and settle (also x402 rentals paid by this wallet) |
 | `POST /api/v1/account/gpu/rentals/{id}/keepalive` | Push back the inactivity stop |
 
-### Strike: standing GPU orders (credits)
+Billing is per second from the moment the machine is ready (`active_at`), so boot time is free: `ceil(rate_per_hour × seconds / 3600)`, never more than the hold. The held minutes and the inactivity window also start at ready; until then `stops_at` and `ends_at` are empty and `start_deadline` shows when an unready machine is given up. A rental that never became ready returns its full amount to credits (credit rentals: the hold is released; x402 rentals: the payment goes into the paying wallet's account credits as cash credit). One active rental per account (`409 rental_limit_reached`). The rental's SSH key is removed from the cloud account when it ends. A rental stops when its held time is used up (`credits_used_up` or `time_limit_reached`), when no keep-alive arrives within `idle_stop_minutes` (`inactive`), or by the operator's kill switch. If the machine never becomes ready within `TENSORGRID_LAUNCH_START_TIMEOUT_MIN` (25), it is deleted and the whole hold is released (`start_timeout`). While GPU launch is not Operational, `POST` answers `503 gpu_launch_unavailable` before anything is held.
+
+### Strike: standing GPU orders from credits
+
+Full guide: [STRIKE.md](STRIKE.md).
 
 | Route | Description |
 |---|---|
-| `POST /api/v1/account/gpu/bids` | Place a Strike: `duration_minutes`, `max_usdg_per_hour`, `ssh_public_key` and one of `gpu` (an exact GPU name from the live list, any case), `min_vram_gb` or `min_compute_class`. `num_gpus` must be 1. Holds max times duration from credits and fills at the live lowest matching offer at or under the max |
-| `GET /api/v1/account/gpu/bids` | Your orders, newest first (`?status=`) |
-| `GET /api/v1/account/gpu/bids/{bid_id}` | Status, hold, why it waits, fill and settlement (`charged_usdg`, `released_usdg`) |
-| `DELETE /api/v1/account/gpu/bids/{bid_id}` | Cancel an open order and release the whole hold |
-| `GET /api/v1/gpu/bids/book` | Public: open order counts and the lowest rentable offer per GPU, no wallets |
-| `GET /api/v1/bids/verify/{id}` | Public receipt check for a fill or a settlement |
-
-Full guide: [STRIKE.md](STRIKE.md). A sent but invalid SSH key answers `400 bad_ssh_public_key`; a missing one stays `ssh_public_key_required`.
-
-Billing is per second from the moment the machine is ready (`active_at`), so boot time is free: `ceil(rate_per_hour × seconds / 3600)`, never more than the hold. The held minutes and the inactivity window also start at ready; until then `stops_at` and `ends_at` are empty and `start_deadline` shows when an unready machine is given up. A rental that never became ready returns its full amount to credits (credit rentals: the hold is released; x402 rentals: the payment goes into the paying wallet's account credits as cash credit). One active rental per account (`409 rental_limit_reached`). The rental's SSH key is removed from the cloud account when it ends. A rental stops when its held time is used up (`credits_used_up` or `time_limit_reached`), when no keep-alive arrives within `idle_stop_minutes` (`inactive`), or by the operator's kill switch. If the machine never becomes ready within `TENSORGRID_LAUNCH_START_TIMEOUT_MIN` (25), it is deleted and the whole hold is released (`start_timeout`). While GPU launch is not Operational, `POST` answers `503 gpu_launch_unavailable` before anything is held.
-
-### `POST /api/v1/payments/raeto-settle/claim` (session or API key with the run scope)
-
-Credits for a Raeto Settle invoice paid from Stock Tokens. Also served at `/v1/payments/raeto-settle/claim`. Off unless `TENSORGRID_RAETO_SETTLE=1`.
-
-Body: `{ "invoiceId": "inv_...", "txHash": "0x...", "jobSpec": {} }` (`jobSpec` optional). The credited account is always the signed-in wallet; a body field never picks it.
-
-What is checked: the invoice (public Raeto lookup) is paid, pays to `pay_to` and receives USDG; if it names its swap tx, that tx must be `txHash`. The tx was sent by the signed-in wallet, succeeded on chain 4663 with the usual confirmations, is at most 7 days old, has no signed payment (EIP-3009) in it, and sends at least the invoice amount of USDG to `pay_to`. If the invoice names no tx, the tx must also be a swap that pays exactly the invoice amount from a pool, inside the invoice's time window. The invoice and the tx can each be used once, and the tx lock is the same one deposits and signed payments use.
-
-Answers: `201` credited (exactly the invoice amount), `200` already credited (nothing added). Errors: `invoice_not_found`, `invoice_not_paid`, `invoice_pay_to_mismatch`, `invoice_not_usdg`, `invoice_tx_mismatch`, `invoice_payer_mismatch`, `invoice_amount_invalid`, `not_your_tx`, `not_a_settle_swap`, `amount_not_exact`, `unknown_swap_pool`, `tx_outside_invoice_window`, `tx_not_found`, `tx_failed`, `tx_too_old`, `not_enough_confirmations`, `no_usdg_to_pay_to`, `underpaid`, `signed_payment_not_settle`, `invoice_already_used`, `tx_already_used`, `tx_busy`, `raeto_unavailable`, `raeto_settle_paused`. With `jobSpec`, a job that fails to start leaves the credits on the account (`job_error` in the answer).
+| `POST /api/v1/account/gpu/bids` | `duration_minutes`, `max_usdg_per_hour`, `ssh_public_key`, and at least one of `gpu`, `min_vram_gb`, `min_compute_class` (`Entry`, `Mid`, `High`, `Top`). Optional `num_gpus` (1: Strike books one GPU), `sigil_memory`, `clouds`, `regions`, `idle_stop_minutes` (5 to 240), `expires_in_minutes` (1 to 10080, default 1440). Holds `max_usdg_per_hour` times the duration, then fills at the live lowest offer at or under the max. `201` new, `200` with `duplicate: true` for the same open order. Errors: `400` (`bad_duration`, `bad_gpu` (not the exact name of a listed GPU Strike can book; a few top GPU types are not in Strike), `bad_max_price`, `bad_min_compute_class`, `bad_num_gpus`, `bad_sigil_memory`, `bad_expires_in_minutes`, `bad_allow_list`, `pay_with_credits_only`, `gpu_or_vram_required`, `ssh_public_key_required`, `bad_ssh_public_key`), `402 insufficient_credits`, `403 over_price_cap`, `429 too_many_open_strikes`, `503 strike_paused` or `gpu_launch_unavailable` |
+| `GET /api/v1/account/gpu/bids` | Your Strike orders, newest first, optional `status` |
+| `GET /api/v1/account/gpu/bids/{bid_id}` | `status` (`open`, `filled`, `expired`, `cancelled`, `failed_launch`), `hold`, `funding` (`usdg`, `bonus` or `mixed`), `last_skip_reason`, `next_try_at`, `fill` (`job_id`, `gpu`, `vram_gb`, `generation`, `compute_class`, `max_usdg_per_hour`, `fill_usdg_per_hour`, `under_max_usdg_per_hour`), `settlement` (`seconds`, `charged_usdg`, `released_usdg`, `ran`) and `receipt` |
+| `DELETE /api/v1/account/gpu/bids/{bid_id}` | Cancel an open order and release the whole hold. Safe to repeat. `409 already_filled` after a fill, `409 fill_in_progress` while a GPU is starting |
+| `GET /api/v1/gpu/bids/book` | Public: open Strike counts per GPU, the lowest rentable offer per GPU, whether Strike is on, the open order limit, the price cap and the duration range. No wallets |
+| `GET /api/v1/bids/verify/{id}` | Public receipt check by bid id or receipt hash (`400 bad_leaf` for a malformed hash). The wallet is a salted commitment, not the address |
 
 ### Hourbox: prepaid GPU time as a token
 
@@ -683,53 +686,6 @@ Full guide: [HOURBOX.md](HOURBOX.md). Token: Hourbox (HBOX), ERC-721 on Robinhoo
 | `GET /api/v1/account/hourbox` | Tokens this account bought or redeemed |
 | `POST /api/v1/account/hourbox/redeem/start` | `token_id`, `mode` (`gpu` or `credits`), `ssh_public_key` for gpu. Every check first, then `typed_data` for the holding wallet to sign |
 | `POST /api/v1/account/hourbox/redeem` | `ticket_id`, `signature`. Only the wallet that holds the token now, once. Errors: `403 not_holder`, `409 already_redeemed`, `409 no_offer_at_locked_price`, `410 token_expired` |
-
-## Invites and gift links
-
-Invite links and gift links are available to every signed-in wallet. The only invite a wallet cannot use is its own. Invite rewards and claimed gifts are bonus credits: they can be spent on runs and GPUs and cannot be withdrawn. Rules and today's budget: `GET /api/v1/referrals/rules`.
-
-| Route | Description |
-|---|---|
-| `GET /api/v1/referrals/rules` | Invite and gift link rules and numbers, plus today's invite budget state. Public |
-| `GET /api/v1/invite/{code}` | Is this invite code valid? Never shows who sent it |
-| `GET /api/v1/account/referrals` | Your invite code and link, friends (shown as "Friend who joined [date]", never their wallets), rewards and their state. Session |
-| `GET /api/v1/account/referrals.csv` | Your invite rewards as CSV (day, friend, reward, status). Session |
-| `POST /api/v1/account/referrals/link` | Join with an invite code. New wallets only, once, first link wins. Session |
-| `GET /api/v1/account/gifts` | Your gift links with their link, people left and state. Session |
-| `POST /api/v1/account/gifts` | Make a gift link from your own credits. The amount is split equally between 1 and 50 people. Unclaimed credits come back at expiry. Session |
-| `DELETE /api/v1/account/gifts/{id}` | Cancel an open gift link. The unclaimed part comes back at once. Session |
-| `GET /api/v1/gifts/{token}` | Gift link status: amount each and people left. Never shows the sender. Public |
-| `POST /api/v1/gifts/{token}/claim` | Claim a gift link. New wallets only, one gift per wallet. Claimed credits are bonus credits. Session |
-
-## CPU machines and bookings
-
-### `GET /api/v1/cpu/offers`
-
-Live CPU-only machines (no GPU): `machine` (for example "4 vCPU, 16 GB RAM"), `vcpus`, `memory_gb`, `storage_gb`, `cloud`, `instance_type`, `regions` and our rate `our_usdg_per_hour`, with `rentable`. No sign-in needed.
-
-### `POST /api/v1/account/cpu/rentals`
-
-Rent a CPU machine from credits. Body: `instance_type`, `cloud`, `region`, `ssh_public_key`, optional `max_minutes` and `idle_stop_minutes`. Same flow as a GPU rental: a hold for up to `max_minutes`, billed per second once the machine is ready, and the unused balance is returned to credits when it stops. Answers `201` with the rental. Errors: `400 not_a_cpu_offer`, `402 insufficient_credits`, `409 offer_not_available`. Send an `Idempotency-Key`.
-
-### `GET /api/v1/account/cpu/rentals/{job_id}`, `DELETE /api/v1/account/cpu/rentals/{job_id}`
-
-State, SSH details and live meter; `DELETE` stops it now and settles (the same record as `/api/v1/account/gpu/rentals/{job_id}`, also listed in My instances).
-
-### `GET /api/v1/bookings`
-
-How bookings work right now: `enabled`, `min_lead_minutes` (5), `max_lead_days` (7), `start_window_minutes` (15), `minutes` range and `max_open_per_account` (3). Public.
-
-### `POST /api/v1/account/bookings`
-
-Book a GPU or a CPU machine for a later start, paid up front from credits. Body: `kind` (`gpu` or `cpu`), `instance_type`, `cloud`, optional `region`, `minutes`, `start_at` (ISO time) or `starts_in_minutes`, `ssh_public_key`, optional `idle_stop_minutes`, `pay_with: "credits"`. The booked rate times the minutes is held now. At the start time the machine starts on its own; if the booked machine is busy, the same machine type starts in another region or cloud, never above the booked rate, with retries for 15 minutes. If nothing fits, status `could_not_start` and the whole amount is returned to credits. Answers `201` with the booking. Errors: `400 start_too_soon`, `start_too_far`, `bad_minutes`, `offer_not_bookable`; `402 insufficient_credits`; `429 too_many_bookings`; `503 bookings_paused`.
-
-### `GET /api/v1/account/bookings`, `GET /api/v1/account/bookings/{booking_id}`
-
-Your bookings, newest first, with `status` (`scheduled`, `started`, `completed`, `cancelled`, `could_not_start`), `start_at`, `held_usdg`, the `rental` once started, `settlement` (`charged_usdg`, `returned_usdg`) and `receipt` (ledger invoice paths).
-
-### `DELETE /api/v1/account/bookings/{booking_id}`
-
-Cancel before the start time: the whole amount is returned to credits as unused balance. After the start: `409 already_started` (stop the machine instead).
 
 ## More public routes
 
@@ -758,7 +714,7 @@ Routes under `/api/v1/admin/` are for the operator of an instance and are not pa
 
 `POST /api/v1/uploads` stores an image (or an audio file for speech to text) and returns a public https `url` you can send as `image_url` or `audio_url`. You need a signed-in session or an API key. People who pay with a wallet (x402) can sign in once to upload, then still pay the run with the wallet.
 
-Send `multipart/form-data` with a `file` field (optional `kind=image` or `kind=audio`, also as a query), or a raw `image/jpeg`, `image/png`, `image/webp` or `image/gif` body. The server checks magic bytes (no SVG or HTML), strips metadata, and stores the file with an unguessable name. `GET /api/v1/uploads/{id}` serves it. Files are deleted after 24 hours.
+Send `multipart/form-data` with a `file` field (optional `kind=image` or `kind=audio`, also as a query), or a raw `image/jpeg`, `image/png`, `image/webp` or `image/gif` body. The server checks magic bytes (no SVG or HTML), strips metadata, and writes the file under the server data directory with an unguessable name. `GET /api/v1/uploads/{id}` serves it. Files are deleted after 24 hours.
 
 Limits: 20 MB for images (JPEG, PNG, WebP, GIF), 60 MB for audio (mp3, wav, m4a, ogg, flac). A refused upload is 400 (`upload_empty`, `upload_not_image`, `upload_bad_type`, `upload_too_large`) with a plain `message`, and nothing is charged. Too many uploads: 429.
 

@@ -36,7 +36,7 @@ This repository has what you need to use TensorGrid from your code or your AI ag
 | Website | [tensorgrid.run](https://tensorgrid.run) |
 | Web app | [app.tensorgrid.run](https://app.tensorgrid.run) |
 | REST API | `https://api.tensorgrid.run` |
-| MCP server (Streamable HTTP) | `https://mcp.tensorgrid.run/mcp` |
+| MCP server (Streamable HTTP) | `https://mcp.tensorgrid.run/mcp ([Glama connector](https://glama.ai/mcp/connectors/run.tensorgrid/mcp))` |
 | Docs | [docs.tensorgrid.run](https://docs.tensorgrid.run) |
 | Status page | [status.tensorgrid.run](https://status.tensorgrid.run) |
 

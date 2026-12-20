@@ -66,7 +66,7 @@ The finished job's `output.result` has `answer` (for example `winners: Di, Ann`)
 - `bits` = every shot as 8 bits, in shot order, joined; `bits_hash` = sha256(bits)
 - `seed` = sha256(`"tensorgrid-draw-v1|" + request_hash + "|" + bits`)
 - 32-bit words from sha256(seed + "|" + k); rejection sampling gives every entry the same chance; Fisher-Yates for `pick` and `shuffle`
-- Code: [`tensorgrid.run/assets/qdraw.js`](https://tensorgrid.run/assets/qdraw.js), the same file the server and the verify page run (no dependencies)
+- Code: `public/assets/qdraw.js`, the same file the server and the verify page run (no dependencies)
 
 The receipt leaf of a draw adds `draw: { v, request_hash, bits_hash, seed, outcome }` to the quantum fields (backend, shots, circuit hash, IBM job id, result). Other receipts are unchanged.
 
@@ -102,8 +102,6 @@ curl -X POST https://api.tensorgrid.run/api/v1/route/quote \
   -d '{"job":{"type":"quantum","preset":"ghz","qubits":3},"constraints":{"max_price_usdg":"1"}}'
 ```
 
-The GPU price in the answer follows the live offers, so it changes. The answer looks like this:
-
 ```json
 {
   "chosen": {
@@ -116,7 +114,7 @@ The GPU price in the answer follows the live offers, so it changes. The answer l
   },
   "alternatives": [
     { "target": "hardware", "model": "qgrid-qpu", "amount_usdc": "4.15184", "rejected": "over your max price (4.15184 USDG > 1 USDG)" },
-    { "target": "gpu", "model": "gpu-rental", "amount_usdc": "0.01375", "rejected": "a GPU rental is a machine billed by the minute, not a circuit runner; ..." }
+    { "target": "gpu", "model": "gpu-rental", "amount_usdc": "0.05225", "rejected": "a GPU rental is a machine billed by the minute, not a circuit runner; ..." }
   ]
 }
 ```

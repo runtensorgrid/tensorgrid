@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.23.1",
+    "version": "0.23.2",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Strike is a standing GPU order: set a max USDG per hour and TensorGrid fills it from the lowest matching offer, with the unused hold released. Site: https://tensorgrid.run . Announcements: https://x.com/runtensorgrid . MCP: https://mcp.tensorgrid.run/mcp . Docs: https://docs.tensorgrid.run . Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -661,6 +661,17 @@
               }
             }
           }
+        },
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "dynamic",
+            "currency": "USD",
+            "min": "0.05",
+            "max": "20.00"
+          }
         }
       }
     },
@@ -1100,8 +1111,7 @@
                 "3d",
                 "text",
                 "quantum",
-                "open",
-                "market-data"
+                "open"
               ]
             }
           }
@@ -1207,9 +1217,7 @@
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
-                "open-dolphin-mistral-24b",
-                "strategy-backtest",
-                "market-scan"
+                "open-dolphin-mistral-24b"
               ]
             }
           }
@@ -1567,9 +1575,7 @@
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
-                "open-dolphin-mistral-24b",
-                "strategy-backtest",
-                "market-scan"
+                "open-dolphin-mistral-24b"
               ]
             }
           }
@@ -1847,9 +1853,7 @@
                       "qgrid-optimize-hw",
                       "qgrid-energy-hw",
                       "qgrid-entangle-hw",
-                      "open-dolphin-mistral-24b",
-                      "strategy-backtest",
-                      "market-scan"
+                      "open-dolphin-mistral-24b"
                     ]
                   }
                 },
@@ -1898,7 +1902,7 @@
             }
           },
           "400": {
-            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
+            "description": "Bad request",
             "content": {
               "application/json": {
                 "schema": {
@@ -1946,16 +1950,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
           }
         }
       }
@@ -1993,7 +1987,7 @@
             }
           },
           "400": {
-            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
+            "description": "Bad request",
             "content": {
               "application/json": {
                 "schema": {
@@ -2044,16 +2038,6 @@
           },
           "429": {
             "description": "Rate limited",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2250,9 +2234,7 @@
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
-                "open-dolphin-mistral-24b",
-                "strategy-backtest",
-                "market-scan"
+                "open-dolphin-mistral-24b"
               ],
               "example": "flux-schnell"
             }
@@ -2332,7 +2314,7 @@
             }
           },
           "400": {
-            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
+            "description": "Bad request",
             "content": {
               "application/json": {
                 "schema": {
@@ -2428,16 +2410,17 @@
                 }
               }
             }
-          },
-          "503": {
-            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          }
+        },
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "dynamic",
+            "currency": "USD",
+            "min": "0.003",
+            "max": "5.00"
           }
         }
       }
@@ -3482,6 +3465,17 @@
                 }
               }
             }
+          }
+        },
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "dynamic",
+            "currency": "USD",
+            "min": "0.003",
+            "max": "0.50"
           }
         }
       }
@@ -7067,6 +7061,17 @@
             }
           }
         },
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "dynamic",
+            "currency": "USD",
+            "min": "0.02",
+            "max": "1.00"
+          }
+        },
         "security": [
           {
             "bearer": []
@@ -7406,7 +7411,7 @@
         "tags": [
           "Auto-route"
         ],
-        "summary": "Auto-route: send one job and your limits; compares the targets that run today (QGrid simulator, IBM Quantum hardware, catalog AI models, live GPU offers) with exact USDG prices and picks one. Optional market data jobs (strategy-backtest, market-scan) are opt-in only and are candidates only when job.models lists the id; one whose provider is unavailable is listed as not eligible. Returns chosen (with reasons), alternatives (with prices and why each was not picked) and run (how to pay). Free.",
+        "summary": "Auto-route: send one job and your limits; compares the targets that run today (QGrid simulator, IBM Quantum hardware, catalog AI models, live GPU offers) with exact USDG prices and picks one. Returns chosen (with reasons), alternatives (with prices and why each was not picked) and run (how to pay). Free.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8349,6 +8354,17 @@
                 }
               }
             }
+          }
+        },
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "dynamic",
+            "currency": "USD",
+            "min": "0.003",
+            "max": "5.00"
           }
         },
         "security": [
@@ -11794,6 +11810,9 @@
                         }
                       }
                     },
+                    "margin_bps": {
+                      "type": "integer"
+                    },
                     "models": {
                       "type": [
                         "array",
@@ -11843,6 +11862,9 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "list_price_usd": {
+                            "type": "number"
                           },
                           "maker": {
                             "type": [
@@ -12003,6 +12025,9 @@
                             "type": "string"
                           }
                         },
+                        "margin_bps": {
+                          "type": "integer"
+                        },
                         "model": {
                           "type": [
                             "string",
@@ -12020,6 +12045,26 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "price_basis": {
+                          "type": "object",
+                          "properties": {
+                            "checked": {
+                              "type": "string"
+                            },
+                            "list_price_usd": {
+                              "type": "number"
+                            },
+                            "quantity": {
+                              "type": "integer"
+                            },
+                            "unit": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
                         },
                         "quantity": {
                           "type": "integer"
@@ -12041,6 +12086,9 @@
                         },
                         "summary": {
                           "type": "string"
+                        },
+                        "usd_list": {
+                          "type": "number"
                         }
                       }
                     }
@@ -12050,7 +12098,7 @@
             }
           },
           "400": {
-            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
+            "description": "Bad request",
             "content": {
               "application/json": {
                 "schema": {
@@ -12101,16 +12149,6 @@
           },
           "429": {
             "description": "Rate limited",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12187,6 +12225,9 @@
                             "type": "string"
                           }
                         },
+                        "margin_bps": {
+                          "type": "integer"
+                        },
                         "model": {
                           "type": [
                             "string",
@@ -12204,6 +12245,26 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "price_basis": {
+                          "type": "object",
+                          "properties": {
+                            "checked": {
+                              "type": "string"
+                            },
+                            "list_price_usd": {
+                              "type": "number"
+                            },
+                            "quantity": {
+                              "type": "integer"
+                            },
+                            "unit": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
                         },
                         "quantity": {
                           "type": "integer"
@@ -12225,6 +12286,9 @@
                         },
                         "summary": {
                           "type": "string"
+                        },
+                        "usd_list": {
+                          "type": "number"
                         }
                       }
                     }
@@ -12234,7 +12298,7 @@
             }
           },
           "400": {
-            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
+            "description": "Bad request",
             "content": {
               "application/json": {
                 "schema": {
@@ -12285,16 +12349,6 @@
           },
           "429": {
             "description": "Rate limited",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12384,6 +12438,9 @@
                             "type": "string"
                           }
                         },
+                        "margin_bps": {
+                          "type": "integer"
+                        },
                         "model": {
                           "type": [
                             "string",
@@ -12401,6 +12458,26 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "price_basis": {
+                          "type": "object",
+                          "properties": {
+                            "checked": {
+                              "type": "string"
+                            },
+                            "list_price_usd": {
+                              "type": "number"
+                            },
+                            "quantity": {
+                              "type": "integer"
+                            },
+                            "unit": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
                         },
                         "quantity": {
                           "type": "integer"
@@ -12495,6 +12572,9 @@
                               "type": "string"
                             }
                           }
+                        },
+                        "usd_list": {
+                          "type": "number"
                         }
                       }
                     }
@@ -12664,6 +12744,9 @@
                             "type": "string"
                           }
                         },
+                        "margin_bps": {
+                          "type": "integer"
+                        },
                         "model": {
                           "type": [
                             "string",
@@ -12681,6 +12764,29 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "price_basis": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "checked": {
+                              "type": "string"
+                            },
+                            "list_price_usd": {
+                              "type": "number"
+                            },
+                            "quantity": {
+                              "type": "integer"
+                            },
+                            "unit": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
                         },
                         "quantity": {
                           "type": "integer"
@@ -12775,6 +12881,9 @@
                               "type": "string"
                             }
                           }
+                        },
+                        "usd_list": {
+                          "type": "number"
                         }
                       }
                     }
@@ -14378,7 +14487,7 @@
             }
           },
           "400": {
-            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
+            "description": "Bad request",
             "content": {
               "application/json": {
                 "schema": {
@@ -14467,16 +14576,6 @@
           },
           "429": {
             "description": "Rate limited",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15554,7 +15653,7 @@
             }
           },
           "400": {
-            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
+            "description": "Bad request",
             "content": {
               "application/json": {
                 "schema": {
@@ -15650,16 +15749,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
           }
         },
         "parameters": [
@@ -15672,7 +15761,18 @@
               "maxLength": 255
             }
           }
-        ]
+        ],
+        "x-payment-info": {
+          "protocols": [
+            "x402"
+          ],
+          "price": {
+            "mode": "dynamic",
+            "currency": "USD",
+            "min": "0.003",
+            "max": "5.00"
+          }
+        }
       }
     },
     "/api/gpu/offers": {
@@ -19468,7 +19568,7 @@
             }
           },
           "400": {
-            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
+            "description": "Bad or missing model inputs",
             "content": {
               "application/json": {
                 "schema": {
@@ -19553,16 +19653,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Job"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -36160,27 +36250,6 @@
             "type": "object",
             "description": "Quantum jobs only. flip or answer (the decision), preset and counts. Counts go on the receipt as [bits, count] pairs sorted by bits"
           },
-          "partner": {
-            "type": "object",
-            "description": "Optional market data jobs only (0.19.11): provider, job, provider_payment_tx and result_hash (keccak256 of the provider JSON answer exactly as received). Committed to the receipt hash before sigil_memory",
-            "properties": {
-              "provider": {
-                "type": "string"
-              },
-              "job": {
-                "type": "string"
-              },
-              "provider_payment_tx": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "result_hash": {
-                "type": "string"
-              }
-            }
-          },
           "sigil_memory": {
             "type": "string",
             "description": "Only when the job was sent with a Sigil pinned memory pointer. Committed to the receipt hash (added last, so receipts without it keep their hash)"
@@ -36304,9 +36373,7 @@
               "qgrid-optimize-hw",
               "qgrid-energy-hw",
               "qgrid-entangle-hw",
-              "open-dolphin-mistral-24b",
-              "strategy-backtest",
-              "market-scan"
+              "open-dolphin-mistral-24b"
             ],
             "default": "flux-schnell",
             "description": "Not needed on /api/v1/x402/{model}"
@@ -36322,79 +36389,6 @@
             "maxLength": 300,
             "pattern": "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$",
             "description": "Optional Sigil pinned memory pointer, exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters. Spaces and line breaks around the pointer are removed first. Omitted, null or an empty string means no pointer; any other invalid value returns 400 bad_sigil_memory with nothing charged. Saved on the receipt and included in the receipt hash, so after a rollback you can list your receipts with the same pointer and see which jobs were already paid (a credit GPU rental has no anchored receipt, so it is saved on the rental record only). A quote keeps the pointer it was made with: repeating it when you commit or pay is fine, leaving it out saves the quote's pointer, and a different one (or one added to a quote made without) returns 400 sigil_memory_mismatch with nothing charged. TensorGrid never contacts Sigil"
-          },
-          "strategy": {
-            "enum": [
-              "momentum",
-              "mean_reversion",
-              "custom"
-            ],
-            "description": "strategy-backtest: momentum, mean_reversion, or custom with rules"
-          },
-          "markets": {
-            "description": "strategy-backtest: 1 to 3 market symbols, as a comma separated string (\"NVDA, ETH\") or a list such as [\"NVDA\", \"ETH\"]. Symbols are matched without regard to case. An unknown market is refused with 400 bad_partner_input (field markets) before payment",
-            "oneOf": [
-              {
-                "type": "string",
-                "maxLength": 120
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "minItems": 1,
-                "maxItems": 3
-              }
-            ]
-          },
-          "days": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 30,
-            "default": 30,
-            "description": "strategy-backtest: days of hourly prices to replay"
-          },
-          "capital": {
-            "type": "integer",
-            "minimum": 1000,
-            "maximum": 1000000,
-            "default": 10000,
-            "description": "strategy-backtest: paper starting capital"
-          },
-          "max_position_pct": {
-            "type": "integer",
-            "minimum": 10,
-            "maximum": 100,
-            "default": 33,
-            "description": "strategy-backtest: largest share of capital in one market"
-          },
-          "stop_loss_pct": {
-            "type": "integer",
-            "minimum": 2,
-            "maximum": 25,
-            "default": 8,
-            "description": "strategy-backtest: stop loss in percent"
-          },
-          "venue": {
-            "enum": [
-              "spot",
-              "perps"
-            ],
-            "default": "spot",
-            "description": "strategy-backtest: perps needs markets ending in -PERP"
-          },
-          "compact": {
-            "enum": [
-              "true",
-              "false"
-            ],
-            "default": "true",
-            "description": "strategy-backtest: true is a short answer for agents"
-          },
-          "rules": {
-            "type": "object",
-            "description": "strategy-backtest with strategy custom: the custom entry and exit rules"
           },
           "prompt": {
             "type": "string",
@@ -36658,8 +36652,7 @@
               "3d",
               "text",
               "quantum",
-              "open",
-              "market-data"
+              "open"
             ]
           },
           "task": {
@@ -36983,10 +36976,6 @@
               },
               "sample": {
                 "type": "boolean"
-              },
-              "disclaimer": {
-                "type": "string",
-                "description": "Optional market data jobs only (strategy-backtest, market-scan): \"Hypothetical, not financial advice\". Show it with the result."
               }
             }
           },

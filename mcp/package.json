@@ -1,6 +1,6 @@
 {
   "name": "tensorgrid-mcp",
-  "version": "0.23.1",
+  "version": "0.23.2",
   "description": "MCP server for TensorGrid: multi-cloud GPU prices, pay-per-output AI paid in USDG on Robinhood Chain over x402, checked before you pay, or prepaid credits with an API key. Holds no wallet keys.",
   "type": "module",
   "bin": {
@@ -19,7 +19,7 @@
     }
   },
   "scripts": {
-    "start": "node index.js"
+    "prepublishOnly": "node ../scripts/publish-gate.mjs --version=$npm_package_version && sh ../scripts/check-mcp-package.sh"
   },
   "files": [
     "index.js",

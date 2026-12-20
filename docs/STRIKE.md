@@ -75,4 +75,8 @@ A fill and its settlement each get a receipt whose keccak256 hash is anchored on
 | `list_gpu_bids` | Your Strike orders, newest first |
 | `cancel_gpu_bid` | Cancel an open Strike and release the whole hold. Charges nothing |
 
-These four tools are on the hosted MCP server (`https://mcp.tensorgrid.run/mcp`) and in the npm package, and need an API key.
+These four tools are on the hosted MCP server (`https://mcp.tensorgrid.run/mcp`) and need an API key. They are also in the npm package.
+
+## Server settings
+
+`TENSORGRID_STRIKE_ENABLED`, `TENSORGRID_STRIKE_MAX_OPEN`, `TENSORGRID_STRIKE_OFFERS_PER_TRY`, `TENSORGRID_STRIKE_RETRY_SEC` and `TENSORGRID_STRIKE_CHECK_MIN`. See [Configuration](configuration.md).

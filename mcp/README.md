@@ -2,11 +2,11 @@
 
 MCP server for [TensorGrid](https://docs.tensorgrid.run): multi-cloud GPU prices, and pay-per-output AI paid in USDG on Robinhood Chain (chain id 4663) over x402. The payer's policy and spend cap are checked before any payment is asked for.
 
-**This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. The credit tools (`get_credit_balance`, `run_with_credits`, `list_my_jobs`, `rent_gpu_with_credits`, `get_gpu_rental`, `keepalive_gpu_rental`, `stop_gpu_rental` and the Strike tools) use a TensorGrid API key: set `TENSORGRID_API_KEY=tgk_...` for stdio, or add `"headers": {"Authorization": "Bearer tgk_..."}` to the hosted entry. `get_gpu_rental` and `stop_gpu_rental` also cover GPUs this wallet paid over x402; if a GPU never becomes ready, the full payment is returned to account credits.
+**This server holds no wallet keys.** x402 payments are signed or sent by the user's own wallet; the tools return what to sign and check the result. To pay from prepaid credits instead, set `TENSORGRID_API_KEY` to a TensorGrid API key (create one in the app under Account, API keys) and use the credit tools.
 
-- 55 tools in this release (the 6 Direct GPUs tools are paused), the same list on the hosted server and in the npm package (including the credit tools, `keepalive_gpu_rental`, `stop_gpu_rental`, `submit_tgrd_topup` and the published four Strike tools), 4 resources, 2 prompts. An optional route can add its own tools on a host only while that route is switched on there; this package then lists them too, so `tools/list` always shows exactly what your host serves
+- 55 tools in this release (the 6 Direct GPUs tools are paused in 0.21.0), the same list on the hosted server and in the npm package (including the credit tools, `keepalive_gpu_rental`, `stop_gpu_rental`, `submit_tgrd_topup`, `claim_raeto_settle`, the four Strike tools, the CPU machine tools `list_cpu_offers` and `rent_cpu_with_credits`, and the booking tools `create_booking`, `list_bookings` and `cancel_booking`), 4 resources, 2 prompts. An optional route can add its own tools on a host only while that route is switched on there; this package then lists them too, so `tools/list` always shows exactly what your host serves
 - stdio transport, a thin client of the TensorGrid HTTP API
-- Node.js 20 or newer, MIT licensed, on npm as [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp)
+- Node.js 20 or newer, MIT licensed
 
 ## Install and run
 
@@ -22,18 +22,14 @@ From npm (stdio), no checkout needed. Requires Node.js 20 or newer:
 { "mcpServers": { "tensorgrid": { "command": "npx", "args": ["-y", "tensorgrid-mcp"] } } }
 ```
 
-```bash
-npx -y tensorgrid-mcp --help      # lists the tools
-npx -y tensorgrid-mcp --version   # prints the version
-```
-
-The same server is published under three names, so any of them works: [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp), [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp). Use `"args": ["-y", "tensorgrid"]` or `"args": ["-y", "@tensorgrid/mcp"]` for the other two. Only these three names are ours; anything else is not published by TensorGrid.
+The same package is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp); all three run the same server. These three names are the only npm packages TensorGrid publishes.
 
 Local stdio from a checkout of the repository:
 
 ```bash
-npm install                 # at the repository root
-node mcp/index.js --help
+cd mcp
+npm install
+node index.js --help
 ```
 
 ```json
@@ -54,11 +50,9 @@ node mcp/index.js --help
 | `TENSORGRID_API_KEY` | none | Optional API key (`tgk_...`) for the credit tools. Sent only to an https host (or localhost), never on the startup checks |
 | `TENSORGRID_API_TIMEOUT_MS` | `50000` | How long one API call may take. Below the usual 60 second MCP client limit, so a slow paid call still answers with its `idempotency_key` |
 
-`node mcp/index.js --help` lists the tools. `--version` prints the version. The source is JavaScript: [`index.js`](https://github.com/runtensorgrid/tensorgrid/blob/main/mcp/index.js) and [`tools.js`](https://github.com/runtensorgrid/tensorgrid/blob/main/mcp/tools.js), with TypeScript types in `index.d.ts` and `tools.d.ts`.
+`node index.js --help` lists the tools. `node index.js --version` prints the version.
 
 ## Tools
-
-To use a local image with `run_with_credits` or `get_quote`, upload it first with `POST /api/v1/uploads` (API key, multipart field `file`) and pass the returned `url` as `image_url`. Uploads are deleted after 24 hours. The tools themselves take a public https URL, not a raw file.
 
 | Tool | What it does | Money |
 |---|---|---|
@@ -114,11 +108,14 @@ To use a local image with `run_with_credits` or `get_quote`, upload it first wit
 | `claim_raeto_settle` | Add credits for a paid Raeto Settle invoice (Stock Tokens or WETH swapped to USDG on Robinhood Chain), once per invoice and once per tx | API key |
 
 Paying one x402 job in TGRD: name the payer (`X-Payer` header or `payer` in the body) so the 402 offers the TGRD entry, allow the TGRD asset in your client (`allowedAssets`), and approve Permit2 for TGRD once from the wallet (`412 permit2_allowance_required` gives the call). See https://docs.tensorgrid.run/#pay-tgrd.
+| `list_direct_gpus` | Direct GPUs: offers you can rent by the hour, with a `rentable` flag (false while the route is paused) | none |
+| `rent_direct_gpu` | Rent a Direct GPU for whole hours, paid with x402 in USDG. You pay for the seconds used; the unused balance goes back to the paying wallet's credits | the user's wallet pays |
+| `get_direct_gpu_rental` | State, SSH details and meter of one Direct GPU rental | rental token |
+| `stop_direct_gpu_rental` | Stop a Direct GPU rental now | rental token |
+| `get_direct_gpu_receipts` | Receipts of one Direct GPU rental | rental token |
+| `check_budget_proof` | Check a budget proof before renting (optional) | none |
 
-Direct GPUs tools (paused in this release):
-
-| Tool | What it does | Needs |
-|---|---|---|
+Paused in this release (0.21.0): the Direct GPUs route is off. Its tools are not listed; if called, they answer that the route is paused, and nothing is charged. Rent GPUs with the normal GPU rental tools.
 | `list_direct_gpus` | Direct GPUs: offers you can rent by the hour, with a `rentable` flag (false while the route is paused) | none |
 | `rent_direct_gpu` | Rent a Direct GPU for whole hours, paid with x402 in USDG. You pay for the seconds used; the unused balance goes back to the paying wallet's credits | the user's wallet pays |
 | `get_direct_gpu_rental` | State, SSH details and meter of one Direct GPU rental | rental token |
@@ -126,7 +123,7 @@ Direct GPUs tools (paused in this release):
 | `get_direct_gpu_receipts` | Both receipts of one Direct GPU rental (TensorGrid's, re-read from Robinhood Chain, and the market's own), cross-checked | rental token |
 | `check_budget_proof` | Check a zero-knowledge budget proof and whether an amount fits the payer's daily spend cap. Read only, nothing is charged | none |
 
-Paused in this release (0.22.0): the Direct GPUs route is off. Its tools are not listed; if called, they answer that the route is paused, and nothing is charged. Rent GPUs with the normal GPU rental tools.
+Paused in this release (0.21.0): the Direct GPUs route is off. Its tools are not listed; if called, they answer that the route is paused, and nothing is charged. Rent GPUs with the normal GPU rental tools.
 
 Resources: `tensorgrid://status`, `tensorgrid://models`, `tensorgrid://openapi`, `tensorgrid://x402`.
 
@@ -150,9 +147,8 @@ Paid AI runs, GPU rentals, Strike and onchain receipt anchoring are operational 
 
 ## Links
 
-- MCP guide: [docs/mcp.md](https://github.com/runtensorgrid/tensorgrid/blob/main/docs/mcp.md)
+- Developers page: [tensorgrid.run/developers](https://tensorgrid.run/developers)
 - API docs: [docs.tensorgrid.run](https://docs.tensorgrid.run)
-- Status: [status.tensorgrid.run](https://status.tensorgrid.run)
 - X: [@runtensorgrid](https://x.com/runtensorgrid)
 - GitHub: [runtensorgrid](https://github.com/runtensorgrid)
 

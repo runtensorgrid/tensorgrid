@@ -18,11 +18,11 @@ TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) ser
 | Endpoint | `https://mcp.tensorgrid.run/mcp` | `npx -y tensorgrid-mcp` |
 | Transport | Streamable HTTP, stateless | stdio |
 | Install | None | `npx -y tensorgrid-mcp` ([npm](https://www.npmjs.com/package/tensorgrid-mcp), Node.js 20 or newer), or a checkout of this repository |
-| Status | **Live** | **Live** on npm (`npx -y tensorgrid-mcp` runs the latest published version, 0.19.16 on 13 Dec 2026) |
+| Status | **Live** | **Live** on npm (`npx -y tensorgrid-mcp` runs the latest published version, 0.19.14 on 13 Dec 2026) |
 
 The same package is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp); all three run the same server. These three names are the only npm packages TensorGrid publishes.
 
-The hosted server and the stdio package both have 55 tools, including the four Strike tools, the six Hourbox tools and `claim_raeto_settle` (`place_gpu_bid`, `get_gpu_bid`, `list_gpu_bids`, `cancel_gpu_bid`). The stdio server is a thin wrapper that calls the HTTP API at `TENSORGRID_API_URL` (default: the public host).
+Both expose the same tools. The stdio server is a thin wrapper that calls the HTTP API at `TENSORGRID_API_URL` (default: the public host).
 
 ## Client setup
 
@@ -80,7 +80,7 @@ Use the hosted URL with a client that supports Streamable HTTP, or run the stdio
 TENSORGRID_API_URL=https://api.tensorgrid.run npx -y tensorgrid-mcp --help
 ```
 
-From a checkout of this repository instead: `npm install` at the root, then `node mcp/index.js --help`.
+From a checkout of this repository instead: `cd mcp && npm install`, then `node index.js --help`.
 
 ## Tools
 
@@ -130,8 +130,19 @@ To use a local image, upload it first with `POST /api/v1/uploads` (API key, mult
 | `get_gpu_bid` | One Strike: status, hold, why it waits, fill and receipt | `bid_id` | API key |
 | `list_gpu_bids` | Your Strike orders, newest first | none | API key |
 | `cancel_gpu_bid` | Cancel an open Strike and release the whole hold. Charges nothing | `bid_id` | API key |
+| `quote_hourbox` | Lock the live lowest rate for a GPU type and minutes, and price an Hourbox | see [HOURBOX.md](HOURBOX.md) | none |
+| `buy_hourbox` | Buy an Hourbox from credits, or with x402 (the payer wallet signs). Minted to the wallet you name | see [HOURBOX.md](HOURBOX.md) | API key or wallet (x402) |
+| `get_hourbox` | One Hourbox: GPU, minutes, locked rate, holder on chain, status and receipts | see [HOURBOX.md](HOURBOX.md) | none |
+| `list_hourboxes` | Hourboxes a wallet holds right now | see [HOURBOX.md](HOURBOX.md) | none |
+| `start_hourbox_redeem` | Every check before anything is used, then typed_data for the wallet that holds the token to sign | see [HOURBOX.md](HOURBOX.md) | API key |
+| `redeem_hourbox` | Send the holder's signature. The token is used up and, for a GPU, a Strike at the locked rate starts | see [HOURBOX.md](HOURBOX.md) | API key |
 | `quote_tgrd_topup` | Quote credits paid with TGRD at 10% off compute (live pool price, no fallback). Returns tgrd_amount, pay_to, a transfer call and a Permit2 message | `credit_usdc` (and `wallet` when no API key) | none yet |
 | `submit_tgrd_topup` | Pay a TGRD credit quote with a transfer tx hash or a Permit2 signature. The user's wallet signs or sends; this tool holds no keys | `quote_id`, then `tx_hash` or `authorization` + `signature` | the user's wallet pays TGRD |
+| `list_qpu_devices` | Compare quantum devices: our simulator, IBM Quantum and Amazon Braket devices (Braket for comparison only) | none | none |
+| `quote_qpu_job` | Estimate one quantum job: seconds of QPU time and our price where we run it. Nothing is submitted | `device` | none |
+| `run_hybrid_job` | One job, one payment, one receipt: a quantum step (quantum simulation by default) seeds a FLUX.1 [schnell] image made on GPUs | `prompt` | wallet (x402) or API key |
+| `verify_receipt` | Check a receipt by its hash: anchor on chain and the ML-DSA-65 post-quantum signature | `leaf` | none |
+| `claim_raeto_settle` | Add credits for a paid Raeto Settle invoice (Stock Tokens or WETH swapped to USDG and sent to pay_to on Robinhood Chain). Checks the invoice with Raeto and the tx on chain (sent by the key's wallet, 40 confirmations, at most 7 days old), then credits exactly the invoice amount once. A repeat answers `already: true` | `invoice_id`, `tx_hash` | API key |
 
 Read-only tools carry the MCP `readOnlyHint` annotation, so clients can auto-approve them. Every tool that moves USDG or credits carries `destructiveHint: true`, so clients ask the user before it runs.
 
@@ -213,10 +224,13 @@ Then choose Streamable HTTP and enter the `/mcp` URL.
 | `406` or an error about `Accept` | Send `accept: application/json, text/event-stream` |
 | JSON-RPC `-32700` | The body is not valid JSON |
 | A paid tool returns `runs_opening_soon` | Paid runs are not open on that host yet. Nothing was charged |
-| A credit tool says an API key is needed | Add `Authorization: Bearer tgk_...` to the hosted connection, or set `TENSORGRID_API_KEY` for stdio. Create a key on the account page |
 | `rate_limited` | Wait `retry_after_s`. The MCP endpoint shares the API's rate limits |
 | Local stdio server talks to the wrong host | Set `TENSORGRID_API_URL` |
 | `api_timeout` | The API did not answer within `TENSORGRID_API_TIMEOUT_MS` (default 50000). Do not pay again: call the same tool with the returned `idempotency_key` |
 | A paid tool answers `isError: true` with `payment_accepted: false` | The payment was refused and no job ran. Read `error` and `api_message`, fix the cause and ask the user again |
 
 Package details for the stdio server: [mcp/README.md](../mcp/README.md).
+
+## Glama and partner directories
+
+TensorGrid's hosted MCP server (`https://mcp.tensorgrid.run/mcp`) is listed on [Glama](https://glama.ai/mcp/connectors/run.tensorgrid/mcp). AI agents using Raeto Console can also connect via [Raeto MCP](https://api.raeto.cc/mcp/s/tensorgrid-a4c7f4) (38 tools: 20 free read-only tools and 18 paid tools) and pay per tool call from their Raeto USDG balance.
