@@ -1,8 +1,8 @@
-# Solidity consumer example (not deployed)
+# Solidity consumer example
 
 `QuantumDrawConsumer.sol` shows how an onchain app can use a TensorGrid quantum random draw for a raffle, giveaway or reveal order.
 
-**Example only.** It is not deployed by TensorGrid, not audited, and costs nothing until you deploy it yourself. Review it before using it with real value.
+**Code example** for builders to read and adapt. It costs nothing until you deploy it yourself. Review it before using it with real value.
 
 ## How it works
 

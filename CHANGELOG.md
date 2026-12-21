@@ -8,25 +8,22 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 
 ### What changed since 0.23.1
 
-### Add credits: compact 3-way Pay with Raeto switch and updated help
+### Raeto Settle integration: compact 3-way Pay with Raeto switch and updated help
 
 - Add credits now uses a compact 3-way payment switch: Pay normally, Pay with TGRD, and Pay with Raeto.
-- The in-app help panel (?) under Pay with Raeto explains that Raeto Settle invoices come from Raeto's Settle API or MCP (not Raeto Console), links directly to https://docs.tensorgrid.run/#pay-raeto, and points pay-per-call AI agents to https://api.raeto.cc/mcp/s/tensorgrid-a4c7f4.
+- The in-app help panel (?) under Pay with Raeto explains that Raeto Settle invoices come from Raeto's Settle API or MCP, links directly to https://docs.tensorgrid.run/#pay-raeto, and points pay-per-call AI agents to https://api.raeto.cc/mcp/s/tensorgrid-a4c7f4.
 - Raeto Settle configuration hardening: if `TENSORGRID_RAETO_SETTLE_POOLS` is set with no valid address, unbound invoice claims fail closed (`unknown_swap_pool`) instead of accepting any pool.
 
-### Raeto MCP catalog and x402 discovery
+### Raeto MCP integration and x402 discovery
 
 - Raeto MCP catalog expanded to 38 tools (20 free public read-only tools and 18 paid tools) at `https://api.raeto.cc/mcp/s/tensorgrid-a4c7f4`, alongside the full 55-tool hosted MCP server at `https://mcp.tensorgrid.run/mcp`.
 - x402scan and Coinbase Bazaar discovery: OpenAPI now declares `x-payment-info` on paid x402 routes, unauthenticated empty-body probes return HTTP 402 with Bazaar input schemas, and MCP docs link to the Glama connector.
 - Published `tensorgrid-mcp`, `@tensorgrid/mcp`, and `tensorgrid` 0.23.2 on npm.
 
-### Strike: live FLOPX market price line
+### FLOPX Strike integration: live FLOPX market price line
 
 - Strike GPU orders now display the live FLOPX market reference price right next to the max hourly rate (requests include `&src=tensorgrid`).
 
-### Siro seller CPU endpoint ready
-
-- Added the 45-minute CPU block endpoint (`POST /api/v1/siro/cpu-hour`, 4 vCPU / 16 GB RAM at $0.099 per call), `/.well-known/siro.json` payout discovery, and `x-siro-test: 1` test responses without starting a machine. Real calls require `SIRO_WEBHOOK_SECRET`.
 
 ## [0.23.1] - 2026-12-18
 
@@ -55,12 +52,12 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 ### Hourbox: prepaid GPU time as a token
 
 - Buy an Hourbox: one GPU type, a number of minutes and a locked rate (the live lowest rate for that GPU type when you buy). Paid in USDG from credits or with x402.
-- The token is an ERC-721 on Robinhood Chain (Hourbox, HBOX, contract 0x05bbb815c11eef631aa27bd11ecebffa36f363cf). Hold it or send it to any wallet.
+- The token is an ERC-721 on Robinhood Chain (Hourbox, HBOX, contract [0x05bbb815c11eef631aa27bd11ecebffa36f363cf](https://robinhoodchain.blockscout.com/address/0x05bbb815c11eef631aa27bd11ecebffa36f363cf)). Hold it or send it to any wallet.
 - Redeem it on TensorGrid: the wallet that holds it signs, TensorGrid sends it on chain and pays the gas, and the token is used up. A GPU redeem starts a Strike for that GPU type with the locked rate as its max: billed per second at the live rate, never above the locked rate, and the unused balance is returned to credits. A credits redeem moves its value to credits.
 - Checks before anything is used: the holder, one redeem per token, a live offer at or under the locked rate, the redeem-by date (30 days for a GPU; credits any time), one running GPU per account.
 - Receipts: the mint transaction carries the buy receipt hash (`GET /api/v1/hourbox/receipts/{hash}`); the redeem transaction is the redeem receipt.
 - New routes under `/api/v1/hourbox` and `/api/v1/account/hourbox`, the app page GPUs, Hourbox, and 6 MCP tools: quote_hourbox, buy_hourbox, get_hourbox, list_hourboxes, start_hourbox_redeem, redeem_hourbox.
-- Prepaid compute, not an investment: no yield, it is not bought back, and a token's value never goes up.
+- Prepaid GPU time for compute on TensorGrid.
 - Live on the hosted service from 0.23.0. On a self-hosted server it is off by default: `TENSORGRID_GPU_HOURS=1` and `TENSORGRID_GPU_HOURS_CONTRACT` turn it on.
 
 ### Strike: receipts name the real funding
@@ -87,7 +84,7 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 
 ### What changed since 0.22.3
 
-- Pay with Raeto Settle: pay a Raeto Settle invoice from your Stock Tokens or WETH on Robinhood Chain. Settle swaps them to USDG and sends it to TensorGrid's pay-to address, then you claim it once and the exact invoice amount is added to your credits. The credits pay for AI runs, GPU and CPU rentals, bookings and QPU jobs.
+- Raeto Settle integration: pay a Raeto Settle invoice from your Stock Tokens or WETH on Robinhood Chain. Settle swaps them to USDG and sends it to TensorGrid's pay-to address, then you claim it once and the exact invoice amount is added to your credits. The credits pay for AI runs, GPU and CPU rentals, bookings and QPU jobs.
 - API: `POST /api/v1/payments/raeto-settle/claim` (also `/v1/payments/raeto-settle/claim`) with `{"invoiceId":"inv_...","txHash":"0x..."}`, signed in with your wallet or an API key with the run scope. Answers `201` credited with `amount_usdc` and `entry_id`, or `200` with `already: true` on a repeat.
 - Checks before any credit: the invoice is paid, pays USDG to TensorGrid's pay-to address and has a valid amount; the transaction was sent by the signed-in wallet, succeeded on Robinhood Chain (chain 4663) with 40 confirmations, is at most 7 days old and is not a signed x402 payment. Each invoice and each transaction is credited once, on the same lock as deposits and signed payments.
 - App: Add credits now has a "Paid with Raeto Settle?" box. Enter the invoice ID and the transaction hash, press Claim credits, and see the amount added and your new balance. The ledger shows the entry as a Raeto Settle payment.
@@ -190,7 +187,7 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 
 - Free first run: a new wallet can claim 1 USDG of bonus credit once, 200 claims in total and 50 USDG per UTC day.
 - Open models (fewer filters), opt-in only.
-- Contract check (optional, free) and the deep contract scan listing (optional). An exploit check, not an audit.
+- Contract check (optional, free) and the deep contract scan listing (optional). An exploit check.
 - MCP package 0.20.1 (37 tools).
 
 ### Free first run
@@ -216,7 +213,7 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 - New `GET /api/v1/contract-check/{address}` and MCP tool `contract_check`: a free exploit check of a contract that is live on Robinhood Chain (chain 4663), done by an independent exploit checker on a fresh test chain. The contract's source must be verified.
 - Only runs when you call it. It is never used for quotes, payments or routing, never a default, and a payment never waits on it.
 - Fails open: a busy, slow, paused or over-limit checker gives `status: check_unavailable` (HTTP 200) and nothing else on TensorGrid is affected. Status shows it as a "Contract check (optional)" component.
-- Plain answer: found, a short summary, attempts, conditions checked, contract name when known and checked_at, with the line "This is an exploit check, not an audit. No exploit found does not prove a contract is safe." If found is true only a summary and a flag are returned, never exploit code.
+- Plain answer: found, a short summary, attempts, conditions checked, contract name when known and checked_at, with the line "This is an exploit check. Read the result together with your own review of the contract." If found is true only a summary and a flag are returned, never exploit code.
 - Results are cached for 6 hours per address. Each connection gets 10 checks a day and TensorGrid keeps a daily cap in total. A wallet address answers `no_contract` without using any of the quota.
 - MCP: 36 tools on `/mcp` (35 before).
 
@@ -225,7 +222,7 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 - New `GET /api/v1/deep-contract-scan/offer` and MCP tool `deep_contract_scan_offer`: a listing of a deeper paid exploit scan of Solidity source, done by an independent exploit checker. Read only and free.
 - Direct pay: agents pay the scan endpoint themselves over x402 (0.10 USDG per scan, network eip155:4663). TensorGrid handles no money for it, takes no fee, makes no call to the checker and never sees the source or the result. No markup at launch.
 - Never a default and never picked by the router. It is not in the model list, not in quotes and not in any payment path. Paused while the scan address is not set or `TENSORGRID_DEEP_SCAN=0`.
-- The offer pins the network, asset, amount and pay-to so an agent can compare them with the scan endpoint's 402 answer. It says plainly that the source is read by the scan provider's server and is not in a secure enclave.
+- The offer pins the network, asset, amount and pay-to so an agent can compare them with the scan endpoint's 402 answer. It says plainly that the source is read by the scan provider's server.
 - Status shows a "Deep contract scan (optional)" component.
 - MCP: 37 tools on `/mcp` (36 before).
 
@@ -309,7 +306,7 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 - Changed: the deposit minimum is 1 USDG on both deposit paths (a pasted transfer to `deposit.pay_to` and a plain transfer picked up by the transfer watcher). A smaller transfer to `pay_to` is never lost: it is kept per sender, shown in `GET /api/v1/account` as `deposit.below_minimum`, and credited as one deposit once the kept total reaches 1 USDG, or together with that wallet's next deposit. A pasted hash for it answers `202` with `kept: true`. Transfers mined before the change keep the old 0.01 USDG rule, and so does a transfer that paid for a quote that had expired. New settings: `TENSORGRID_MIN_DEPOSIT_LEGACY_USDC` and `TENSORGRID_MIN_DEPOSIT_CUTOVER_BLOCK`.
 - Changed: text to speech (`elevenlabs-tts-turbo-v2.5`, `elevenlabs-tts-multilingual-v2`, `minimax-speech-2.8-turbo`) is billed per character instead of per started 1,000 characters: the price per character times the characters sent. A 1-character job on Turbo v2.5 now costs 0.000055 USDG instead of 0.055; 1,000 characters still cost 0.055. `quantity` in a speech quote is the character count, counted in UTF-16 code units (a letter or space is 1, most emoji are 2). The text can be 1 to 5,000 characters; a longer text gets an error that names the limit, and control characters such as NUL are refused.
 - Changed: the older unversioned `/api/*` paths that have an `/api/v1` successor (`/api/gpus`, `/api/prices`, `/api/models`, `/api/quote`, `/api/inference/{model}`, `/api/quote/{quote_id}/commit`, `/api/commit`, `/api/jobs`, `/api/jobs/{job_id}`, `/api/x402/inference/{model}`, `/api/gpu/offers`, and now `/api/health`, `/api/config` and `/api/chain`) stop after Tue, 12 Jan 2027 00:00:00 GMT. Until then they work as before. Every answer from them, errors included, carries `Deprecation: @1797033600` (RFC 9745), a `Sunset` header with that date and a `Link` to the `/api/v1` path, and browsers can read these headers. The site and the app call only `/api/v1` paths.
-- Changed: the optional market data jobs name their provider "outside market data provider" in model lists, job answers, MCP output and new receipts. Receipts written before this keep their stored value, so they still verify. Results keep the "Hypothetical, not financial advice" label; the provider link is no longer sent.
+- Changed: the optional market data jobs name their provider "outside market data provider" in model lists, job answers, MCP output and new receipts. Receipts written before this keep their stored value, so they still verify. Results keep the "Hypothetical" label; the provider link is no longer sent.
 - Added: owner token rotation. `TENSORGRID_OWNER_TOKEN_SHA256_NEXT` is accepted together with the current owner token, and a client that sends 5 wrong owner tokens in 15 minutes is locked out for a while.
 - Fixed: Strike answers `400 bad_gpu` for a GPU it cannot book before it checks the price cap, and stores a GPU name with extra spaces collapsed.
 - Fixed: rate limit answers say how many seconds to wait. `GET /api/v1/health` shows `chain_block` as degraded when the chain RPC does not answer.
@@ -349,7 +346,7 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 ## [0.19.11 update] - 2026-12-10
 
 - Added: every live GPU offer (`GET /api/v1/gpu/offers`, MCP `list_gpu_offers`) has `generation`, `compute_class`, `spec_tflops_bf16`, `spec_approx` and `spec_source`, from a GPU spec table (`server/gpuSpecs.js`). `compute_class` is Entry (under 100), Mid (100 to 249), High (250 to 699) or Top (700 and up), by the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU, without sparsity. A GPU type not in the table is Not rated. `vram_gb` stays the value the cloud lists. The answer also has `compute_class_note`. Existing fields are unchanged.
-- Added: the live offers table on /gpus has a "What you get" column (chip generation, VRAM, compute class and "up to X TFLOPS", marked approx when the figure is worked out from a vendor number). It replaces the plain VRAM column. The app's GPU rental list shows generation and class chips next to the VRAM chip, and the offers under a GPU say its figure. Both lists say what the class means: a spec rating, not a benchmark.
+- Added: the live offers table on /gpus has a "What you get" column (chip generation, VRAM, compute class and "up to X TFLOPS", marked approx when the figure is worked out from a vendor number). It replaces the plain VRAM column. The app's GPU rental list shows generation and class chips next to the VRAM chip, and the offers under a GPU say its figure. Both lists say what the class means: a spec rating from the vendor's published figures.
 - Added: the app's GPU detail page (/gpus/<gpu>) has a "What you get" card: chip generation, VRAM per GPU, compute class, "up to X TFLOPS" (approx when worked out from a vendor number), the vendor spec source link and the compute class note.
 - Changed: for H100 and H200, the spec figure follows the form factor when the catalog names say it (H100 SXM 989, H100 PCIe 756, H200 SXM 989, H200 NVL 835). When the form factor is not named, the lower figure is used, so it is never too high. When a GPU type's offers have different figures, the app list and the GPU detail page show the lowest one for the GPU and each offer shows its own.
 - Changed: spec source links were checked one by one. B200 and B300 now link the NVIDIA Blackwell Architecture Technical Brief, which prints FP16/BF16 Tensor Core 2.2 petaFLOPS dense (2,200 TFLOPS, not marked approx), GH200 the NVIDIA GH200 datasheet (990 dense), L4 the NVIDIA Ada data center whitepaper, RTX 4000 Ada its datasheet, and Gaudi 2 the Intel Gaudi 2 whitepaper.
@@ -365,7 +362,7 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 
 ## [0.19.11] - 2026-12-09
 
-- Added: two optional market data jobs, `strategy-backtest` and `market-scan`, in a new category "Market data (optional)". A strategy backtest replays momentum, mean reversion or your own rules on 1 to 3 markets over the last 1 to 30 days of hourly prices and compares it with simply holding. A market scan lists the markets the provider tracks at the latest hourly close with price, 1 hour and 24 hour change, 48 hour z-score, 14 hour RSI and trend. Both are computed by an outside market data provider. Paper results on past prices, not investment advice.
+- Added: two optional market data jobs, `strategy-backtest` and `market-scan`, in a new category "Market data (optional)". A strategy backtest replays momentum, mean reversion or your own rules on 1 to 3 markets over the last 1 to 30 days of hourly prices and compares it with simply holding. A market scan lists the markets the provider tracks at the latest hourly close with price, 1 hour and 24 hour change, 48 hour z-score, 14 hour RSI and trend. Both are computed by an outside market data provider. Paper results on past prices, shown as hypothetical.
 - Price: no margin. 0.03 USDG per backtest and 0.02 USDG per scan, the same as the provider's price per call. You pay TensorGrid in USDG (x402 or credits); TensorGrid then pays the provider over x402 from its own payer wallet.
 - Opt-in only: these jobs run only when you name `strategy-backtest` or `market-scan`. They are never a default and never preselected. The router and auto mode never pick them unless the caller lists the model id in `job.models`.
 - Isolated and off by default: switched on only with `TENSORGRID_PARTNER_JOBS=1`. While off they are not listed and answer `unknown_model`. Nothing contacts the provider at startup or on page load. Before you pay, TensorGrid checks the provider with a short timeout; if it is down, slow, closed, changed its price or our payer wallet is low, the job is refused with `503 partner_job_unavailable` and nothing is charged. If the provider fails, times out or returns an unreadable answer after you paid, the payment is refunded automatically to your TensorGrid credits.
@@ -379,7 +376,7 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 
 ## [0.19.10] - 2026-12-09
 
-- Added: an optional `sigil_memory` field on paid runs and GPU rentals. An agent that pins its memory in Sigil (the `pin_memory` tool) can pass exactly the pointer it gets back: `sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>` (host: lowercase hostname, IPv4 address or bracketed IPv6 address, with an optional port 1 to 65535, folder 8 to 64 characters of `A-Z a-z 0-9 _ -`, version digits only without leading zeros, at most 300 characters). It is saved on the job, shown on the receipt and in the app as Sigil memory, and included in the receipt hash. It works on the quote, commit, x402, jobs, credit run, image generation, random draw, route and GPU rental calls, and as an optional argument on the MCP tools `get_quote`, `pay_and_run`, `run_with_credits`, `run_quantum_circuit`, `random_draw`, `route_job` and `rent_gpu_with_credits` (their schemas carry the same `pattern` and `maxLength`).
+- Added: Sigil integration, an optional `sigil_memory` field on paid runs and GPU rentals. An agent that pins its memory in Sigil (the `pin_memory` tool) can pass exactly the pointer it gets back: `sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>` (host: lowercase hostname, IPv4 address or bracketed IPv6 address, with an optional port 1 to 65535, folder 8 to 64 characters of `A-Z a-z 0-9 _ -`, version digits only without leading zeros, at most 300 characters). It is saved on the job, shown on the receipt and in the app as Sigil memory, and included in the receipt hash. It works on the quote, commit, x402, jobs, credit run, image generation, random draw, route and GPU rental calls, and as an optional argument on the MCP tools `get_quote`, `pay_and_run`, `run_with_credits`, `run_quantum_circuit`, `random_draw`, `route_job` and `rent_gpu_with_credits` (their schemas carry the same `pattern` and `maxLength`).
 - Added: your own receipts can be looked up by that pointer: `GET /api/v1/receipts?sigil_memory=<pointer>` (also `GET /api/v1/account/jobs` and `GET /api/v1/account/gpu/rentals`, and `list_receipts` and `list_my_jobs` in MCP). After a rollback, an agent can see which jobs were already paid. These lookups need the owner's session or API key and show only that owner's jobs. There is no public lookup. The answer to the receipts lookup also has `already_paid`, and a lookup with no match says "No receipts match this Sigil memory pointer."
 - Added: the public proof of a random draw (`GET /api/v1/random/draws/{leaf}` and the draw page) shows the pointer when there is one, and `receipt.fields_committed` lists `sigil_memory`. No wallet is shown.
 - Changed: the pointer is checked on every request that can carry it (quote, commit, the paid retry, credit runs and rentals), before the payment header is read and before anything is charged. Spaces and line breaks around the pointer are removed first. Omitted, `null` or an empty string means no pointer; any other invalid value is `400 bad_sigil_memory` (with `field` and the rules in `message`), even with a bad payment header or while GPU rental is not open. A quote keeps the pointer it was made with: repeating it when you commit or pay is fine, leaving it out saves the quote's pointer, and a different one (or one added to a quote made without) is `400 sigil_memory_mismatch` with nothing charged.
@@ -538,14 +535,14 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 - Public verify: `GET /api/v1/random/draws/{leaf}` and the page `tensorgrid.run/draw?leaf=0x...` show the request, every bit, the mapping, the outcome, the device and IBM job id, and the anchor transaction, and recompute everything in the browser. No wallet, no job id. Finished draw jobs carry `links.draw_verify_url`.
 - Auto-route. `POST /api/v1/route/quote` takes a job (`quantum`, `model` or `gpu`) and constraints (`max_price_usdg`, `need_real_hardware`, `max_wait_seconds`) and returns `chosen` with `reasons`, `alternatives` with exact prices and why each was not picked, and the calls to run it. Only targets that run today are compared; real hardware is picked only when asked for, configured, and allowed by the max wait. `POST /api/v1/route/run` runs the pick through x402 or credits (GPU rentals are not started by route/run). The QGrid Lab has an Auto pick button that shows the pick and the reasons.
 - MCP: `quote_random_draw`, `random_draw`, `verify_random_draw`, `quote_route`, `route_job` (29 tools). The MCP package is 0.17.0.
-- Docs: new Quantum random draws and Auto-route sections with curl, JavaScript and MCP examples; OpenAPI, llms.txt, skill.md, README and the developers page updated. `examples/solidity` in the public repo has a consumer contract example (not deployed, not audited).
+- Docs: new Quantum random draws and Auto-route sections with curl, JavaScript and MCP examples; OpenAPI, llms.txt, skill.md, README and the developers page updated. `examples/solidity` in the public repo has a consumer contract example (code example).
 - Fix: the three QGrid cards on the landing page showed "? USDG" since the simulator ids left the public catalog. They now show the IBM Quantum hardware price, 4.158 USDG per job (estimate).
 - Catalog prices, caps and the 27 listed models are unchanged. The two draw models are reached through `/api/v1/random` and stay out of the catalog list.
 - npm: the MCP server is published as [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.17.0. The same server is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp). Run it with `npx -y tensorgrid-mcp`. The docs, FAQ and skill file no longer say publishing is scheduled.
 
 ## [0.16.0] - 2026-12-04
 
-- QGrid Lab is live while you build. A free preview runs in your browser (labelled "Preview in your browser, not hardware"; it costs nothing and does not use the free runs): step through the circuit with play, pause, back, next and speed, and the current gate column lights up. Each qubit has its own Bloch sphere whose arrow moves step by step; entangled qubits show their reduced state and purity, with a plain-words note. Probability bars switch from "before measurement" to "after measurement".
+- QGrid Lab is live while you build. A free preview runs in your browser (labelled "Preview in your browser"; it costs nothing and does not use the free runs): step through the circuit with play, pause, back, next and speed, and the current gate column lights up. Each qubit has its own Bloch sphere whose arrow moves step by step; entangled qubits show their reduced state and purity, with a plain-words note. Probability bars switch from "before measurement" to "after measurement".
 - A "What is happening" line explains each step in plain words, for example "H puts q0 in an equal mix of 0 and 1."
 - Your own circuit has templates (Bell pair, GHZ 3, coin flip, superposition, plus interference and 8-bit dice) and click-to-add gates: pick a gate, then tap a wire (two-qubit gates take a control wire, then a target). Undo, clear and a qubit count control are included, and the OpenQASM box stays in sync both ways.
 - Job tracker in the Lab: a timeline of the states our job API records for the run (checks passed, paid, sent to IBM Quantum, running, results back, charged, receipt anchored), each with its real time. Nothing is shown that the backend did not report. While a hardware job waits, it shows the live status and queue position from the existing job poll.
@@ -590,7 +587,7 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 - QGrid real hardware, locally: IBM Quantum is the first adapter. Open Plan has no minimum deposit (free 10 minutes of QPU time per 28-day rolling window). Jobs are submitted to the IBM Runtime Sampler, then polled. There is no silent fallback to the simulator. If the key or instance is missing, the API returns 503 hardware_not_configured and a paid job is refunded to credits.
 - Product split follows how quantum clouds actually sell work. Raw hardware compute and a few agent-facing applications are first-class catalog models (same catalog card, playground, x402, MCP and docs as every other model). Textbook algorithms stay Lab presets (and also run on hardware through qgrid-qpu). We did not turn every tutorial circuit into its own SKU.
 - Six hardware catalog models, priced at 1.76 USDG per QPU second, quoted before you pay (4.15184 USDG quoted for one circuit at 1,024 shots). Models: qflip-hw, qgrid-qpu, qgrid-qdraw-hw, qgrid-optimize-hw, qgrid-energy-hw, qgrid-entangle-hw.
-- New Lab and simulator presets that also run cheaply on the simulator: Bernstein-Vazirani, Deutsch-Jozsa, a measurement draw, a small MaxCut (QAOA-style demo), a 2-qubit energy estimate demo, and a CHSH-style entanglement check. Honest limits are documented: no certified randomness, no general optimizer, no production chemistry result, and CHSH S can land either side of 2 on noisy hardware.
+- New Lab and simulator presets that also run cheaply on the simulator: Bernstein-Vazirani, Deutsch-Jozsa, a measurement draw, a small MaxCut (QAOA-style demo), a 2-qubit energy estimate demo, and a CHSH-style entanglement check. The docs describe what each result shows: public proofs for draws, a small demo optimizer, no production chemistry result, and CHSH S can land either side of 2 on noisy hardware.
 - Async jobs: submit returns status queued; GET /api/v1/jobs/{id} (and MCP get_job) polls IBM until done, failed or timed out (default 30 minutes). The receipt Backend field is the real device name and includes the IBM job id. Failed and timed-out paid jobs are refunded to credits.
 - MCP still has 24 tools. list_quantum_presets and run_quantum_circuit now cover hardware (target=hardware) and the new presets. Free trials stay on the three simulator models only.
 - Checked on a real IBM device (ibm_fez, Open Plan): every hardware model ran end to end, counts came back close to the simulator's ideal with the usual hardware noise. Fixes from those runs: circuits are converted to the device's native gates and qubit layout before submit (IBM refuses anything else), the device with the shortest queue is picked, hex samples become counts, the last poll of a finished job returns the job (it returned a wrapper), qgrid-qpu with a qasm and no preset runs your circuit instead of the ghz default, and qpu_seconds (QPU time IBM billed, about 2 s per job in these runs) is shown on the job and the receipt, outside the receipt hash.

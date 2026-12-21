@@ -27,7 +27,7 @@ curl -s -X POST "$B/api/v1/account/gpu/bids" \
 | `ssh_public_key` | yes | Installed on the machine so only you can log in |
 | `gpu` | one of these three | A whole GPU name such as `A4000` or `L40S`. A name without a memory size matches every size of that chip (`A100` matches A100 40GB and A100 80GB). It never matches part of a name: `A10` is not `A100`, `L4` is not `L40` |
 | `min_vram_gb` | one of these three | Smallest VRAM per GPU |
-| `min_compute_class` | one of these three | `Entry`, `Mid`, `High` or `Top`, the same class as on the offers list. It is a vendor spec rating, not a benchmark |
+| `min_compute_class` | one of these three | `Entry`, `Mid`, `High` or `Top`, the same class as on the offers list. It is a vendor spec rating |
 | `num_gpus` | no | 1 (Strike books one GPU per order) |
 | `clouds`, `regions` | no | Lists of short names to allow |
 | `idle_stop_minutes` | no | 5 to 240. The rental stops when no keep-alive arrives for this long |

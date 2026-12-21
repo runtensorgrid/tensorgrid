@@ -2,9 +2,9 @@
 
 An Hourbox is prepaid GPU time on TensorGrid, held as a token on Robinhood Chain (chain 4663). One token covers one GPU type, a number of minutes and a locked rate: the most it pays per hour. Hold it, send it to any wallet, and redeem it on TensorGrid for a GPU rental.
 
-It is prepaid compute, not an investment. It has no yield, TensorGrid does not buy it back, and its value never goes up.
+It is prepaid GPU time for compute on TensorGrid.
 
-- Token: Hourbox (HBOX), ERC-721, one token per purchase. Contract on Robinhood Chain: 0x05bbb815c11eef631aa27bd11ecebffa36f363cf.
+- Token: Hourbox (HBOX), ERC-721, one token per purchase. Contract on Robinhood Chain: [0x05bbb815c11eef631aa27bd11ecebffa36f363cf](https://robinhoodchain.blockscout.com/address/0x05bbb815c11eef631aa27bd11ecebffa36f363cf).
 - Contract on Robinhood Chain: `GET /api/v1/hourbox` (`token.contract`).
 - Paid in USDG, from credits or with x402.
 

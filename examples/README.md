@@ -57,4 +57,4 @@ Claude Code: `claude mcp add --transport http tensorgrid https://mcp.tensorgrid.
 
 | File | What it is |
 |---|---|
-| [`solidity/QuantumDrawConsumer.sol`](solidity/QuantumDrawConsumer.sol) | Onchain consumer for a quantum random draw: commit the request hash, post the result with the receipt hash. **Example only, not deployed, not audited** (compiles with solc 0.8.24). See [`solidity/README.md`](solidity/README.md) |
+| [`solidity/QuantumDrawConsumer.sol`](solidity/QuantumDrawConsumer.sol) | Onchain consumer for a quantum random draw: commit the request hash, post the result with the receipt hash. **Code example** (compiles with solc 0.8.24). See [`solidity/README.md`](solidity/README.md) |

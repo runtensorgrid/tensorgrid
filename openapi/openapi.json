@@ -17638,7 +17638,7 @@
         "tags": [
           "Token"
         ],
-        "summary": "Optional free exploit check of a contract that is live on Robinhood Chain (chain 4663), done by an independent exploit checker. An exploit check, not an audit: no exploit found does not prove a contract is safe. Only runs when you call it, never used for payments. Results are cached for 6 hours. Without sign-in each connection gets 10 checks a day; with a session or API key (Authorization: Bearer) the count is per account instead (50 a day by default, partners can have more). If the checker is busy, slow or paused the answer is 200 with status check_unavailable and nothing else is affected. If found is true only a summary and a flag are returned.",
+        "summary": "Optional free exploit check of a contract that is live on Robinhood Chain (chain 4663), done by an independent exploit checker. An exploit check: read the result together with your own review of the contract. Only runs when you call it, never used for payments. Results are cached for 6 hours. Without sign-in each connection gets 10 checks a day; with a session or API key (Authorization: Bearer) the count is per account instead (50 a day by default, partners can have more). If the checker is busy, slow or paused the answer is 200 with status check_unavailable and nothing else is affected. If found is true only a summary and a flag are returned.",
         "parameters": [
           {
             "name": "address",
@@ -17769,7 +17769,7 @@
         "tags": [
           "Token"
         ],
-        "summary": "Optional listing of a deeper paid exploit scan of Solidity source, done by an independent exploit checker. Read only and free: it describes the offer (price 0.10 USDG per scan, network eip155:4663, asset, pay-to, the scan endpoint, request body, x402 steps) and makes no call to the checker. You pay the scan endpoint directly over x402 from your own wallet; TensorGrid handles no money for it and never sees your source or the result. An exploit check, not an audit. Paused while it is switched off.",
+        "summary": "Optional listing of a deeper paid exploit scan of Solidity source, done by an independent exploit checker. Read only and free: it describes the offer (price 0.10 USDG per scan, network eip155:4663, asset, pay-to, the scan endpoint, request body, x402 steps) and makes no call to the checker. You pay the scan endpoint directly over x402 from your own wallet; TensorGrid handles no money for it and never sees your source or the result. An exploit check. Paused while it is switched off.",
         "responses": {
           "200": {
             "description": "The offer, or status paused",
@@ -28339,7 +28339,7 @@
         "tags": [
           "Hourbox"
         ],
-        "summary": "How Hourbox works: on or paused, the token contract (ERC-721 on Robinhood Chain), the minutes range, the redeem-by days and the rules in plain sentences. A token is prepaid GPU time, not an investment.",
+        "summary": "How Hourbox works: on or paused, the token contract (ERC-721 on Robinhood Chain), the minutes range, the redeem-by days and the rules in plain sentences. A token is prepaid GPU time for compute on TensorGrid.",
         "responses": {
           "200": {
             "description": "OK",
@@ -31612,7 +31612,7 @@
                       "High",
                       "Top"
                     ],
-                    "description": "Spec rating from the offer list, not a benchmark"
+                    "description": "Spec rating from the vendor figures on the offer list"
                   },
                   "num_gpus": {
                     "type": "integer",
@@ -37150,7 +37150,7 @@
               "Top",
               "Not rated"
             ],
-            "description": "Groups GPUs by the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU: Entry under 100, Mid 100 to 249, High 250 to 699, Top 700 and up. A spec rating, not a benchmark. Not rated when no verified vendor figure is in the table"
+            "description": "Groups GPUs by the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU: Entry under 100, Mid 100 to 249, High 250 to 699, Top 700 and up. A spec rating from the vendor's published figures. Not rated when no verified vendor figure is in the table"
           },
           "spec_tflops_bf16": {
             "type": [

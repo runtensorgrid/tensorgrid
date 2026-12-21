@@ -9,7 +9,7 @@ Pick winners, shuffle a reveal order, roll dice or flip coins for raffles, givea
 | Backend | Model | Price | Use |
 |---|---|---|---|
 | IBM Quantum hardware | `qgrid-draw-hw` | about 4.15 USDG quoted per draw (1.76 USDG per QPU second, quoted from the draw's shots); you pay only for the QPU seconds IBM reports and the unused balance goes back to your credits | Live draws. Queued; poll the job. Amount returned to credits if it fails or waits more than 30 minutes |
-| Simulator | `qgrid-draw` | 0.0022 USDG per draw | Testing your integration. Software random numbers, not hardware, and labelled that way |
+| Simulator | `qgrid-draw` | 0.0022 USDG per draw | Testing your integration. Software random numbers, and labelled that way |
 
 ### Request
 
@@ -72,11 +72,11 @@ The receipt leaf of a draw adds `draw: { v, request_hash, bits_hash, seed, outco
 
 ### What it proves
 
-Both draw routes take the optional `sigil_memory` described in [api-reference.md](api-reference.md#sigil-pinned-memory-on-a-receipt); the pointer is on the receipt and on the verify page. The verify page proves that the outcome follows from the published request and the bits shown, by the published mapping, and that the receipt committing to them was anchored after the run. It does not by itself prove which device produced the bits: the IBM device name and IBM job id are recorded for that. Every paid draw gets its own receipt, so a host should publish the request hash before the draw and the verify link of the one draw that counts. This is not certified randomness.
+Both draw routes take the optional `sigil_memory` described in [api-reference.md](api-reference.md#sigil-pinned-memory-on-a-receipt); the pointer is on the receipt and on the verify page. The verify page proves that the outcome follows from the published request and the bits shown, by the published mapping, and that the receipt committing to them was anchored after the run. It does not by itself prove which device produced the bits: the IBM device name and IBM job id are recorded for that. Every paid draw gets its own receipt, so a host should publish the request hash before the draw and the verify link of the one draw that counts. Each draw comes with a public proof you can check.
 
 ### Onchain apps
 
-`examples/solidity/QuantumDrawConsumer.sol` is an example consumer contract: it stores the request hash before a draw and lets the owner post the outcome with the receipt hash after it. Example only: not deployed, not audited.
+`examples/solidity/QuantumDrawConsumer.sol` is an example consumer contract: it stores the request hash before a draw and lets the owner post the outcome with the receipt hash after it. A code example for builders to read and adapt.
 
 ## Auto-route
 
@@ -89,7 +89,7 @@ Send one job and your limits. TensorGrid compares the targets that run today (QG
 | `constraints.need_real_hardware` | `true` to require IBM Quantum hardware |
 | `constraints.max_wait_seconds` | Longest wait you accept. Hardware is considered only when this allows the 30 minute job timeout, because IBM queue time is not known in advance |
 
-Rules: the lowest-priced target that fits every limit wins. Circuits never go to a GPU rental (a machine billed by the minute, not a circuit runner); it is listed with its price to compare.
+Rules: the lowest-priced target that fits every limit wins. Circuits never go to a GPU rental (a machine billed by the minute); it is listed with its price to compare.
 
 | Method | Path | What it does | Money |
 |---|---|---|---|
@@ -114,7 +114,7 @@ curl -X POST https://api.tensorgrid.run/api/v1/route/quote \
   },
   "alternatives": [
     { "target": "hardware", "model": "qgrid-qpu", "amount_usdc": "4.15184", "rejected": "over your max price (4.15184 USDG > 1 USDG)" },
-    { "target": "gpu", "model": "gpu-rental", "amount_usdc": "0.05225", "rejected": "a GPU rental is a machine billed by the minute, not a circuit runner; ..." }
+    { "target": "gpu", "model": "gpu-rental", "amount_usdc": "0.05225", "rejected": "a GPU rental is a machine billed by the minute; ..." }
   ]
 }
 ```
