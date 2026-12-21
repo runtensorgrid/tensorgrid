@@ -90,7 +90,7 @@ npm run example:quickstart    # status, GPU prices, models, a price and a quote
 npm run example:mcp-tools     # list the hosted MCP tools and call one
 ```
 
-Every example in TypeScript, curl and Python is listed in [`examples/`](https://github.com/runtensorgrid/tensorgrid/blob/main/examples/README.md), including a payment client that signs `exact` payments.
+Every example in TypeScript, curl and Python is listed in [`examples/`](https://github.com/runtensorgrid/tensorgrid/blob/main/examples/README.md), including a payment client that signs `exact` payments. To pay for compute with Robinhood Chain Stock Tokens through Raeto Settle, see [`examples/stock-token-compute/`](https://github.com/runtensorgrid/tensorgrid/blob/main/examples/stock-token-compute/).
 
 ## How paying works
 

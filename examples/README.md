@@ -24,6 +24,7 @@ TypeScript examples run with [`tsx`](https://github.com/privatenumber/tsx), inst
 | curl | x402 `exact` (needs Foundry `cast`) | `PRIVATE_KEY=0x... sh examples/curl/x402-exact.sh` |
 | curl | Pay from prepaid credits with an API key | `TENSORGRID_API_KEY=tgk_... sh examples/curl/credits.sh` |
 | Python | Read-only tour, standard library only | `npm run example:python` or `python3 examples/python/quickstart.py` |
+| Node.js | Stock Token to compute: list Robinhood Chain Stock Tokens, dry-run a Raeto Settle payment, claim credits and run a model | `node examples/stock-token-compute/stock-token-to-compute.mjs --list-tokens` |
 | Python | x402 `exact` (EIP-3009) | `PRIVATE_KEY=0x... python3 examples/python/x402_exact.py` |
 
 The Python payment clients need `pip install -r examples/python/requirements.txt`.
@@ -35,6 +36,7 @@ The Python payment clients need `pip install -r examples/python/requirements.txt
 | [`typescript/`](typescript/) | [`quickstart.ts`](typescript/quickstart.ts), [`mcp-tools.ts`](typescript/mcp-tools.ts), [`x402-exact.ts`](typescript/x402-exact.ts) |
 | [`curl/`](curl/) | [`quickstart.sh`](curl/quickstart.sh), [`mcp-tools.sh`](curl/mcp-tools.sh), [`x402-exact.sh`](curl/x402-exact.sh), [`credits.sh`](curl/credits.sh) |
 | [`python/`](python/) | [`quickstart.py`](python/quickstart.py), [`x402_exact.py`](python/x402_exact.py), [`requirements.txt`](python/requirements.txt) |
+| [`stock-token-compute/`](stock-token-compute/) | [`stock-token-to-compute.mjs`](stock-token-compute/stock-token-to-compute.mjs), [`tokens.mjs`](stock-token-compute/tokens.mjs), [`README.md`](stock-token-compute/README.md) |
 | [`mcp-config/`](mcp-config/) | Ready config files for MCP clients, see below |
 
 ## About the payment clients
