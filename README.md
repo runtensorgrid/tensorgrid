@@ -79,6 +79,15 @@ Clients that start a local server can run it straight from npm: `npx -y tensorgr
 
 The MCP server has 55 tools, such as GPU prices, live GPU offers, CPU machines, bookings, the model catalog, quotes, spend checks, payments, prepaid credits, quantum random draws and auto-route. Your private key stays in your own wallet: your wallet signs x402 payments, and an optional API key pays from your credits.
 
+### Plugin for Grok Bot and Cursor
+
+This repository is also a plugin for Grok Bot and Cursor. The manifest is [`.cursor-plugin/plugin.json`](.cursor-plugin/plugin.json), and [`mcp.json`](mcp.json) connects to the hosted TensorGrid MCP server at `https://mcp.tensorgrid.run/mcp`.
+
+- In Grok Bot, open **Settings**, then **Plugins**, and add TensorGrid.
+- In Cursor, open **Settings**, then **Plugins**, and add TensorGrid.
+
+Read and price tools work as soon as the plugin is connected. Paid GPU rentals and AI or quantum jobs return an x402 payment request with the exact price, and the user's own wallet signs the payment. Paid jobs return a receipt that is anchored on Robinhood Chain. For prepaid credits, add a TensorGrid API key as the header `Authorization: Bearer tgk_...` on the connection. Create a key at [app.tensorgrid.run/account/keys](https://app.tensorgrid.run/account/keys).
+
 It is listed in the official MCP Registry as `run.tensorgrid/mcp`. A skill file for agents is in [`skills/tensorgrid/SKILL.md`](skills/tensorgrid/SKILL.md), and the same text is served at [`api.tensorgrid.run/skill.md`](https://api.tensorgrid.run/skill.md).
 
 ## Examples

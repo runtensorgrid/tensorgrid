@@ -1,0 +1,25 @@
+{
+  "name": "tensorgrid",
+  "displayName": "TensorGrid",
+  "version": "0.23.2",
+  "description": "Compare GPU prices across clouds, rent GPUs, and run pay-per-output AI models and IBM Quantum QPU jobs. Pay in USDG or $TGRD over x402, or with Robinhood Chain Stock Tokens through Raeto Settle credits, and get a verifiable receipt on Robinhood Chain.",
+  "author": {
+    "name": "TensorGrid"
+  },
+  "homepage": "https://tensorgrid.run",
+  "repository": "https://github.com/runtensorgrid/tensorgrid",
+  "license": "MIT",
+  "logo": "assets/logo.svg",
+  "keywords": [
+    "gpu",
+    "compute",
+    "ai",
+    "mcp",
+    "x402",
+    "robinhood-chain",
+    "quantum",
+    "cloud"
+  ],
+  "category": "integrations",
+  "mcpServers": "./mcp.json"
+}
