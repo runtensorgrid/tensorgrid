@@ -295,7 +295,9 @@ async function payAndRun(api, a, toolName = "pay_and_run", IN = INPUTS, partnerJ
   if (scheme === "usdg-transfer" && !p.tx_hash) return out({ status: 400, body: { error: "payment_incomplete", message: "usdg-transfer needs tx_hash, and only self-hosted test servers that list it in accepts take it. Use scheme exact. Nothing was charged." } });
   const hdr = scheme === "exact" ? await exactHeader(api, p, a) : b64({ x402Version: 1, scheme, network: await networkOf(api), payload: { tx_hash: p.tx_hash, quote_id: a.quote_id, quote_token: a.quote_token } });
   const k = defaultIdemKey(toolName, a);
-  return out(await api("POST", path, { ...(a.sigil_memory ? { body: sigilField(a) } : {}), headers: { "x-payment": hdr, ...idemHdr(k) } }), { paid: true, idem: k });
+  // The paid step repeats the inputs, so a payment sent without quote_id runs exactly what step 1 quoted (shots, options, preset).
+  const paidBody = { ...pickInputs(a, IN), ...sigilField(a) };
+  return out(await api("POST", path, { ...(Object.keys(paidBody).length ? { body: paidBody } : {}), headers: { "x-payment": hdr, ...idemHdr(k) } }), { paid: true, idem: k });
 }
 
 // QGrid: quantum circuits on real IBM Quantum hardware, plus the QGrid simulator, receipt on chain.
@@ -828,7 +830,7 @@ function registerQpuTools(server, api) {
 
   server.registerTool("verify_receipt", {
     title: "Verify a receipt (with the post-quantum signature)", annotations: ro,
-    description: "Public check of any receipt by its hash (leaf): leaf recomputed, the Robinhood Chain anchor read from the chain, and the ML-DSA-65 (FIPS 204) post-quantum signature checked (pq_check: valid, invalid, or not_signed for receipts made before 0.20.0, which still verify by hash and anchor). With signature (and optional public_key) it checks that signature over the leaf instead. Shows no wallet and no job id. Free.",
+    description: "Public check of any receipt by its hash (leaf): leaf recomputed, the Robinhood Chain anchor read from the chain, and the ML-DSA-65 (FIPS 204) post-quantum signature checked (pq_check: valid, invalid, or not_signed for receipts made before 0.23.0, which still verify by hash and anchor). With signature (and optional public_key) it checks that signature over the leaf instead. Shows no wallet and no job id. Free.",
     inputSchema: {
       leaf: z.string().regex(/^0x[0-9a-fA-F]{64}$/).describe("receipt hash"),
       signature: z.string().optional().describe("base64 ML-DSA-65 signature to check (pq_signature.signature)"),

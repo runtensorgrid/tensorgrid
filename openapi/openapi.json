@@ -9420,7 +9420,7 @@
         "tags": [
           "Jobs"
         ],
-        "summary": "Post-quantum check (0.20.0). With { leaf, signature } (and optional public_key, base64): verifies an ML-DSA-65 signature over the UTF-8 message 'tensorgrid-receipt-v1:' + leaf, against the key sent or this host's key. Pure math, nothing stored. With { leaf } only: looks the receipt up and checks its stored signature. Shows no wallet and no job id.",
+        "summary": "Post-quantum check (0.23.0). With { leaf, signature } (and optional public_key, base64): verifies an ML-DSA-65 signature over the UTF-8 message 'tensorgrid-receipt-v1:' + leaf, against the key sent or this host's key. Pure math, nothing stored. With { leaf } only: looks the receipt up and checks its stored signature. Shows no wallet and no job id.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9757,7 +9757,7 @@
         "tags": [
           "QPU compare"
         ],
-        "summary": "Hybrid GPU plus quantum job (0.20.0): one job, one payment, one receipt. A quantum step makes 32 random bits (qgrid-hybrid-image: quantum simulation on our simulator; qgrid-hybrid-image-hw: real IBM Quantum hardware, when the host has it switched on), then a FLUX.1 [schnell] image is made on GPU servers with those bits as its seed. Shows both models, prices, availability and how to pay. Run it like any model: POST /api/v1/x402/qgrid-hybrid-image or POST /api/v1/jobs.",
+        "summary": "Hybrid GPU plus quantum job (0.23.0): one job, one payment, one receipt. A quantum step makes 32 random bits (qgrid-hybrid-image: quantum simulation on our simulator; qgrid-hybrid-image-hw: real IBM Quantum hardware, when the host has it switched on), then a FLUX.1 [schnell] image is made on GPU servers with those bits as its seed. Shows both models, prices, availability and how to pay. Run it like any model: POST /api/v1/x402/qgrid-hybrid-image or POST /api/v1/jobs.",
         "responses": {
           "200": {
             "description": "OK",

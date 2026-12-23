@@ -3849,7 +3849,7 @@
     {
       "name": "verify_receipt",
       "title": "Verify a receipt (with the post-quantum signature)",
-      "description": "Public check of any receipt by its hash (leaf): leaf recomputed, the Robinhood Chain anchor read from the chain, and the ML-DSA-65 (FIPS 204) post-quantum signature checked (pq_check: valid, invalid, or not_signed for receipts made before 0.20.0, which still verify by hash and anchor). With signature (and optional public_key) it checks that signature over the leaf instead. Shows no wallet and no job id. Free.",
+      "description": "Public check of any receipt by its hash (leaf): leaf recomputed, the Robinhood Chain anchor read from the chain, and the ML-DSA-65 (FIPS 204) post-quantum signature checked (pq_check: valid, invalid, or not_signed for receipts made before 0.23.0, which still verify by hash and anchor). With signature (and optional public_key) it checks that signature over the leaf instead. Shows no wallet and no job id. Free.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
