@@ -14,14 +14,28 @@ const json = (o) => ({ content: [{ type: "text", text: JSON.stringify(o, null, 2
 // Every other 402 (insufficient_credits, amount_too_low, nonce_already_used, a payment that was sent and refused) is an
 // error with payment_accepted false, so a host never shows a refused payment as a success.
 const isChallenge = (b) => Boolean(b) && Array.isArray(b.accepts) && b.accepts.length > 0;
+// No key (or a bad one) on this connection: say exactly where the key goes for each way of running the MCP server.
+// Added to every 401 answer, so every key-gated tool gives the same clear hint.
+export const KEY_HINT = "No valid TensorGrid API key on this MCP connection. Hosted MCP (https://mcp.tensorgrid.run/mcp): add the header Authorization: Bearer tgk_... to the connection. Local stdio (npx -y tensorgrid-mcp): set TENSORGRID_API_KEY=tgk_... in the MCP server env. Create a key at https://app.tensorgrid.run/account/keys (sign in with your wallet there first).";
+// Payment paths shown on every x402 payment prompt (402 challenge). Matches the live backend:
+// USDG and $TGRD settle directly over x402; Robinhood Chain Stock Tokens become TensorGrid credits through a
+// Raeto Settle invoice claimed with claim_raeto_settle (API key of the wallet that paid); credits pay with an API key.
+export const HOW_TO_PAY = Object.freeze({
+  usdg: "Sign accepts[scheme=exact].extra.typed_data for the USDG asset with the payer wallet (EIP-3009 TransferWithAuthorization, eth_signTypedData_v4), then call this tool again with quote_token and payment { authorization, signature }. TensorGrid's relayer sends it and pays the gas.",
+  tgrd: "When accepts[] lists the TGRD asset, the payer wallet can sign that TGRD option instead (Permit2). The first TGRD payment from a wallet needs a one-time Permit2 approval for TGRD.",
+  stock_tokens: "Robinhood Chain Stock Tokens: pay a Raeto Settle invoice that pays USDG to TensorGrid's pay_to (Raeto API or Raeto MCP) from the user's wallet with Stock Tokens. Raeto Settle swaps them to USDG and sends it to pay_to. Then call claim_raeto_settle with invoice_id and tx_hash, using the TensorGrid API key of the same wallet that paid. The invoice amount is added to that account's credits.",
+  credits: "Prepaid credits: add the TensorGrid API key to this MCP connection (Authorization: Bearer tgk_...) and use the credits tools, for example run_with_credits or rent_gpu_with_credits. Credits can be added with USDG, $TGRD or a Raeto Settle payment.",
+});
 const out = (r, { paid = false, idem } = {}) => {
-  const raw = r.body && typeof r.body === "object" && !Array.isArray(r.body) ? r.body : { data: r.body };
+  const raw0 = r.body && typeof r.body === "object" && !Array.isArray(r.body) ? r.body : { data: r.body };
+  const raw = r.status === 401 && raw0.error === "auth_required" ? { ...raw0, message: KEY_HINT, how_to_fix: KEY_HINT } : raw0;
   const body = idem ? { ...raw, idempotency_key: idem } : raw;
   if (r.status === 402 && (paid || !isChallenge(raw))) {
     const code = raw.error || "payment_required";
     const why = raw.message && raw.message !== code ? ": " + raw.message : "";
     return { ...json({ http_status: 402, payment_accepted: false, ...body, error: code, api_message: raw.message ?? null, message: "Payment not accepted (" + code + ")" + why + ". This call took no new payment and started no new job. Do not tell the user it was paid." }), isError: true };
   }
+  if (r.status === 402 && !paid && isChallenge(body) && !body.how_to_pay) return { ...json({ http_status: r.status, ...body, how_to_pay: HOW_TO_PAY }), isError: false };
   return { ...json({ http_status: r.status, ...body }), isError: (r.status >= 400 && r.status !== 402) || body?.run_failed === true };
 };
 // Default Idempotency-Key when the caller sends none, so a retry after a timeout can never pay twice.
@@ -138,7 +152,7 @@ const inputsFor = (partnerJobs) => (partnerJobs ? { ...INPUTS, ...PARTNER_INPUTS
 const pickInputs = (a, inputs = INPUTS) => Object.fromEntries(Object.keys(inputs).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
 const sigilField = (a) => (a.sigil_memory !== undefined ? { sigil_memory: a.sigil_memory } : {});
 
-export const TOOL_NAMES = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "check_token_holder", "contract_check", "deep_contract_scan_offer", "get_credit_balance", "run_with_credits", "list_my_jobs", "get_locked_result", "set_result_key", "rent_gpu_with_credits", "get_gpu_rental", "keepalive_gpu_rental", "stop_gpu_rental", "list_cpu_offers", "rent_cpu_with_credits", "create_booking", "list_bookings", "cancel_booking", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job", "place_gpu_bid", "get_gpu_bid", "list_gpu_bids", "cancel_gpu_bid", "quote_hourbox", "buy_hourbox", "get_hourbox", "list_hourboxes", "start_hourbox_redeem", "redeem_hourbox", "quote_tgrd_topup", "submit_tgrd_topup", "list_qpu_devices", "quote_qpu_job", "run_hybrid_job", "verify_receipt", "claim_raeto_settle"];
+export const TOOL_NAMES = ["get_service_status", "list_gpu_prices", "list_gpu_offers", "list_models", "get_quote", "get_quote_status", "check_spend_policy", "commit_quote", "pay_and_run", "submit_payment", "verify_payment", "get_job", "get_receipt", "list_receipts", "check_token_holder", "contract_check", "deep_contract_scan_offer", "get_credit_balance", "get_spend_guard", "pause_spend_guard", "run_with_credits", "list_my_jobs", "get_locked_result", "set_result_key", "rent_gpu_with_credits", "get_gpu_rental", "keepalive_gpu_rental", "stop_gpu_rental", "list_cpu_offers", "rent_cpu_with_credits", "create_booking", "list_bookings", "cancel_booking", "list_quantum_presets", "run_quantum_circuit", "quote_random_draw", "random_draw", "verify_random_draw", "quote_route", "route_job", "place_gpu_bid", "get_gpu_bid", "list_gpu_bids", "cancel_gpu_bid", "quote_hourbox", "buy_hourbox", "get_hourbox", "list_hourboxes", "start_hourbox_redeem", "redeem_hourbox", "quote_tgrd_topup", "submit_tgrd_topup", "list_qpu_devices", "quote_qpu_job", "run_hybrid_job", "verify_receipt", "claim_raeto_settle", "pons_fee_compute_quote", "claim_pons_fees", "pons_launch_token"];
 export const RESOURCE_URIS = ["tensorgrid://status", "tensorgrid://models", "tensorgrid://openapi", "tensorgrid://x402"];
 export const PROMPT_NAMES = ["generate_image_paid", "compare_gpu_prices"];
 
@@ -161,19 +175,19 @@ export function registerTools(server, api, { partnerJobs = false } = {}) {
 
   server.registerTool("list_gpu_offers", {
     title: "Live GPU offers", annotations: ro,
-    description: "Live on-demand GPU instance offers (cloud, region, GPU, VRAM, chip generation, compute_class, provider $/hour and our_usdc_per_hour, the credit rate). compute_class (Entry, Mid, High, Top, Not rated) groups GPUs by the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU (spec_tflops_bf16, read as up to); it is a spec rating from the vendor's published figures. Rent one with rent_gpu_with_credits when GPU rental is operational (see get_service_status). Offers are paged; for counts use summary (gpu_types, gpu_types_rentable under the price cap, clouds, offers), counted over all offers, not this page." + DATA_NOTE,
+    description: "Live on-demand GPU instance offers (cloud, region, GPU, VRAM, chip generation, compute_class, provider $/hour and our_usdc_per_hour, the credit rate). compute_class (Entry, Mid, High, Top, Not rated) groups GPUs by the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU (spec_tflops_bf16, read as up to); it is a spec rating, not a benchmark. Rent one with rent_gpu_with_credits when GPU rental is operational (see get_service_status). Offers are paged; for counts use summary (gpu_types, gpu_types_rentable under the price cap, clouds, offers), counted over all offers, not this page." + DATA_NOTE,
     inputSchema: { gpu: z.string().optional().describe("filter by GPU type, e.g. A4000"), max_usd_per_hour: z.number().positive().optional().describe("highest price per GPU-hour in USD, above 0"), limit: z.number().int().min(1).max(500).optional().describe("page size, default 50"), cursor: z.string().optional() },
   }, async (a) => out(await api("GET", "/api/v1/gpu/offers" + qs({ gpu: a.gpu, max_usd_per_hour: a.max_usd_per_hour, limit: a.limit ?? 50, cursor: a.cursor }))));
 
   server.registerTool("list_models", {
     title: "Output models and prices", annotations: ro,
-    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer: six IBM Quantum hardware catalog models) with their inputs, USDG price per output unit and an example request. Filter with category. Hardware models are priced at 1.76 USDG per QPU second: the quote is worked out from the job's circuits and shots and is the most it can cost, the job runs with a time limit from the quote, only the QPU seconds actually used are charged, and the unused balance goes back to the payer's credits. Open models (category open: open-dolphin-mistral-24b, an open text model) are an opt-in group with fewer content filters for adult-legal content: they are left out of the default list (ask with category open), never picked by route_job unless named in its models list, and need accept_open_terms true. Our own prompt check refuses illegal content, such as anything sexual involving minors, before payment (400 prompt_blocked, nothing charged)." + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical (output.disclaimer on the job). A market data job can take up to about a minute." : "") + DATA_NOTE,
+    description: "Pay-per-output AI models (image generation, image editing, upscale and cutout, video, speech, music, sound, speech to text, 3D, text generation with amazon-ergo-1-0, and QGrid, the quantum layer: six IBM Quantum hardware catalog models) with their inputs, USDG price per output unit and an example request. Filter with category. Hardware models are priced at 1.76 USDG per QPU second: the quote is worked out from the job's circuits and shots and is the most it can cost, the job runs with a time limit from the quote, only the QPU seconds actually used are charged, and the unused balance goes back to the payer's credits. Open models (category open: open-dolphin-mistral-24b, an open text model) are an opt-in group with fewer content filters for adult-legal content: they are left out of the default list (ask with category open), never picked by route_job unless named in its models list, and need accept_open_terms true. Our own prompt check refuses illegal content, such as anything sexual involving minors, before payment (400 prompt_blocked, nothing charged)." + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical, not financial advice (output.disclaimer on the job). A market data job can take up to about a minute." : "") + DATA_NOTE,
     inputSchema: { category: z.enum(["image", "image-edit", "image-tools", "video", "audio", "speech-to-text", "3d", "text", "quantum", "open", ...(partnerJobs ? ["market-data"] : [])]).optional() },
   }, async (a) => out(await api("GET", "/api/v1/models" + qs({ category: a.category }))));
 
   server.registerTool("get_quote", {
     title: "Get a price quote", annotations: { readOnlyHint: false, openWorldHint: true },
-    description: "Price and policy check for one output. Does NOT count against the payer's spend cap and asks for no payment. Returns quote_id and quote_token." + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical (output.disclaimer on the job). A market data job can take up to about a minute." : ""),
+    description: "Price and policy check for one output. Does NOT count against the payer's spend cap and asks for no payment. Returns quote_id and quote_token." + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical, not financial advice (output.disclaimer on the job). A market data job can take up to about a minute." : ""),
     inputSchema: { model: z.string().default("flux-schnell").describe("model id from list_models"), payer: addr.describe("wallet that will pay in USDG"), ...IN, sigil_memory: SIGIL },
   }, async (a) => (await promptTooLong(api, a.model, a)) || out(await api("POST", "/api/v1/quote", { body: { model: a.model, payer: a.payer, ...pickInputs(a, IN), ...sigilField(a) } })));
 
@@ -185,7 +199,7 @@ export function registerTools(server, api, { partnerJobs = false } = {}) {
 
   server.registerTool("pay_and_run", {
     title: "Pay (x402) and run", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    description: "Two steps. 1) Call WITHOUT payment: with a payer, the spend and policy checks run (the amount must fit the payer's daily cap, but nothing is counted until it is paid) and you get HTTP 402 payment requirements plus EIP-712 typed_data to sign. Without a payer you still get the 402 with the exact price (payTo, asset, network, amount) and no quote, which is enough to price or probe a model; name the payer to get the quote you can sign. The 402 follows x402 v1 (JSON body) and v2 (PAYMENT-REQUIRED header, CAIP-2 eip155:4663). 2) Have the user's own wallet sign typed_data (EIP-3009 TransferWithAuthorization, scheme 'exact'), then call AGAIN with quote_token and payment. TensorGrid's relayer sends it and pays the gas. Do not send a plain USDG transfer: the hosted service does not accept a transfer tx_hash as payment for a run (transfer_proof_not_accepted). Without a signing wallet, use prepaid credits (run_with_credits). If the run fails after payment, the amount goes back to the payer's TensorGrid credits automatically. Returns the finished job. This tool never holds or asks for private keys." + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical (output.disclaimer on the job). A market data job can take up to about a minute." : ""),
+    description: "Two steps. 1) Call WITHOUT payment: with a payer, the spend and policy checks run (the amount must fit the payer's daily cap, but nothing is counted until it is paid) and you get HTTP 402 payment requirements plus EIP-712 typed_data to sign. Without a payer you still get the 402 with the exact price (payTo, asset, network, amount) and no quote, which is enough to price or probe a model; name the payer to get the quote you can sign. The 402 follows x402 v1 (JSON body) and v2 (PAYMENT-REQUIRED header, CAIP-2 eip155:4663). 2) Have the user's own wallet sign typed_data (EIP-3009 TransferWithAuthorization, scheme 'exact'), then call AGAIN with quote_token and payment. TensorGrid's relayer sends it and pays the gas. Do not send a plain USDG transfer: the hosted service does not accept a transfer tx_hash as payment for a run (transfer_proof_not_accepted). Without a signing wallet, use prepaid credits (run_with_credits). If the run fails after payment, the amount goes back to the payer's TensorGrid credits automatically. Returns the finished job. This tool never holds or asks for private keys." + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical, not financial advice (output.disclaimer on the job). A market data job can take up to about a minute." : ""),
     inputSchema: {
       model: z.string().default("flux-schnell").describe("model id from list_models"), payer: addr.optional(), ...IN, sigil_memory: SIGIL,
       quote_id: z.string().optional(), quote_token: z.string().optional().describe("from step 1 (accepts[].extra.quote_token)"),
@@ -254,7 +268,7 @@ export function registerTools(server, api, { partnerJobs = false } = {}) {
 
   server.registerTool("get_job", {
     title: "Get job", annotations: ro,
-    description: "Status, steps (checks, payment, output) and output of one of your jobs. Runs are private: send your API key, or exp and sig from the run's signed links.job_url. For IBM Quantum jobs, poll this while status is queued or running; the receipt is written when the job completes." + DATA_NOTE + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical (output.disclaimer on the job). A market data job can take up to about a minute." : ""),
+    description: "Status, steps (checks, payment, output) and output of one of your jobs. Runs are private: send your API key, or exp and sig from the run's signed links.job_url. For IBM Quantum jobs, poll this while status is queued or running; the receipt is written when the job completes." + DATA_NOTE + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical, not financial advice (output.disclaimer on the job). A market data job can take up to about a minute." : ""),
     inputSchema: { job_id: z.string(), exp: z.union([z.string(), z.number()]).optional(), sig: z.string().optional() },
   }, async (a) => out(await api("GET", `/api/v1/jobs/${encodeURIComponent(a.job_id)}${linkQs(a)}`)));
 
@@ -378,7 +392,7 @@ function registerDrawTools(server, api) {
 
   server.registerTool("random_draw", {
     title: "Run a random draw", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    description: "Run a random draw for a raffle, giveaway, game outcome or NFT reveal order. 8 qubits are measured (1,024 shots by default) and the published SHA-256 mapping turns every measured bit plus the request_hash into the outcome. The result has draw.outcome, the bits, and a public verify link anyone can open. Default backend is the simulator; backend 'hardware' (IBM Quantum) must be set explicitly. Hardware jobs return status queued; poll get_job until completed. Pays like pay_and_run (x402, two steps, needs payer) or from credits (pay_with credits and an API key). With neither it only returns the free price check: nothing runs and nothing is charged. Spends real USDG: show the price from quote_random_draw and get the user's OK first. Public proof: the verify page shows exactly what can be checked. The measured shot list is left out unless full is true (the verify link has it).",
+    description: "Run a random draw for a raffle, giveaway, game outcome or NFT reveal order. 8 qubits are measured (1,024 shots by default) and the published SHA-256 mapping turns every measured bit plus the request_hash into the outcome. The result has draw.outcome, the bits, and a public verify link anyone can open. Default backend is the simulator; backend 'hardware' (IBM Quantum) must be set explicitly. Hardware jobs return status queued; poll get_job until completed. Pays like pay_and_run (x402, two steps, needs payer) or from credits (pay_with credits and an API key). With neither it only returns the free price check: nothing runs and nothing is charged. Spends real USDG: show the price from quote_random_draw and get the user's OK first. Not certified randomness: the verify page shows exactly what can be checked. The measured shot list is left out unless full is true (the verify link has it).",
     inputSchema: {
       ...DRAW, sigil_memory: SIGIL,
       pay_with: z.enum(["x402", "credits"]).optional().describe("credits: spend prepaid credits (API key on the MCP connection); credits are spent only when this is set. x402: the payer wallet signs (needs payer). Left out with no payer: price check only"),
@@ -497,13 +511,34 @@ function registerExtras(server, api) {
     "Show min, median and max per GPU-hour with the data source and date, then the 5 lowest priced live offers. Mention that they can rent one in the TensorGrid app and pay in USDG." } }] }));
 }
 
+// GPU rental over x402 (same flow as POST /api/v1/gpu/rentals): step 1 returns the 402 payment prompt, step 2 sends the
+// signed payment and starts the GPU. The paid answer carries rental_token for status and stop without an API key.
+async function rentGpuX402(api, a) {
+  const body = { instance_type: a.instance_type, cloud: a.cloud, region: a.region, ssh_public_key: a.ssh_public_key,
+    ...(a.minutes != null ? { minutes: a.minutes } : a.max_minutes != null ? { minutes: a.max_minutes } : {}),
+    ...(a.payer ? { payer: a.payer } : {}), ...sigilField(a) };
+  if (a.payment) {
+    const p = a.payment;
+    if (!p.signature || !p.authorization) return incomplete();
+    const k = defaultIdemKey("rent_gpu_with_credits", a);
+    const r = await api("POST", "/api/v1/gpu/rentals", { body, headers: { "x-payment": await exactHeader(api, p, a), ...idemHdr(k) } });
+    return out(r.status < 300 && r.body && typeof r.body === "object" && r.body.rental_token ? { ...r, body: { ...r.body, next_step: "Keep rental_token. Call get_gpu_rental or stop_gpu_rental with job_id and rental_token." } } : r, { paid: true, idem: k });
+  }
+  const r = await api("POST", "/api/v1/gpu/rentals", { body });
+  if (r.status === 402 && isChallenge(r.body)) {
+    const q = r.body.quote;
+    return out({ status: 402, body: { ...r.body, ...(q?.id ? { quote_id: q.id } : {}), next_step: a.payer
+      ? "Sign accepts[scheme=exact].extra.typed_data with the payer wallet (eth_signTypedData_v4), then call rent_gpu_with_credits again with the same instance_type, cloud, region, ssh_public_key and minutes, plus payer, quote_id, quote_token and payment { authorization, signature }. Or pay from prepaid credits with an API key on this connection."
+      : "This is the price only. Call rent_gpu_with_credits again with payer (the wallet that will pay) to get the quote and the typed_data to sign, or pay from prepaid credits with an API key on this connection." } });
+  }
+  return out(r);
+}
+
 // Account tools: spend from prepaid credits with a TensorGrid API key. The key is never a tool argument:
 // hosted MCP reads it from the Authorization: Bearer header of the MCP request, the stdio package from TENSORGRID_API_KEY.
 // Each key has its own daily spend cap and can be switched off from the account page.
 function registerCreditTools(server, api, IN, partnerJobs = false) {
   const ro = { readOnlyHint: true, openWorldHint: true };
-  // No key (or a bad one) on this connection: say exactly where the key goes for each way of running the MCP server.
-  const KEY_HINT = "No valid TensorGrid API key on this MCP connection. Hosted MCP (https://mcp.tensorgrid.run/mcp): add the header Authorization: Bearer tgk_... to the connection. Local stdio (npx -y tensorgrid-mcp): set TENSORGRID_API_KEY=tgk_... in the MCP server env. Create a key at https://app.tensorgrid.run/account/keys (sign in with your wallet there first).";
   const cout = (r, idem) => out(r.status === 401 ? { ...r, body: { ...(r.body && typeof r.body === "object" ? r.body : {}), message: KEY_HINT, how_to_fix: KEY_HINT } } : r, idem ? { idem } : {});
   const keyNote = " Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.";
   server.registerTool("check_token_holder", {
@@ -514,13 +549,13 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
 
   server.registerTool("contract_check", {
     title: "Contract exploit check", annotations: ro,
-    description: "Optional, free, only when you ask. Runs an exploit check on a contract that is already live on Robinhood Chain (chain 4663), done by an independent exploit checker on a fresh test chain. The contract's source must be published and verified. Returns status (checked, no_contract, not_verified, not_checked or check_unavailable), found (true or false when checked, otherwise null), a short summary, attempts, conditions_checked, contract_name when known, checked_at and cached (results are kept for 6 hours). If found is true only a summary and a flag are returned, never exploit code. This is an exploit check. Read the result together with your own review of the contract. If the checker is busy or over its limit the answer is status check_unavailable and nothing else on TensorGrid is affected. Never used automatically and never needed for a payment. No key, no payment, no gas. At most 10 checks a day per connection.",
+    description: "Optional, free, only when you ask. Runs an exploit check on a contract that is already live on Robinhood Chain (chain 4663), done by an independent exploit checker on a fresh test chain. The contract's source must be published and verified. Returns status (checked, no_contract, not_verified, not_checked or check_unavailable), found (true or false when checked, otherwise null), a short summary, attempts, conditions_checked, contract_name when known, checked_at and cached (results are kept for 6 hours). If found is true only a summary and a flag are returned, never exploit code. This is an exploit check, not an audit. No exploit found does not prove a contract is safe. If the checker is busy or over its limit the answer is status check_unavailable and nothing else on TensorGrid is affected. Never used automatically and never needed for a payment. No key, no payment, no gas. At most 10 checks a day per connection.",
     inputSchema: { address: addr.describe("contract address to check"), chain_id: z.number().int().optional().describe("optional, must be 4663 (Robinhood Chain) when given") },
   }, async (a) => cout(await api("GET", "/api/v1/contract-check/" + encodeURIComponent(a.address) + qs({ chain_id: a.chain_id }))));
 
   server.registerTool("deep_contract_scan_offer", {
     title: "Deep contract scan (offer and how to pay)", annotations: ro,
-    description: "Optional, only when you choose it. Returns the offer for a deeper paid exploit scan of Solidity source (before or after deploy), done by an independent exploit checker on a fresh test chain: price (0.10 USDG per scan), network, asset, pay-to address, the scan endpoint, the request body and the x402 steps. This tool does not run or pay for the scan and TensorGrid handles no money for it: you pay the scan endpoint directly from your own wallet over x402, and TensorGrid never sees your source or the result. An exploit check: read the result together with your own review of the contract. For a contract that is already live and verified, the free contract_check comes first.",
+    description: "Optional, only when you choose it. Returns the offer for a deeper paid exploit scan of Solidity source (before or after deploy), done by an independent exploit checker on a fresh test chain: price (0.10 USDG per scan), network, asset, pay-to address, the scan endpoint, the request body and the x402 steps. This tool does not run or pay for the scan and TensorGrid handles no money for it: you pay the scan endpoint directly from your own wallet over x402, and TensorGrid never sees your source or the result. An exploit check, not an audit: no exploit found does not prove a contract is safe. For a contract that is already live and verified, the free contract_check comes first.",
     inputSchema: {},
   }, async () => cout(await api("GET", "/api/v1/deep-contract-scan/offer")));
 
@@ -542,15 +577,84 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
     inputSchema: { invoice_id: z.string().regex(/^inv_[A-Za-z0-9_-]{6,80}$/, "inv_... invoice id").describe("the paid Raeto Settle invoice id, inv_..."), tx_hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/, "0x tx hash").describe("the Robinhood Chain tx that paid the invoice (the swap tx sent by your wallet)") },
   }, async (a) => cout(await api("POST", "/api/v1/payments/raeto-settle/claim", { body: { invoiceId: a.invoice_id, txHash: a.tx_hash } })));
 
+  // Pons v3 creator fees and the Pons Launch API (server/pons.js).
+  server.registerTool("pons_fee_compute_quote", {
+    title: "Pons creator fees to TensorGrid compute", annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false, idempotentHint: true },
+    description: "Read a Pons v3 token's creator fees on Robinhood Chain (chain 4663) and quote what they buy on TensorGrid right now: claimable fees in the Pons fee escrow, an estimate of the creator share of fees waiting for the Pons sweep, and the live TensorGrid capacity that amount covers (GPU hours, CPU hours, AI model runs, IBM QPU example jobs). Fees are paid in the launch's pair asset (USDG, ETH, stock tokens and others); USDG fees are credited 1:1 as TensorGrid credits, and fees in other assets are recorded as waiting for conversion. Also returns the unsigned claim transaction that sends the claimable fees to TensorGrid and the steps to claim them. Read only and free: moves no funds, nothing charged.",
+    inputSchema: {
+      token: z.string().regex(/^0x[0-9a-fA-F]{40}$/, "0x address").describe("Pons v3 token address on Robinhood Chain"),
+      models: z.array(z.string()).max(20).optional().describe("optional model ids to quote, e.g. flux-schnell"),
+      gpus: z.array(z.string()).max(20).optional().describe("optional GPU types to quote, e.g. A6000"),
+    },
+  }, async (a) => { const q = new URLSearchParams({ token: a.token }); if (a.models?.length) q.set("models", a.models.join(",")); if (a.gpus?.length) q.set("gpus", a.gpus.join(",")); return out(await api("GET", "/api/v1/pons/fee-compute-quote?" + q.toString())); });
+
+  server.registerTool("claim_pons_fees", {
+    title: "Claim credits for Pons creator fees", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: true },
+    description: "Add TensorGrid credits for Pons v3 creator fees. The creator fee wallet first links itself to this TensorGrid account in the TensorGrid app (Account, Pons creator fees: the fee wallet signs a TensorGrid link message). Then the fee wallet sends claimTokenTo(token, tensorgrid, amount) (or claimTo for ETH fees) to the Pons fee escrow on Robinhood Chain, which pays the fees to TensorGrid's settlement address. Send tx_hash of that claim. TensorGrid checks the tx on chain (one escrow claim, paid to TensorGrid, sent by the fee wallet, 40 confirmations, at most 7 days old) and credits USDG fees 1:1 once, from 0.1 USDG. Fees in ETH or any asset other than USDG are recorded on the account as waiting for conversion. A repeat answers already: true and adds nothing. Optional token checks that the token's current fee recipient is the claiming wallet. Moves no money by itself." + keyNote,
+    inputSchema: {
+      tx_hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/, "0x tx hash").describe("the Robinhood Chain tx in which the fee wallet claimed Pons fees to TensorGrid"),
+      token: z.string().regex(/^0x[0-9a-fA-F]{40}$/, "0x address").optional().describe("optional Pons v3 token address to check against the claiming fee wallet"),
+    },
+  }, async (a) => cout(await api("POST", "/api/v1/payments/pons-fees/claim", { body: { tx_hash: a.tx_hash, ...(a.token ? { token: a.token } : {}) } })));
+
+  server.registerTool("pons_launch_token", {
+    title: "Pons Launch API: status, preview, launch, check", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: false },
+    description: "Work with the Pons Launch API (Pons pays the gas and the launch fee; the wallet that owns the Pons API key becomes the creator fee recipient). action status, quote_assets and wallet_launches are public and read only. action preview checks and simulates a launch with nothing pinned, queued or spent. action launch creates a public Pons v3 token and needs confirm: true after the user approved the preview. action launch_status, my_launches and limits read the key wallet's launches and limits. pair_token defaults to ETH, the same default as the Pons Launch API; send pair_token: USDG (or the USDG address) so the creator fees are paid in USDG and can become TensorGrid credits 1:1 through claim_pons_fees. preview and launch also take creator_tax_bps, buyback_enabled and socials, as in the Pons Launch API. pons_api_key (pons_live_...) is needed for preview, launch, launch_status, my_launches and limits; create it on ponsfamily.com by signing in with that wallet. TensorGrid uses the key for this call only and never stores it. A TensorGrid API key is needed for preview, launch, launch_status, my_launches and limits; status, quote_assets and wallet_launches are public and need no TensorGrid API key.",
+    inputSchema: {
+      action: z.enum(["status", "quote_assets", "wallet_launches", "preview", "launch", "launch_status", "my_launches", "limits"]).describe("what to do"),
+      pons_api_key: z.string().regex(/^pons_live_[A-Za-z0-9_-]{8,200}$/).optional().describe("Pons Launch API key, pons_live_... (needed for preview, launch, launch_status, my_launches, limits)"),
+      name: z.string().max(32).optional().describe("token name: letters, digits and single spaces"),
+      symbol: z.string().max(10).optional().describe("token symbol: letters and digits"),
+      image_base64: z.string().optional().describe("logo as base64 PNG, JPEG or WebP (a data URL also works)"),
+      pair_token: z.string().optional().describe("ETH (default, same as the Pons Launch API), USDG, or a pair address from quote_assets"),
+      creator_tax_bps: z.number().int().min(0).max(1000).optional().describe("extra creator tax on trades, 0 to 1000 (100 = 1%)"),
+      buyback_enabled: z.boolean().optional(),
+      socials: z.object({ twitter: z.string().optional(), telegram: z.string().optional(), discord: z.string().optional(), website: z.string().optional(), farcaster: z.string().optional() }).optional(),
+      idempotency_key: z.string().optional().describe("optional Idempotency-Key for launch retries"),
+      confirm: z.boolean().optional().describe("launch only: true after the user approved the preview"),
+      launch_id: z.string().regex(/^lch_[A-Za-z0-9_-]{3,80}$/).optional().describe("launch_status only: the lch_... id"),
+      wallet: z.string().regex(/^0x[0-9a-fA-F]{40}$/).optional().describe("wallet_launches only: the wallet whose public Pons API launches to list"),
+      status: z.string().optional().describe("my_launches only: filter by status"),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+  }, async (a) => {
+    const key = a.pons_api_key ? { pons_api_key: a.pons_api_key } : {};
+    const body = { ...key };
+    for (const k of ["name", "symbol", "image_base64", "pair_token", "creator_tax_bps", "buyback_enabled", "socials", "idempotency_key", "confirm", "status", "limit"]) if (a[k] !== undefined) body[k] = a[k];
+    switch (a.action) {
+      case "status": return out(await api("GET", "/api/v1/pons/launch/status"));
+      case "quote_assets": return out(await api("GET", "/api/v1/pons/launch/quote-assets"));
+      case "wallet_launches": if (!a.wallet) return out({ status: 400, body: { error: "wallet_required", message: "wallet is required for wallet_launches: send the 0x wallet whose public Pons API launches to list." } }); return out(await api("GET", "/api/v1/pons/launch/wallets/" + encodeURIComponent(a.wallet || "") + "/launches" + (a.limit ? "?limit=" + a.limit : "")));
+      case "preview": return out(await api("POST", "/api/v1/pons/launch/preview", { body }));
+      case "launch": return out(await api("POST", "/api/v1/pons/launch/launches", { body }));
+      case "launch_status": return out(await api("POST", "/api/v1/pons/launch/launches/" + encodeURIComponent(a.launch_id || ""), { body: key }));
+      case "my_launches": return out(await api("POST", "/api/v1/pons/launch/my-launches", { body }));
+      case "limits": return out(await api("POST", "/api/v1/pons/launch/limits", { body: key }));
+    }
+    return out({ status: 400, body: { error: "bad_action" } });
+  });
+
   server.registerTool("get_credit_balance", {
     title: "Credit balance", annotations: ro,
     description: "Prepaid USDG credit balance of the API key's account: available, held by running jobs, totals, open holds and the token holder status and cashback tier of the wallet (compute cashback in credits)." + keyNote,
     inputSchema: {},
   }, async () => cout(await api("GET", "/api/v1/account")));
 
+  server.registerTool("get_spend_guard", {
+    title: "Wallet Spend Guard", annotations: ro,
+    description: "Read the wallet Spend Guard policy (off with no limits by default): rolling 1h, 24h and per-run USDG limits, max concurrent jobs, allowed product categories (ai, gpu, cpu, qpu), pause state, live usage across credits and direct x402 payments, remaining budget and UTC reset times. Works with read-only API keys." + keyNote,
+    inputSchema: {},
+  }, async () => cout(await api("GET", "/api/v1/account/spend-guard")));
+
+  server.registerTool("pause_spend_guard", {
+    title: "Pause wallet Spend Guard", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+    description: "Immediately pause spending on this wallet via Spend Guard so no new credit runs, rentals or direct x402 payments can settle (returns 403 WALLET_PAUSED_BY_GUARDRAIL) until the wallet owner unpauses from a signed-in session in Settings. Requires an API key with run scope. Withdrawals stay available." + keyNote,
+    inputSchema: {},
+  }, async () => cout(await api("POST", "/api/v1/account/spend-guard/pause")));
+
   server.registerTool("run_with_credits", {
     title: "Run a model, pay from credits", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    description: "Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). Spends real credits: show the user the price from list_models first and get their OK. A failed run is not charged. Refused with key_daily_cap, key_disabled or keys_paused when the key's limits say no." + keyNote + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical (output.disclaimer on the job). A market data job can take up to about a minute." : ""),
+    description: "Run one model and pay from prepaid credits in one call (quote, checks, hold, run, charge). Spends real credits: show the user the price from list_models first and get their OK. A failed run is not charged. Refused before charge with key_daily_cap, key_disabled, keys_paused, account_stopped, or wallet Spend Guard codes (SPEND_CAP_EXCEEDED, MAX_CONCURRENT_JOBS_EXCEEDED, WALLET_PAUSED_BY_GUARDRAIL, PRODUCT_NOT_ALLOWED_BY_GUARD) when limits apply." + keyNote + (partnerJobs ? " Optional market data jobs (strategy-backtest, market-scan; category market-data, opt-in only, never a default): results are Hypothetical, not financial advice (output.disclaimer on the job). A market data job can take up to about a minute." : ""),
     inputSchema: { model: z.string().describe("model id from list_models"), ...IN, sigil_memory: SIGIL, idempotency_key: idemField },
   }, async (a) => {
     const long = await promptTooLong(api, a.model, a);
@@ -578,16 +682,40 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
   }, async (a) => cout(await api("POST", "/api/v1/account/keys/self/private-key", { body: { public_key: a.public_key } })));
 
   server.registerTool("rent_gpu_with_credits", {
-    title: "Rent a GPU from credits", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    description: "Start a GPU from list_gpu_offers, paid per second from credits. Needs credit for the minimum rental time (accounts.gpu_min_minutes in GET /api/v1/config); holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start returns its full amount to credits. Spends real credits: confirm with the user first. Before you retry after a timeout or an unclear answer, call list_my_jobs or get_gpu_rental first. Or retry with the same idempotency_key (or the same arguments within 5 minutes, which reuse the key the tool made): the retry returns the first rental and never starts a second GPU or takes a second hold." + keyNote,
-    inputSchema: { instance_type: z.string(), cloud: z.string(), region: z.string(), ssh_public_key: z.string().describe("the user's SSH public key"), max_minutes: z.number().int().min(1).max(1440).optional().describe("the server checks it against accounts.gpu_min_minutes and gpu_max_minutes in GET /api/v1/config"), idle_stop_minutes: z.number().int().min(5).max(240).optional().describe("stop after this many minutes without keepalive_gpu_rental"), sigil_memory: SIGIL_RENTAL, idempotency_key: idemField },
-  }, async (a) => { const { idempotency_key: _ik, ...body } = a; const k = defaultIdemKey("rent_gpu_with_credits", a); return cout(await api("POST", "/api/v1/account/gpu/rentals", { body, headers: idemHdr(k) }), k); });
+    title: "Rent a GPU (credits or x402)", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    description: "Start a GPU from list_gpu_offers, paid per second from credits. Needs credit for the minimum rental time (accounts.gpu_min_minutes in GET /api/v1/config); holds up to max_minutes and stops when the hold is used up, on stop_gpu_rental, or after idle_stop_minutes without a keep-alive. A GPU that fails to start returns its full amount to credits. Spends real credits: confirm with the user first. Before you retry after a timeout or an unclear answer, call list_my_jobs or get_gpu_rental first. Or retry with the same idempotency_key (or the same arguments within 5 minutes, which reuse the key the tool made): the retry returns the first rental and never starts a second GPU or takes a second hold." + keyNote + " Pay from the wallet instead (x402, works with no API key): send payer to get the payment prompt (402 with typed_data) for the offer and minutes, have the user's wallet sign it, then call again with the same offer, payer, quote_id, quote_token and payment { authorization, signature }. The x402 rental is prepaid for minutes (default the minimum rental time) and returns rental_token: keep it, then use it with get_gpu_rental and stop_gpu_rental. With neither an API key nor a payer, the answer is the price for this offer.",
+    inputSchema: { instance_type: z.string().describe("instance_type from list_gpu_offers"), cloud: z.string().describe("cloud from the same list_gpu_offers row"), region: z.string().describe("one of regions from the same list_gpu_offers row"), ssh_public_key: z.string().describe("the user's SSH public key"), max_minutes: z.number().int().min(1).max(1440).optional().describe("credits: longest time the rental may run; the server checks it against accounts.gpu_min_minutes and gpu_max_minutes in GET /api/v1/config"), idle_stop_minutes: z.number().int().min(5).max(240).optional().describe("credits: stop after this many minutes without keepalive_gpu_rental"), sigil_memory: SIGIL_RENTAL, idempotency_key: idemField,
+      pay_with: z.enum(["credits", "x402"]).optional().describe("credits: prepaid credits (API key on the connection). x402: pay from the wallet (needs payer). Left out: credits when an API key is on the connection, otherwise x402"),
+      payer: addr.optional().describe("x402: the wallet that pays in USDG"),
+      minutes: z.number().int().min(1).max(1440).optional().describe("x402: prepaid minutes, default the minimum rental time"),
+      quote_id: z.string().optional().describe("x402 step 2: quote.id from the payment prompt"),
+      quote_token: z.string().optional().describe("x402 step 2: accepts[].extra.quote_token from the payment prompt"),
+      payment: z.object({
+        scheme: z.enum(["exact"]).optional(),
+        signature: z.string().optional().describe("EIP-712 signature of typed_data from the payer wallet"),
+        authorization: AUTH.optional().describe("the typed_data.message that was signed"),
+        permit2612: PERMIT2612.optional(), permit2612_signature: z.string().optional(),
+      }).optional().describe("x402 step 2: the signed payment"),
+    },
+  }, async (a) => {
+    const x402 = a.pay_with === "x402" || Boolean(a.payer) || Boolean(a.payment);
+    if (!x402) {
+      const { idempotency_key: _ik, pay_with: _pw, payer: _p, minutes: _m, quote_id: _q, quote_token: _qt, payment: _pay, ...body } = a;
+      const k = defaultIdemKey("rent_gpu_with_credits", a);
+      const r = await api("POST", "/api/v1/account/gpu/rentals", { body, headers: idemHdr(k) });
+      // No API key on this connection and credits were not asked for: show the x402 price for this offer instead of a bare 401.
+      if (r.status !== 401 || a.pay_with === "credits") return cout(r, k);
+    }
+    return rentGpuX402(api, a);
+  });
 
   server.registerTool("get_gpu_rental", {
     title: "GPU rental status", annotations: ro,
-    description: "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx, unused_balance (unused time returned to credits); a GPU that never became ready returns its full amount to the wallet's account credits as cash credit). stops_at is empty until the GPU is ready." + keyNote,
-    inputSchema: { job_id: z.string() },
-  }, async (a) => cout(await api("GET", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
+    description: "State, SSH and Jupyter connection details and the live per-second meter of one rental: a credit rental, or one this wallet paid over x402 (then also paid_usdc, payment_tx, unused_balance (unused time returned to credits); a GPU that never became ready returns its full amount to the wallet's account credits as cash credit). stops_at is empty until the GPU is ready. For an x402 rental paid from the wallet, send rental_token from the rent_gpu_with_credits answer instead of an API key." + keyNote,
+    inputSchema: { job_id: z.string(), rental_token: z.string().min(10).max(200).optional().describe("x402 rental paid from the wallet: rental_token from the rent_gpu_with_credits answer. Works with no API key") },
+  }, async (a) => a.rental_token
+    ? out(await api("GET", `/api/v1/gpu/rentals/${encodeURIComponent(a.job_id)}`, { headers: { "x-rental-token": a.rental_token } }))
+    : cout(await api("GET", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
 
   server.registerTool("keepalive_gpu_rental", {
     title: "Keep a GPU rental running", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: false, idempotentHint: true },
@@ -597,9 +725,11 @@ function registerCreditTools(server, api, IN, partnerJobs = false) {
 
   server.registerTool("stop_gpu_rental", {
     title: "Stop a GPU rental", annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true },
-    description: "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the unused balance goes back to the payer's credits; an x402 rental stopped before it is ready returns its full amount to the paying wallet's account credits as cash credit." + keyNote,
-    inputSchema: { job_id: z.string() },
-  }, async (a) => cout(await api("DELETE", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
+    description: "Stop a rental now (credits, or x402 paid by this wallet). The used seconds are charged and the unused balance goes back to the payer's credits; an x402 rental stopped before it is ready returns its full amount to the paying wallet's account credits as cash credit. For an x402 rental paid from the wallet, send rental_token from the rent_gpu_with_credits answer instead of an API key." + keyNote,
+    inputSchema: { job_id: z.string(), rental_token: z.string().min(10).max(200).optional().describe("x402 rental paid from the wallet: rental_token from the rent_gpu_with_credits answer. Works with no API key") },
+  }, async (a) => a.rental_token
+    ? out(await api("DELETE", `/api/v1/gpu/rentals/${encodeURIComponent(a.job_id)}`, { headers: { "x-rental-token": a.rental_token } }))
+    : cout(await api("DELETE", `/api/v1/account/gpu/rentals/${encodeURIComponent(a.job_id)}`)));
 
   // 0.21.0 CPU machines (no GPU), rented like a GPU from credits. Status and stop use get_gpu_rental and stop_gpu_rental.
   server.registerTool("list_cpu_offers", {
@@ -703,11 +833,11 @@ function registerBidTools(server, api) {
   const keyNote = " Needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page.";
   server.registerTool("place_gpu_bid", {
     title: "Place a GPU limit order (Strike)", annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-    description: "Place a Strike: a standing GPU order paid from credits. TensorGrid holds max_usdg_per_hour times duration_minutes, then starts the live lowest matching offer at or under that max. The user pays the offer rate at fill time, not the max, and the unused hold comes back to their balance. Send gpu (a whole name such as A4000 or L40S; A100 matches every A100 size), min_vram_gb, or min_compute_class (Entry, Mid, High or Top, a spec rating from list_gpu_offers, based on the vendor's published figures). The max is capped by the rental price cap and duration by the rental time limit (get_service_status, gpu_launch.caps). A machine that never becomes ready is not charged and the order closes as failed_launch. The same open order is returned if this is sent twice. Spends real credits: confirm with the user first." + keyNote,
+    description: "Place a Strike: a standing GPU order paid from credits. TensorGrid holds max_usdg_per_hour times duration_minutes, then starts the live lowest matching offer at or under that max. The user pays the offer rate at fill time, not the max, and the unused hold comes back to their balance. Send gpu (a whole name such as A4000 or L40S; A100 matches every A100 size), min_vram_gb, or min_compute_class (Entry, Mid, High or Top, a spec rating from list_gpu_offers, not a benchmark). The max is capped by the rental price cap and duration by the rental time limit (get_service_status, gpu_launch.caps). A machine that never becomes ready is not charged and the order closes as failed_launch. The same open order is returned if this is sent twice. Spends real credits: confirm with the user first. A Strike is a standing order: TensorGrid holds the max from the account balance and keeps checking live offers until it fills, expires or is cancelled, so it runs on the account and needs a TensorGrid API key (Authorization: Bearer tgk_... on the MCP connection, or TENSORGRID_API_KEY for the stdio server). Create one on the account page. To rent a GPU right now by paying from the wallet over x402, use rent_gpu_with_credits with payer." + keyNote,
     inputSchema: {
       gpu: z.string().optional().describe("exact name of a GPU on the live offer list, any case, for example A4000, L40S or A100. Other names are refused (400 bad_gpu with the allowed list)"),
       min_vram_gb: z.number().positive().max(1024).optional().describe("minimum VRAM in GB"),
-      min_compute_class: z.enum(["Entry", "Mid", "High", "Top"]).optional().describe("minimum compute class (a spec rating from the vendor's published figures)"),
+      min_compute_class: z.enum(["Entry", "Mid", "High", "Top"]).optional().describe("minimum compute class (spec rating, not a benchmark)"),
       num_gpus: z.number().int().min(1).max(1).optional().describe("1: Strike books one GPU per order"),
       clouds: z.array(z.string()).max(20).optional(),
       regions: z.array(z.string()).max(20).optional(),
@@ -747,7 +877,7 @@ function registerGpuHoursTools(server, api) {
   const tokenId = z.string().regex(/^[0-9]{1,12}$/, "token id");
   server.registerTool("quote_hourbox", {
     title: "Quote an Hourbox", annotations: ro,
-    description: "Locks the live lowest rate for a GPU type (TensorGrid's rate across the clouds it compares) for a number of minutes and gives the price of an Hourbox. The token is prepaid GPU time: no yield, and its value never goes up. The quote is valid for a few minutes.",
+    description: "Locks the live lowest rate for a GPU type (TensorGrid's rate across the clouds it compares) for a number of minutes and gives the price of an Hourbox. The token is prepaid GPU time, not an investment: no yield, and its value never goes up. The quote is valid for a few minutes.",
     inputSchema: { gpu: z.string().min(2).max(31).describe("GPU name from the live list, for example RTX A4000"), minutes: z.number().int().min(1).max(240).describe("GPU minutes the token covers, inside the rental range") },
   }, async (a) => out(await api("POST", "/api/v1/hourbox/quote", { body: { gpu: a.gpu, minutes: a.minutes } })));
   server.registerTool("buy_hourbox", {

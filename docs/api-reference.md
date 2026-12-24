@@ -623,6 +623,25 @@ Made for wallets that are contracts (ERC-4337 smart accounts, robot or machine a
 3. **Make an API key** from the signed-in session (`POST /api/v1/account/keys`) and give it to the robot or agent. Runs and GPU rentals with that key are paid from the account's credits, within the key's daily cap.
 4. **Or pay per run with a signed payment (x402 `exact`).** A deployed smart account can pay a quote itself: sign the quote's `TransferWithAuthorization` typed data with `from` = the account, so that the account's `isValidSignature` (ERC-1271) accepts it for the EIP-712 digest, and send that signature as hex bytes (up to 4 KB) in `signature`. TensorGrid checks it with the account on chain before anything moves, then the relayer settles it with USDG's `transferWithAuthorization` that takes the signature as bytes. Wallet (EOA) signatures work exactly as before. An account that is not deployed yet pays from credits.
 
+### Wallet Spend Guard
+
+Persistent per-wallet spend limits that apply across both prepaid credit runs and direct x402 payments before any settlement occurs. Off with no limits by default. Withdrawals are never blocked.
+
+| Route | Auth | Description |
+|---|---|---|
+| `GET /api/v1/account/spend-guard` | Session or API key (`read` scope) | Returns the current Spend Guard policy, rolling 1-hour and 24-hour spend across credits and direct x402 payments, remaining budgets, UTC reset timestamps (`hour_resets_at`, `day_resets_at`), `active_jobs`, and recent UTC guard events. |
+| `PUT /api/v1/account/spend-guard` | Session only | Updates Spend Guard settings: `enabled` (boolean), `paused` (boolean), `auto_pause_on_breach` (boolean), `max_usdg_per_hour`, `max_usdg_per_day`, `max_usdg_per_run` (0.001 to 1000000 USDG or `null`), `max_concurrent_jobs` (integer 1 to 100 or `null`), and `allowed_categories` (`null` for all products, or a non-empty subset of `["ai","gpu","cpu","qpu"]`). Returns `400 bad_spend_guard_policy` on invalid types or ranges. |
+| `PATCH /api/v1/account/spend-guard` | Session only | Partially updates Spend Guard settings using the same schema and validation rules as `PUT`. |
+| `DELETE /api/v1/account/spend-guard` | Session only | Resets Spend Guard to defaults (off, all limits cleared). |
+| `POST /api/v1/account/spend-guard/pause` | Session or API key (`run` scope) | Pauses all new spending on the wallet immediately. Withdrawals remain available. |
+| `POST /api/v1/account/spend-guard/unpause` | Session only | Resumes spending after a pause. API keys return `403 session_required`. |
+
+**Spend Guard 403 error codes (returned before charge or on-chain settlement, with `steps` showing `spend_guard: block`):**
+- `SPEND_CAP_EXCEEDED`: per-run, rolling 1-hour, or rolling 24-hour cap reached. Includes `limit_type` (`per_run`, `hourly`, `daily`), `cap_usdg`, `spent_usdg`, `remaining_usdg`, `needed_usdg`, `resets_at` (UTC ISO timestamp or `null`), and `auto_paused`.
+- `MAX_CONCURRENT_JOBS_EXCEEDED`: active jobs equal or exceed `max_concurrent_jobs`. Includes `max_concurrent_jobs`, `active_jobs`, and `auto_paused`.
+- `WALLET_PAUSED_BY_GUARDRAIL`: wallet spending is paused. Includes `paused_at` (UTC) and `paused_reason`.
+- `PRODUCT_NOT_ALLOWED_BY_GUARD`: product category is outside `allowed_categories`. Includes `category` (`ai`, `gpu`, `cpu`, or `qpu`) and `allowed_categories`.
+
 ### Stop an account (pause only)
 
 | Route | Description |
@@ -790,6 +809,7 @@ Send `Idempotency-Key: <1 to 255 of A-Z a-z 0-9 _ - : .>` on `POST /api/v1/jobs`
 
 - Same key, same request: the stored answer comes back with `Idempotent-Replayed: true`. No second job is made.
 - Same key, different request: `422 idempotency_key_reused`.
+- Direct x402 replay: the signed `X-PAYMENT` header is part of the request fingerprint. Replay the exact same `Idempotency-Key`, body and `X-PAYMENT` header to receive the stored answer with `Idempotent-Replayed: true` and no second charge. Sending a newly signed `X-PAYMENT` with the same key and body returns `422 idempotency_key_reused` with no charge.
 - Answers marked `retryable: true` are not stored, so you can retry with the same key.
 - Keys are kept for 24 hours.
 - On the credit runs a key belongs to the wallet: it still replays after you sign in again, or from an API key of the same wallet. Another wallet using the same key gets its own run.
@@ -818,3 +838,18 @@ curl -s "$B/api/v1/gpu/offers?limit=1" | head -c 400
 - The version is in the path (`/api/v1`) and in the `X-Api-Version` header. Additive changes (new fields, new routes, new models) can happen inside v1 and raise the minor number: `1.1` (release 0.8.0) added accounts, credits, API keys and GPU rentals from credits; `1.2` (release 0.9.0) added public stats (`/api/v1/stats/public`, `/api/v1/models/{id}/stats`), saved SSH keys and a `maker` object on each model; `1.3` (release 0.9.3) added the free sample run (`/api/v1/account/sample`) and account deletion (`DELETE /api/v1/account`); release 0.14.0 added QGrid free trials (`/api/v1/account/qgrid-trial`: first 2 QGrid runs free per wallet, then paid). Breaking changes get a new path version.
 - Older unversioned paths (`/api/...`) and `POST /api/v1/generate` still work and are marked `deprecated` in the OpenAPI spec. Use `/api/v1/x402/{model}` for new code.
 - Sunset: the unversioned paths that have an `/api/v1` successor stop after **Tue, 12 Jan 2027 00:00:00 GMT**: `GET /api/gpus` and `/api/prices` (use `/api/v1/gpus`), `GET /api/models`, `POST /api/quote`, `POST /api/inference/{model}` (use `POST /api/v1/quote`), `POST /api/quote/{quote_id}/commit`, `POST /api/commit` (use `POST /api/v1/quote/{quote_id}/commit`), `POST /api/jobs`, `GET /api/jobs/{job_id}`, `POST /api/x402/inference/{model}` (use `/api/v1/x402/{model}`) and `GET /api/gpu/offers`. Until then every answer from them carries `Deprecation: true`, `Sunset: Tue, 12 Jan 2027 00:00:00 GMT` and a `Link` header with `rel="successor-version"` (the `/api/v1` path) and `rel="sunset"` (this section). The operator can move the date with `TENSORGRID_LEGACY_SUNSET`. `/api/health`, `/api/config`, `/api/chain`, `/api/mcp` and `POST /api/v1/generate` are not part of this sunset and keep working.
+
+### Pons creator fees and Pons Launch API
+
+Off unless `TENSORGRID_PONS_SETTLE=1`. Settlement address: pay_to `0x787b6dDE608ce1AF50789b39825234E398715b51`.
+
+- `POST /api/v1/pons/links/challenge` (signed-in session) `{ recipient }`: link message for the Pons fee wallet to sign.
+- `POST /api/v1/pons/links/verify` (signed-in session) `{ nonce, signature }`: stores the link in the account store.
+- `POST /api/v1/pons/links/unlink` (signed-in session) `{ recipient }`.
+- Rate limit for the three link routes: the paid bucket, 30 requests per minute per client (one IPv4 address or one IPv6 /48), shared with the other paid routes. Over it the answer is `429 rate_limited` with `retry_after_s`.
+- `GET /api/v1/account/pons` (session or API key with the read scope): linked fee wallets and Pons fee claims, including claims waiting for conversion.
+- `GET /api/v1/pons/claim-prepare?token=0x...`: claimable balance and the unsigned claim transaction to TensorGrid, for a fee wallet linked to your account. Optional `recipient` (the token's creator fee wallet) and `asset` (ETH, USDG or an address) are checked: 400 when malformed or when `asset` is not the fee asset, 409 when `recipient` is not the token's creator fee recipient, 403 when that fee wallet is not linked to your account. When nothing is claimable, `unsigned_tx` is null and `next` says there is nothing to claim yet.
+- `POST /api/v1/payments/pons-fees/claim` (session or API key with the run scope) `{ tx_hash, token? }` (`txHash` is accepted as an alias): `201` credited, `202` recorded as waiting for conversion, `200` already recorded. Errors include `no_pons_claim_in_tx`, `multiple_claims_in_tx`, `not_sent_to_tensorgrid`, `wrong_sender`, `recipient_not_linked`, `not_fee_recipient`, `below_minimum`, `not_enough_confirmations`, `tx_already_used`.
+- `GET /api/v1/pons/fee-compute-quote?token=0x...`: read-only fee quote. `?tokens=0x...,0x...` quotes up to 20 tokens at once and returns `count` and `quotes`.
+- `GET /api/v1/pons/launch/status`, `GET /api/v1/pons/launch/quote-assets`, `GET /api/v1/pons/launch/wallets/{address}/launches`: public Pons Launch API reads.
+- `POST /api/v1/pons/launch/preview`, `POST /api/v1/pons/launch/launches` (needs `confirm: true`), `POST /api/v1/pons/launch/launches/{id}`, `POST /api/v1/pons/launch/my-launches`, `POST /api/v1/pons/launch/limits`: send `pons_api_key` in the body. It is used for that call only and kept out of storage. Preview and launch take the Pons Launch API fields `name`, `symbol`, `image_base64`, `pair_token` (`ETH` by default, as on Pons, `USDG` or an address from quote-assets), `creator_tax_bps` (0 to 1000), the Pons buy back switch (true or false) and `socials` (`twitter`, `telegram`, `discord`, `website`, `farcaster`).

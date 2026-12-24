@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "TensorGrid API",
-    "version": "0.23.2",
+    "version": "0.23.3",
     "description": "Multi-cloud GPU prices and pay-per-output AI, paid in USDG (0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168) on Robinhood Chain (4663) over x402. Every job gets a spend and policy check before payment is asked for. Strike is a standing GPU order: set a max USDG per hour and TensorGrid fills it from the lowest matching offer, with the unused hold released. Site: https://tensorgrid.run . Announcements: https://x.com/runtensorgrid . MCP: https://mcp.tensorgrid.run/mcp . Docs: https://docs.tensorgrid.run . Check /api/v1/health for the state of each part."
   },
   "servers": [
@@ -1111,7 +1111,8 @@
                 "3d",
                 "text",
                 "quantum",
-                "open"
+                "open",
+                "market-data"
               ]
             }
           }
@@ -1217,7 +1218,9 @@
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
-                "open-dolphin-mistral-24b"
+                "open-dolphin-mistral-24b",
+                "strategy-backtest",
+                "market-scan"
               ]
             }
           }
@@ -1575,7 +1578,9 @@
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
-                "open-dolphin-mistral-24b"
+                "open-dolphin-mistral-24b",
+                "strategy-backtest",
+                "market-scan"
               ]
             }
           }
@@ -1853,7 +1858,9 @@
                       "qgrid-optimize-hw",
                       "qgrid-energy-hw",
                       "qgrid-entangle-hw",
-                      "open-dolphin-mistral-24b"
+                      "open-dolphin-mistral-24b",
+                      "strategy-backtest",
+                      "market-scan"
                     ]
                   }
                 },
@@ -1902,7 +1909,7 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1950,6 +1957,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -1987,7 +2004,7 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2038,6 +2055,16 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2234,7 +2261,9 @@
                 "qgrid-optimize-hw",
                 "qgrid-energy-hw",
                 "qgrid-entangle-hw",
-                "open-dolphin-mistral-24b"
+                "open-dolphin-mistral-24b",
+                "strategy-backtest",
+                "market-scan"
               ],
               "example": "flux-schnell"
             }
@@ -2314,7 +2343,7 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2403,6 +2432,16 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2610,6 +2649,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Blocked by wallet Spend Guard (SPEND_CAP_EXCEEDED, MAX_CONCURRENT_JOBS_EXCEEDED, WALLET_PAUSED_BY_GUARDRAIL, or PRODUCT_NOT_ALLOWED_BY_GUARD) or key limits. Nothing was charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardError"
                 }
               }
             }
@@ -7020,6 +7069,16 @@
               }
             }
           },
+          "403": {
+            "description": "Blocked by wallet Spend Guard (SPEND_CAP_EXCEEDED, MAX_CONCURRENT_JOBS_EXCEEDED, WALLET_PAUSED_BY_GUARDRAIL, or PRODUCT_NOT_ALLOWED_BY_GUARD) or key limits. Nothing was charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardError"
+                }
+              }
+            }
+          },
           "405": {
             "description": "Method not allowed (see the Allow header)",
             "content": {
@@ -7411,7 +7470,7 @@
         "tags": [
           "Auto-route"
         ],
-        "summary": "Auto-route: send one job and your limits; compares the targets that run today (QGrid simulator, IBM Quantum hardware, catalog AI models, live GPU offers) with exact USDG prices and picks one. Returns chosen (with reasons), alternatives (with prices and why each was not picked) and run (how to pay). Free.",
+        "summary": "Auto-route: send one job and your limits; compares the targets that run today (QGrid simulator, IBM Quantum hardware, catalog AI models, live GPU offers) with exact USDG prices and picks one. Optional market data jobs (strategy-backtest, market-scan) are opt-in only and are candidates only when job.models lists the id; one whose provider is unavailable is listed as not eligible. Returns chosen (with reasons), alternatives (with prices and why each was not picked) and run (how to pay). Free.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8301,6 +8360,16 @@
               "application/json": {
                 "schema": {
                   "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Blocked by wallet Spend Guard (SPEND_CAP_EXCEEDED, MAX_CONCURRENT_JOBS_EXCEEDED, WALLET_PAUSED_BY_GUARDRAIL, or PRODUCT_NOT_ALLOWED_BY_GUARD) or key limits. Nothing was charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardError"
                 }
               }
             }
@@ -11810,9 +11879,6 @@
                         }
                       }
                     },
-                    "margin_bps": {
-                      "type": "integer"
-                    },
                     "models": {
                       "type": [
                         "array",
@@ -11862,9 +11928,6 @@
                               "string",
                               "null"
                             ]
-                          },
-                          "list_price_usd": {
-                            "type": "number"
                           },
                           "maker": {
                             "type": [
@@ -12025,9 +12088,6 @@
                             "type": "string"
                           }
                         },
-                        "margin_bps": {
-                          "type": "integer"
-                        },
                         "model": {
                           "type": [
                             "string",
@@ -12045,26 +12105,6 @@
                             "string",
                             "null"
                           ]
-                        },
-                        "price_basis": {
-                          "type": "object",
-                          "properties": {
-                            "checked": {
-                              "type": "string"
-                            },
-                            "list_price_usd": {
-                              "type": "number"
-                            },
-                            "quantity": {
-                              "type": "integer"
-                            },
-                            "unit": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          }
                         },
                         "quantity": {
                           "type": "integer"
@@ -12086,9 +12126,6 @@
                         },
                         "summary": {
                           "type": "string"
-                        },
-                        "usd_list": {
-                          "type": "number"
                         }
                       }
                     }
@@ -12098,7 +12135,7 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12149,6 +12186,16 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12225,9 +12272,6 @@
                             "type": "string"
                           }
                         },
-                        "margin_bps": {
-                          "type": "integer"
-                        },
                         "model": {
                           "type": [
                             "string",
@@ -12245,26 +12289,6 @@
                             "string",
                             "null"
                           ]
-                        },
-                        "price_basis": {
-                          "type": "object",
-                          "properties": {
-                            "checked": {
-                              "type": "string"
-                            },
-                            "list_price_usd": {
-                              "type": "number"
-                            },
-                            "quantity": {
-                              "type": "integer"
-                            },
-                            "unit": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          }
                         },
                         "quantity": {
                           "type": "integer"
@@ -12286,9 +12310,6 @@
                         },
                         "summary": {
                           "type": "string"
-                        },
-                        "usd_list": {
-                          "type": "number"
                         }
                       }
                     }
@@ -12298,7 +12319,7 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12349,6 +12370,16 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12438,9 +12469,6 @@
                             "type": "string"
                           }
                         },
-                        "margin_bps": {
-                          "type": "integer"
-                        },
                         "model": {
                           "type": [
                             "string",
@@ -12458,26 +12486,6 @@
                             "string",
                             "null"
                           ]
-                        },
-                        "price_basis": {
-                          "type": "object",
-                          "properties": {
-                            "checked": {
-                              "type": "string"
-                            },
-                            "list_price_usd": {
-                              "type": "number"
-                            },
-                            "quantity": {
-                              "type": "integer"
-                            },
-                            "unit": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          }
                         },
                         "quantity": {
                           "type": "integer"
@@ -12572,9 +12580,6 @@
                               "type": "string"
                             }
                           }
-                        },
-                        "usd_list": {
-                          "type": "number"
                         }
                       }
                     }
@@ -12744,9 +12749,6 @@
                             "type": "string"
                           }
                         },
-                        "margin_bps": {
-                          "type": "integer"
-                        },
                         "model": {
                           "type": [
                             "string",
@@ -12764,29 +12766,6 @@
                             "string",
                             "null"
                           ]
-                        },
-                        "price_basis": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "checked": {
-                              "type": "string"
-                            },
-                            "list_price_usd": {
-                              "type": "number"
-                            },
-                            "quantity": {
-                              "type": "integer"
-                            },
-                            "unit": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            }
-                          }
                         },
                         "quantity": {
                           "type": "integer"
@@ -12881,9 +12860,6 @@
                               "type": "string"
                             }
                           }
-                        },
-                        "usd_list": {
-                          "type": "number"
                         }
                       }
                     }
@@ -13341,6 +13317,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Blocked by wallet Spend Guard (SPEND_CAP_EXCEEDED, MAX_CONCURRENT_JOBS_EXCEEDED, WALLET_PAUSED_BY_GUARDRAIL, or PRODUCT_NOT_ALLOWED_BY_GUARD) or key limits. Nothing was charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardError"
                 }
               }
             }
@@ -14487,7 +14473,7 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14576,6 +14562,16 @@
           },
           "429": {
             "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15653,7 +15649,7 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15742,6 +15738,16 @@
           },
           "429": {
             "description": "Rate limited (see Retry-After)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
             "content": {
               "application/json": {
                 "schema": {
@@ -17638,7 +17644,7 @@
         "tags": [
           "Token"
         ],
-        "summary": "Optional free exploit check of a contract that is live on Robinhood Chain (chain 4663), done by an independent exploit checker. An exploit check: read the result together with your own review of the contract. Only runs when you call it, never used for payments. Results are cached for 6 hours. Without sign-in each connection gets 10 checks a day; with a session or API key (Authorization: Bearer) the count is per account instead (50 a day by default, partners can have more). If the checker is busy, slow or paused the answer is 200 with status check_unavailable and nothing else is affected. If found is true only a summary and a flag are returned.",
+        "summary": "Optional free exploit check of a contract that is live on Robinhood Chain (chain 4663), done by an independent exploit checker. An exploit check, not an audit: no exploit found does not prove a contract is safe. Only runs when you call it, never used for payments. Results are cached for 6 hours. Without sign-in each connection gets 10 checks a day; with a session or API key (Authorization: Bearer) the count is per account instead (50 a day by default, partners can have more). If the checker is busy, slow or paused the answer is 200 with status check_unavailable and nothing else is affected. If found is true only a summary and a flag are returned.",
         "parameters": [
           {
             "name": "address",
@@ -17769,7 +17775,7 @@
         "tags": [
           "Token"
         ],
-        "summary": "Optional listing of a deeper paid exploit scan of Solidity source, done by an independent exploit checker. Read only and free: it describes the offer (price 0.10 USDG per scan, network eip155:4663, asset, pay-to, the scan endpoint, request body, x402 steps) and makes no call to the checker. You pay the scan endpoint directly over x402 from your own wallet; TensorGrid handles no money for it and never sees your source or the result. An exploit check. Paused while it is switched off.",
+        "summary": "Optional listing of a deeper paid exploit scan of Solidity source, done by an independent exploit checker. Read only and free: it describes the offer (price 0.10 USDG per scan, network eip155:4663, asset, pay-to, the scan endpoint, request body, x402 steps) and makes no call to the checker. You pay the scan endpoint directly over x402 from your own wallet; TensorGrid handles no money for it and never sees your source or the result. An exploit check, not an audit. Paused while it is switched off.",
         "responses": {
           "200": {
             "description": "The offer, or status paused",
@@ -19568,7 +19574,7 @@
             }
           },
           "400": {
-            "description": "Bad or missing model inputs",
+            "description": "Bad request. For an optional market data job a refused input comes back as 400 bad_partner_input with field (for example markets), checked before payment. Nothing charged.",
             "content": {
               "application/json": {
                 "schema": {
@@ -19653,6 +19659,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "partner_job_unavailable: an optional market data job (strategy-backtest, market-scan) whose provider did not answer, is closed, changed its price or cannot be paid. Checked before payment. Nothing charged. Other jobs are not affected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -20086,6 +20102,2334 @@
           },
           "503": {
             "description": "Raeto Settle claims are paused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/pons-fees/claim": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Pons creator fees: credits for USDG fees claimed from the Pons fee escrow to TensorGrid. Link the creator fee wallet first. USDG credits 1:1 from 0.1 USDG after 40 confirmations, once per tx. Fees in ETH or any asset other than USDG are recorded as waiting for conversion. Also served at /v1/payments/pons-fees/claim.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tx_hash": {
+                    "type": "string",
+                    "pattern": "^0x[0-9a-fA-F]{64}$",
+                    "description": "The Robinhood Chain tx in which the fee wallet claimed Pons fees to TensorGrid. txHash is accepted as an alias."
+                  },
+                  "token": {
+                    "type": "string",
+                    "description": "Optional Pons v3 token address to check against the claiming fee wallet."
+                  }
+                },
+                "required": [
+                  "tx_hash"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Already credited to this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "already": {
+                      "type": "boolean"
+                    },
+                    "amount_asset": {
+                      "type": "string"
+                    },
+                    "asset": {
+                      "type": "string"
+                    },
+                    "asset_symbol": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "block": {
+                      "type": "integer"
+                    },
+                    "credited_usdg": {
+                      "type": "string"
+                    },
+                    "entry_id": {
+                      "type": "string"
+                    },
+                    "explorer_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "recipient": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "tx_hash": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Credited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {
+                      "type": "string"
+                    },
+                    "amount_asset": {
+                      "type": "string"
+                    },
+                    "amount_usdc": {
+                      "type": "string"
+                    },
+                    "asset": {
+                      "type": "string"
+                    },
+                    "asset_symbol": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "block": {
+                      "type": "integer"
+                    },
+                    "credited_usdg": {
+                      "type": "string"
+                    },
+                    "entry_id": {
+                      "type": "string"
+                    },
+                    "explorer_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "recipient": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "tx_hash": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Recorded, waiting for conversion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "already": {
+                      "type": "boolean"
+                    },
+                    "amount_asset": {
+                      "type": "string"
+                    },
+                    "asset": {
+                      "type": "string"
+                    },
+                    "asset_symbol": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "block": {
+                      "type": "integer"
+                    },
+                    "credited_usdg": {
+                      "type": "string"
+                    },
+                    "explorer_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "recipient": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "tx_hash": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in or send an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Transaction or feature not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Claim refused or already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Claim refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/fee-compute-quote": {
+      "get": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Pons fee compute quote: claimable creator fees of Pons v3 tokens, and the GPU hours, CPU hours, model runs and QPU jobs those fees cover at current TensorGrid prices. Read only.",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One Pons v3 token address. Send token or tokens."
+          },
+          {
+            "name": "tokens",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma separated Pons v3 token addresses, up to 20. The answer has count and quotes, one entry per token in the order sent; a token that cannot be quoted gets its own error entry."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "pool_id": {
+                      "type": "string"
+                    },
+                    "hook": {
+                      "type": "string"
+                    },
+                    "creator_fee_recipient": {
+                      "type": "string"
+                    },
+                    "fee_asset": {
+                      "type": "object",
+                      "properties": {
+                        "address": {
+                          "type": "string"
+                        },
+                        "symbol": {
+                          "type": "string"
+                        },
+                        "decimals": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "claimable_now": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string"
+                        },
+                        "usdg_value": {
+                          "type": "string"
+                        },
+                        "compute": {
+                          "type": "object",
+                          "properties": {
+                            "usdg": {
+                              "type": "string"
+                            },
+                            "gpu": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "gpu": {
+                                    "type": "string"
+                                  },
+                                  "cloud": {
+                                    "type": "string"
+                                  },
+                                  "usdg_per_hour": {
+                                    "type": "string"
+                                  },
+                                  "hours": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "cpu": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "machine": {
+                                    "type": "string"
+                                  },
+                                  "cloud": {
+                                    "type": "string"
+                                  },
+                                  "usdg_per_hour": {
+                                    "type": "string"
+                                  },
+                                  "hours": {
+                                    "type": "number"
+                                  }
+                                }
+                              }
+                            },
+                            "ai_models": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "model": {
+                                    "type": "string"
+                                  },
+                                  "category": {
+                                    "type": "string"
+                                  },
+                                  "unit": {
+                                    "type": "string"
+                                  },
+                                  "usdg_per_unit": {
+                                    "type": "string"
+                                  },
+                                  "runs": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            },
+                            "ibm_qpu": {
+                              "type": "object",
+                              "properties": {
+                                "device": {
+                                  "type": "string"
+                                },
+                                "usdg_per_qpu_second": {
+                                  "type": "string"
+                                },
+                                "example_job_usdg": {
+                                  "type": "string"
+                                },
+                                "example_job_seconds": {
+                                  "type": "number"
+                                },
+                                "example_jobs": {
+                                  "type": "integer"
+                                }
+                              }
+                            },
+                            "prices_fetched_at": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "unswept_in_pool": {
+                      "type": "object",
+                      "properties": {
+                        "pending_fees": {
+                          "type": "string"
+                        },
+                        "pending_creator_tax": {
+                          "type": "string"
+                        },
+                        "estimated_creator_share": {
+                          "type": "object",
+                          "properties": {
+                            "amount": {
+                              "type": "string"
+                            },
+                            "usdg_value": {
+                              "type": "string"
+                            },
+                            "compute": {
+                              "type": "object",
+                              "properties": {
+                                "usdg": {
+                                  "type": "string"
+                                },
+                                "gpu": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "gpu": {
+                                        "type": "string"
+                                      },
+                                      "cloud": {
+                                        "type": "string"
+                                      },
+                                      "usdg_per_hour": {
+                                        "type": "string"
+                                      },
+                                      "hours": {
+                                        "type": "number"
+                                      }
+                                    }
+                                  }
+                                },
+                                "cpu": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "machine": {
+                                        "type": "string"
+                                      },
+                                      "cloud": {
+                                        "type": "string"
+                                      },
+                                      "usdg_per_hour": {
+                                        "type": "string"
+                                      },
+                                      "hours": {
+                                        "type": "number"
+                                      }
+                                    }
+                                  }
+                                },
+                                "ai_models": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "model": {
+                                        "type": "string"
+                                      },
+                                      "category": {
+                                        "type": "string"
+                                      },
+                                      "unit": {
+                                        "type": "string"
+                                      },
+                                      "usdg_per_unit": {
+                                        "type": "string"
+                                      },
+                                      "runs": {
+                                        "type": "integer"
+                                      }
+                                    }
+                                  }
+                                },
+                                "ibm_qpu": {
+                                  "type": "object",
+                                  "properties": {
+                                    "device": {
+                                      "type": "string"
+                                    },
+                                    "usdg_per_qpu_second": {
+                                      "type": "string"
+                                    },
+                                    "example_job_usdg": {
+                                      "type": "string"
+                                    },
+                                    "example_job_seconds": {
+                                      "type": "number"
+                                    },
+                                    "example_jobs": {
+                                      "type": "integer"
+                                    }
+                                  }
+                                },
+                                "prices_fetched_at": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "conversion": {
+                      "type": "object",
+                      "properties": {
+                        "method": {
+                          "type": "string"
+                        },
+                        "credited": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "how_to_claim": {
+                      "type": "object",
+                      "properties": {
+                        "link": {
+                          "type": "string"
+                        },
+                        "claim": {
+                          "type": "string"
+                        },
+                        "submit": {
+                          "type": "string"
+                        },
+                        "fee_escrow": {
+                          "type": "string"
+                        },
+                        "settlement_address": {
+                          "type": "string"
+                        },
+                        "unsigned_tx": {
+                          "type": "object",
+                          "properties": {
+                            "to": {
+                              "type": "string"
+                            },
+                            "data": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "string"
+                            },
+                            "chain_id": {
+                              "type": "integer"
+                            },
+                            "function": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "read_only": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a Pons token or feature off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/links/challenge": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Pons fee wallet link: a message for the creator fee wallet to sign. Browser session only. Rate limit: the paid bucket, 30 requests per minute per client (one IPv4 address or one IPv6 /48), shared with the other paid routes; over it the answer is 429 rate_limited with retry_after_s.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recipient": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "recipient"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Challenge",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "string"
+                    },
+                    "already_linked": {
+                      "type": "boolean"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "nonce": {
+                      "type": "string"
+                    },
+                    "recipient": {
+                      "type": "string"
+                    },
+                    "sign_with": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Browser session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited: more than 30 requests per minute per client on the paid bucket. Wait retry_after_s seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/links/verify": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Pons fee wallet link: store the link after the fee wallet signs the challenge. Browser session only. Rate limit: the paid bucket, 30 requests per minute per client (one IPv4 address or one IPv6 /48), shared with the other paid routes; over it the answer is 429 rate_limited with retry_after_s.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nonce": {
+                    "type": "string"
+                  },
+                  "signature": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nonce",
+                  "signature"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "string"
+                    },
+                    "already": {
+                      "type": "boolean"
+                    },
+                    "linked": {
+                      "type": "boolean"
+                    },
+                    "linked_at": {
+                      "type": "string"
+                    },
+                    "recipient": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Browser session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited: more than 30 requests per minute per client on the paid bucket. Wait retry_after_s seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/links/unlink": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Pons fee wallet link: remove a linked fee wallet. Browser session only. Rate limit: the paid bucket, 30 requests per minute per client (one IPv4 address or one IPv6 /48), shared with the other paid routes; over it the answer is 429 rate_limited with retry_after_s.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recipient": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "recipient"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Unlinked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recipient": {
+                      "type": "string"
+                    },
+                    "unlinked": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Browser session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited: more than 30 requests per minute per client on the paid bucket. Wait retry_after_s seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/pons": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Your Pons fee wallet links, settlement address and Pons fee claims with their status",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pons account view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "account": {
+                      "type": "string"
+                    },
+                    "chain_id": {
+                      "type": "integer"
+                    },
+                    "claims": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "amount_asset": {
+                            "type": "string"
+                          },
+                          "asset": {
+                            "type": "string"
+                          },
+                          "asset_symbol": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "block": {
+                            "type": "integer"
+                          },
+                          "credited_usdg": {
+                            "type": "string"
+                          },
+                          "entry_id": {
+                            "type": "string"
+                          },
+                          "explorer_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "recipient": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "tx_hash": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "confirmations": {
+                      "type": "integer"
+                    },
+                    "credited_as": {
+                      "type": "string"
+                    },
+                    "credited_total_usdg": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "fee_escrow": {
+                      "type": "string"
+                    },
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "linked_at": {
+                            "type": "string"
+                          },
+                          "recipient": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "min_credit_usdg": {
+                      "type": "string"
+                    },
+                    "needs_conversion": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "amount_asset": {
+                            "type": "string"
+                          },
+                          "asset": {
+                            "type": "string"
+                          },
+                          "asset_symbol": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "block": {
+                            "type": "integer"
+                          },
+                          "credited_usdg": {
+                            "type": "string"
+                          },
+                          "explorer_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "recipient": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "tx_hash": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "settlement_address": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in or send an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/claim-prepare": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Unsigned claimTokenTo or claimTo transaction that sends Pons creator fees from the escrow to TensorGrid, for a fee wallet linked to this account to sign and send. Refused with 403 when the token's creator fee wallet is not linked to this account.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Pons v3 token address"
+          },
+          {
+            "name": "recipient",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional. The token's creator fee wallet, linked to this account. 400 if malformed, 409 if it is not the token's current creator fee recipient."
+          },
+          {
+            "name": "asset",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional. ETH, USDG or a 0x asset address. 400 if malformed or if it is not the token's fee asset."
+          },
+          {
+            "name": "amount_atomic",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional. Amount to claim in atomic units, up to claimable_atomic. Default: the full claimable balance."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unsigned transaction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "creator_fee_recipient": {
+                      "type": "string"
+                    },
+                    "linked_to_this_account": {
+                      "type": "boolean"
+                    },
+                    "fee_asset": {
+                      "type": "object",
+                      "properties": {
+                        "address": {
+                          "type": "string"
+                        },
+                        "symbol": {
+                          "type": "string"
+                        },
+                        "decimals": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "claimable": {
+                      "type": "string"
+                    },
+                    "claimable_atomic": {
+                      "type": "string"
+                    },
+                    "credited_as": {
+                      "type": "string"
+                    },
+                    "unsigned_tx": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "next": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in or send an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token's creator fee wallet is not linked to this account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a Pons token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/launch/status": {
+      "get": {
+        "tags": [
+          "Pons Launch"
+        ],
+        "summary": "Pons Launch API status (public)",
+        "responses": {
+          "200": {
+            "description": "Status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accepting_launches": {
+                      "type": "boolean"
+                    },
+                    "deployers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "gas_above_cap": {
+                      "type": "boolean"
+                    },
+                    "gas_cap_gwei": {
+                      "type": "string"
+                    },
+                    "gas_price_gwei": {
+                      "type": "string"
+                    },
+                    "in_flight": {
+                      "type": "integer"
+                    },
+                    "keys_open": {
+                      "type": "boolean"
+                    },
+                    "launch_api": {
+                      "type": "string"
+                    },
+                    "queue_length": {
+                      "type": "integer"
+                    },
+                    "read_only": {
+                      "type": "boolean"
+                    },
+                    "sponsor_paused": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Feature off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Pons Launch API unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/launch/quote-assets": {
+      "get": {
+        "tags": [
+          "Pons Launch"
+        ],
+        "summary": "Assets a Pons v3 token can be paired with, including USDG (public)",
+        "responses": {
+          "200": {
+            "description": "Quote assets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "complete": {
+                      "type": "boolean"
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "quote_assets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "decimals": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "pair_token": {
+                            "type": "string"
+                          },
+                          "symbol": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "read_only": {
+                      "type": "boolean"
+                    },
+                    "usdg_pair_token": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Feature off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Pons Launch API unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/launch/wallets/{address}/launches": {
+      "get": {
+        "tags": [
+          "Pons Launch"
+        ],
+        "summary": "Pons launches of a wallet (public)",
+        "parameters": [
+          {
+            "name": "address",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Launches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "launches": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "read_only": {
+                      "type": "boolean"
+                    },
+                    "wallet": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad address",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Feature off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/launch/preview": {
+      "post": {
+        "tags": [
+          "Pons Launch"
+        ],
+        "summary": "Preview a Pons v3 launch with your Pons Launch API key. Nothing is launched.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pons_api_key": {
+                    "type": "string",
+                    "description": "Your Pons Launch API key (pons_live_...). Used for this call only and kept out of storage."
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "image_base64": {
+                    "type": "string"
+                  },
+                  "pair_token": {
+                    "type": "string",
+                    "description": "ETH (default, same as the Pons Launch API), USDG, or an address from GET /api/v1/pons/launch/quote-assets."
+                  },
+                  "creator_tax_bps": {
+                    "type": "integer"
+                  },
+                  "buyback_enabled": {
+                    "type": "boolean",
+                    "description": "false (default) or true."
+                  },
+                  "socials": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "pons_api_key",
+                  "name",
+                  "symbol",
+                  "image_base64"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "creator_fee_recipient_note": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "pair_token": {
+                      "type": "string"
+                    },
+                    "preview": {
+                      "type": "boolean"
+                    },
+                    "simulated": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in, or Pons key missing or refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/launch/launches": {
+      "post": {
+        "tags": [
+          "Pons Launch"
+        ],
+        "summary": "Launch a Pons v3 token through the Pons Launch API with your Pons Launch API key. Needs confirm: true. Creator fees go to the wallet that owns the Pons key.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pons_api_key": {
+                    "type": "string",
+                    "description": "Your Pons Launch API key (pons_live_...). Used for this call only and kept out of storage."
+                  },
+                  "confirm": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "image_base64": {
+                    "type": "string"
+                  },
+                  "pair_token": {
+                    "type": "string",
+                    "description": "ETH (default, same as the Pons Launch API), USDG, or an address from GET /api/v1/pons/launch/quote-assets."
+                  },
+                  "creator_tax_bps": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Extra creator tax on trades, 0 (default) to 1000. 100 is 1%."
+                  },
+                  "buyback_enabled": {
+                    "type": "boolean",
+                    "description": "false (default) or true."
+                  },
+                  "socials": {
+                    "type": "object",
+                    "description": "Optional links saved on chain.",
+                    "properties": {
+                      "twitter": {
+                        "type": "string"
+                      },
+                      "telegram": {
+                        "type": "string"
+                      },
+                      "discord": {
+                        "type": "string"
+                      },
+                      "website": {
+                        "type": "string"
+                      },
+                      "farcaster": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "idempotency_key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pons_api_key",
+                  "name",
+                  "symbol",
+                  "image_base64",
+                  "confirm"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Launch accepted by Pons",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "idempotency_key": {
+                      "type": "string"
+                    },
+                    "launch": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "next": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request or confirm missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in, or Pons key missing or refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/launch/launches/{id}": {
+      "post": {
+        "tags": [
+          "Pons Launch"
+        ],
+        "summary": "Status of one Pons launch. Send your Pons Launch API key in the body.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pons_api_key": {
+                    "type": "string",
+                    "description": "Your Pons Launch API key (pons_live_...). Used for this call only and kept out of storage."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Launch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "launch": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "token": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in, or Pons key missing or refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Launch not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/launch/my-launches": {
+      "post": {
+        "tags": [
+          "Pons Launch"
+        ],
+        "summary": "Launches made with your Pons Launch API key. Send the key in the body.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pons_api_key": {
+                    "type": "string",
+                    "description": "Your Pons Launch API key (pons_live_...). Used for this call only and kept out of storage."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Launches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "launches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in, or Pons key missing or refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/launch/limits": {
+      "post": {
+        "tags": [
+          "Pons Launch"
+        ],
+        "summary": "Launch limits of your Pons Launch API key. Send the key in the body.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pons_api_key": {
+                    "type": "string",
+                    "description": "Your Pons Launch API key (pons_live_...). Used for this call only and kept out of storage."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "daily": {
+                          "type": "integer"
+                        },
+                        "used": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in, or Pons key missing or refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pons/launch/account-launches": {
+      "get": {
+        "tags": [
+          "Pons Launch"
+        ],
+        "summary": "Pons launches of your linked Pons fee wallets and your account wallet",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Launches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "launches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "pair_token": {
+                            "type": "string"
+                          },
+                          "symbol": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in or send an API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
             "content": {
               "application/json": {
                 "schema": {
@@ -23013,6 +25357,420 @@
         }
       }
     },
+    "/api/v1/account/spend-guard": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Read wallet Spend Guard policy, rolling 1h and 24h usage, active concurrent jobs, UTC reset times and recent guard events. Off with no limits by default.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardPolicy"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "auth_required or invalid_token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Update wallet Spend Guard settings (signed-in session only): enabled, max_usdg_per_hour, max_usdg_per_day, max_usdg_per_run, max_concurrent_jobs, auto_pause_on_breach and allowed_categories (ai, gpu, cpu, qpu). Pass null to clear a limit.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendGuardUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardPolicy"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_spend_guard_policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "auth_required or invalid_token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Partially update wallet Spend Guard settings (signed-in session only).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendGuardUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardPolicy"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_spend_guard_policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "auth_required or invalid_token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Reset wallet Spend Guard to defaults (off, all limits cleared; signed-in session only).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardPolicy"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "auth_required or invalid_token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/spend-guard/pause": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Pause wallet spending immediately via Spend Guard (session or API key with run scope). Withdrawals stay available.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardPolicy"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "auth_required or invalid_token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "key_scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/spend-guard/unpause": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Unpause wallet Spend Guard (signed-in session only).",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardPolicy"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "auth_required or invalid_token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "session_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed (see the Allow header)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "A browser POST whose content type is not JSON (unsupported_media_type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/account/privacy": {
       "get": {
         "tags": [
@@ -25906,6 +28664,16 @@
               }
             }
           },
+          "403": {
+            "description": "Blocked by wallet Spend Guard (SPEND_CAP_EXCEEDED, MAX_CONCURRENT_JOBS_EXCEEDED, WALLET_PAUSED_BY_GUARDRAIL, or PRODUCT_NOT_ALLOWED_BY_GUARD) or key limits. Nothing was charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardError"
+                }
+              }
+            }
+          },
           "405": {
             "description": "Method not allowed (see the Allow header)",
             "content": {
@@ -28339,7 +31107,7 @@
         "tags": [
           "Hourbox"
         ],
-        "summary": "How Hourbox works: on or paused, the token contract (ERC-721 on Robinhood Chain), the minutes range, the redeem-by days and the rules in plain sentences. A token is prepaid GPU time for compute on TensorGrid.",
+        "summary": "How Hourbox works: on or paused, the token contract (ERC-721 on Robinhood Chain), the minutes range, the redeem-by days and the rules in plain sentences. A token is prepaid GPU time, not an investment.",
         "responses": {
           "200": {
             "description": "OK",
@@ -28705,6 +31473,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Blocked by wallet Spend Guard (SPEND_CAP_EXCEEDED, MAX_CONCURRENT_JOBS_EXCEEDED, WALLET_PAUSED_BY_GUARDRAIL, or PRODUCT_NOT_ALLOWED_BY_GUARD) or key limits. Nothing was charged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendGuardError"
                 }
               }
             }
@@ -31612,7 +34390,7 @@
                       "High",
                       "Top"
                     ],
-                    "description": "Spec rating from the vendor figures on the offer list"
+                    "description": "Spec rating from the offer list, not a benchmark"
                   },
                   "num_gpus": {
                     "type": "integer",
@@ -35903,6 +38681,350 @@
       }
     },
     "schemas": {
+      "SpendGuardLimits": {
+        "type": "object",
+        "properties": {
+          "max_usdg_per_hour": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Rolling 1-hour spend cap in USDG (0.001 to 1000000), or null for no limit."
+          },
+          "max_usdg_per_day": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Rolling 24-hour spend cap in USDG (0.001 to 1000000), or null for no limit."
+          },
+          "max_usdg_per_run": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Per-run spend cap in USDG (0.001 to 1000000), or null for no limit."
+          },
+          "max_concurrent_jobs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum jobs running at once (1 to 100), or null for no limit."
+          }
+        }
+      },
+      "SpendGuardUsage": {
+        "type": "object",
+        "properties": {
+          "spent_hour_usdg": {
+            "type": "string",
+            "description": "Rolling 1-hour spend across credits and direct x402 payments in USDG."
+          },
+          "remaining_hour_usdg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Remaining hourly budget in USDG, or null when uncapped."
+          },
+          "hour_resets_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "UTC timestamp when the oldest spend in the 1-hour window rolls off."
+          },
+          "spent_day_usdg": {
+            "type": "string",
+            "description": "Rolling 24-hour spend across credits and direct x402 payments in USDG."
+          },
+          "remaining_day_usdg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Remaining 24-hour budget in USDG, or null when uncapped."
+          },
+          "day_resets_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "UTC timestamp when the oldest spend in the 24-hour window rolls off."
+          },
+          "active_jobs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Count of active concurrent jobs across credits and direct x402 runs."
+          }
+        }
+      },
+      "SpendGuardEvent": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC timestamp of the Spend Guard event."
+          },
+          "type": {
+            "type": "string",
+            "description": "Event type such as policy_updated, paused, unpaused, auto_paused, blocked_paused, blocked_category, blocked_concurrent, blocked_per_run_cap, blocked_hourly_cap, blocked_daily_cap."
+          }
+        },
+        "additionalProperties": true
+      },
+      "SpendGuardPolicy": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "paused_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SpendGuardLimits"
+          },
+          "auto_pause_on_breach": {
+            "type": "boolean"
+          },
+          "allowed_categories": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "ai",
+                "gpu",
+                "cpu",
+                "qpu"
+              ]
+            },
+            "description": "Allowed product categories, or null when all products are allowed."
+          },
+          "usage": {
+            "$ref": "#/components/schemas/SpendGuardUsage"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpendGuardEvent"
+            }
+          }
+        }
+      },
+      "SpendGuardUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Enable or disable Spend Guard. Must be a JSON boolean."
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "Pause or unpause spending. Must be a JSON boolean."
+          },
+          "auto_pause_on_breach": {
+            "type": "boolean",
+            "description": "Automatically pause spending when a spend or concurrency limit is reached. Must be a JSON boolean."
+          },
+          "max_usdg_per_hour": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ],
+            "description": "Rolling 1-hour cap in USDG (0.001 to 1000000), or null to clear."
+          },
+          "max_usdg_per_day": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ],
+            "description": "Rolling 24-hour cap in USDG (0.001 to 1000000), or null to clear."
+          },
+          "max_usdg_per_run": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ],
+            "description": "Per-run cap in USDG (0.001 to 1000000), or null to clear."
+          },
+          "max_concurrent_jobs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Max concurrent jobs (1 to 100), or null to clear."
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SpendGuardLimits"
+          },
+          "allowed_categories": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "ai",
+                "gpu",
+                "cpu",
+                "qpu"
+              ]
+            },
+            "description": "List of allowed product categories, or null for all products."
+          }
+        }
+      },
+      "SpendGuardError": {
+        "type": "object",
+        "description": "Returned with HTTP 403 when wallet Spend Guard blocks a run, rental or direct x402 payment before settlement. Nothing is charged.",
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "SPEND_CAP_EXCEEDED",
+              "MAX_CONCURRENT_JOBS_EXCEEDED",
+              "WALLET_PAUSED_BY_GUARDRAIL",
+              "PRODUCT_NOT_ALLOWED_BY_GUARD"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "limit_type": {
+            "type": "string",
+            "enum": [
+              "per_run",
+              "hourly",
+              "daily"
+            ],
+            "description": "Present on SPEND_CAP_EXCEEDED."
+          },
+          "cap_usdg": {
+            "type": "string",
+            "description": "Present on SPEND_CAP_EXCEEDED."
+          },
+          "spent_usdg": {
+            "type": "string",
+            "description": "Present on SPEND_CAP_EXCEEDED."
+          },
+          "remaining_usdg": {
+            "type": "string",
+            "description": "Present on SPEND_CAP_EXCEEDED."
+          },
+          "needed_usdg": {
+            "type": "string",
+            "description": "Present on SPEND_CAP_EXCEEDED."
+          },
+          "resets_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "UTC timestamp when hourly or daily cap resets (SPEND_CAP_EXCEEDED)."
+          },
+          "max_concurrent_jobs": {
+            "type": "integer",
+            "description": "Present on MAX_CONCURRENT_JOBS_EXCEEDED."
+          },
+          "active_jobs": {
+            "type": "integer",
+            "description": "Present on MAX_CONCURRENT_JOBS_EXCEEDED."
+          },
+          "auto_paused": {
+            "type": "boolean",
+            "description": "True when auto_pause_on_breach paused the wallet on this breach."
+          },
+          "paused_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Present on WALLET_PAUSED_BY_GUARDRAIL."
+          },
+          "paused_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Present on WALLET_PAUSED_BY_GUARDRAIL."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "ai",
+              "gpu",
+              "cpu",
+              "qpu"
+            ],
+            "description": "Present on PRODUCT_NOT_ALLOWED_BY_GUARD."
+          },
+          "allowed_categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ai",
+                "gpu",
+                "cpu",
+                "qpu"
+              ]
+            },
+            "description": "Present on PRODUCT_NOT_ALLOWED_BY_GUARD."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Execution trace showing spend_guard status as block."
+          }
+        }
+      },
       "Account": {
         "type": "object",
         "properties": {
@@ -36250,6 +39372,27 @@
             "type": "object",
             "description": "Quantum jobs only. flip or answer (the decision), preset and counts. Counts go on the receipt as [bits, count] pairs sorted by bits"
           },
+          "partner": {
+            "type": "object",
+            "description": "Optional market data jobs only (0.19.11): provider, job, provider_payment_tx and result_hash (keccak256 of the provider JSON answer exactly as received). Committed to the receipt hash before sigil_memory",
+            "properties": {
+              "provider": {
+                "type": "string"
+              },
+              "job": {
+                "type": "string"
+              },
+              "provider_payment_tx": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "result_hash": {
+                "type": "string"
+              }
+            }
+          },
           "sigil_memory": {
             "type": "string",
             "description": "Only when the job was sent with a Sigil pinned memory pointer. Committed to the receipt hash (added last, so receipts without it keep their hash)"
@@ -36373,7 +39516,9 @@
               "qgrid-optimize-hw",
               "qgrid-energy-hw",
               "qgrid-entangle-hw",
-              "open-dolphin-mistral-24b"
+              "open-dolphin-mistral-24b",
+              "strategy-backtest",
+              "market-scan"
             ],
             "default": "flux-schnell",
             "description": "Not needed on /api/v1/x402/{model}"
@@ -36389,6 +39534,79 @@
             "maxLength": 300,
             "pattern": "^(?:sigil:\\/\\/(?![^/:]{254})(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\\[[0-9a-f:.]{2,45}\\])(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?\\/[A-Za-z0-9_-]{8,64}@(?:0|[1-9][0-9]{0,11})#sha256:[0-9a-f]{64})?$",
             "description": "Optional Sigil pinned memory pointer, exactly the string Sigil's pin_memory returns: sigil://<host>[:<port>]/<folder>@<version>#sha256:<64 hex>. Host: lowercase hostname, IPv4 address or bracketed IPv6 address. Port (optional): 1 to 65535. Folder: 8 to 64 characters of A-Z a-z 0-9 _ -. Version: digits only, no leading zeros, at most 12 digits. Hash: sha256: and 64 lowercase hex characters. At most 300 characters. Spaces and line breaks around the pointer are removed first. Omitted, null or an empty string means no pointer; any other invalid value returns 400 bad_sigil_memory with nothing charged. Saved on the receipt and included in the receipt hash, so after a rollback you can list your receipts with the same pointer and see which jobs were already paid (a credit GPU rental has no anchored receipt, so it is saved on the rental record only). A quote keeps the pointer it was made with: repeating it when you commit or pay is fine, leaving it out saves the quote's pointer, and a different one (or one added to a quote made without) returns 400 sigil_memory_mismatch with nothing charged. TensorGrid never contacts Sigil"
+          },
+          "strategy": {
+            "enum": [
+              "momentum",
+              "mean_reversion",
+              "custom"
+            ],
+            "description": "strategy-backtest: momentum, mean_reversion, or custom with rules"
+          },
+          "markets": {
+            "description": "strategy-backtest: 1 to 3 market symbols, as a comma separated string (\"NVDA, ETH\") or a list such as [\"NVDA\", \"ETH\"]. Symbols are matched without regard to case. An unknown market is refused with 400 bad_partner_input (field markets) before payment",
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 3
+              }
+            ]
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "default": 30,
+            "description": "strategy-backtest: days of hourly prices to replay"
+          },
+          "capital": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 1000000,
+            "default": 10000,
+            "description": "strategy-backtest: paper starting capital"
+          },
+          "max_position_pct": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 100,
+            "default": 33,
+            "description": "strategy-backtest: largest share of capital in one market"
+          },
+          "stop_loss_pct": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 25,
+            "default": 8,
+            "description": "strategy-backtest: stop loss in percent"
+          },
+          "venue": {
+            "enum": [
+              "spot",
+              "perps"
+            ],
+            "default": "spot",
+            "description": "strategy-backtest: perps needs markets ending in -PERP"
+          },
+          "compact": {
+            "enum": [
+              "true",
+              "false"
+            ],
+            "default": "true",
+            "description": "strategy-backtest: true is a short answer for agents"
+          },
+          "rules": {
+            "type": "object",
+            "description": "strategy-backtest with strategy custom: the custom entry and exit rules"
           },
           "prompt": {
             "type": "string",
@@ -36652,7 +39870,8 @@
               "3d",
               "text",
               "quantum",
-              "open"
+              "open",
+              "market-data"
             ]
           },
           "task": {
@@ -36976,6 +40195,10 @@
               },
               "sample": {
                 "type": "boolean"
+              },
+              "disclaimer": {
+                "type": "string",
+                "description": "Optional market data jobs only (strategy-backtest, market-scan): \"Hypothetical, not financial advice\". Show it with the result."
               }
             }
           },
@@ -37150,7 +40373,7 @@
               "Top",
               "Not rated"
             ],
-            "description": "Groups GPUs by the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU: Entry under 100, Mid 100 to 249, High 250 to 699, Top 700 and up. A spec rating from the vendor's published figures. Not rated when no verified vendor figure is in the table"
+            "description": "Groups GPUs by the vendor's peak dense BF16/FP16 tensor TFLOPS per GPU: Entry under 100, Mid 100 to 249, High 250 to 699, Top 700 and up. A spec rating, not a benchmark. Not rated when no verified vendor figure is in the table"
           },
           "spec_tflops_bf16": {
             "type": [

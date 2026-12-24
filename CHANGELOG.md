@@ -4,6 +4,30 @@ All notable changes to TensorGrid are recorded here. The format follows [Keep a 
 
 Component states use the status page vocabulary: Operational, Degraded, Outage, Disabled (built, switched off), Scheduled (not enabled yet) and Restricted (owner only).
 
+## [0.23.3] - 2026-12-24
+
+### What changed since 0.23.2
+
+### Pons creator fees to TensorGrid credits
+
+- Creators of Pons v3 tokens on Robinhood Chain can turn their creator fees into TensorGrid credits and pay for GPUs, CPUs, AI models and IBM Quantum jobs. The fee wallet is linked to the account once with a gasless signature, the fees are claimed from the Pons fee escrow to the TensorGrid settlement address, and the claim transaction is submitted to add the credits.
+- USDG fees are credited 1:1, from 0.1 USDG, after 40 confirmations, once per transaction, for claims up to 7 days old. Fees in ETH or any asset other than USDG are recorded on the account as waiting for conversion.
+- New account page: https://app.tensorgrid.run/account/pons, with the settlement address and Copy button, linked fee wallets with Unlink, claim submission and the list of claims. The redesigned card shows the three steps, linked wallets and claims.
+- New routes: `GET /api/v1/pons/claim-prepare`, `POST /api/v1/payments/pons-fees/claim`, `GET /api/v1/account/pons`, the wallet link routes, `GET /api/v1/pons/fee-compute-quote`, and the Pons Launch API routes for agents.
+- New MCP tools: `pons_fee_compute_quote`, `claim_pons_fees` and `pons_launch_token`.
+- Docs: https://docs.tensorgrid.run/#pay-pons. Integration page: https://tensorgrid.run/integrations/pons.
+
+### Wallet Spend Guard
+
+- Optional per-wallet spend limits: rolling 1 hour and 24 hour USDG limits, a per-run limit, a concurrent job limit and allowed product categories (`ai`, `gpu`, `cpu`, `qpu`). When it is on, every paid job of the wallet is checked against its limits before anything is charged, for prepaid credits and direct x402 payments. It is off with no limits by default and set in the app under Account, Settings.
+- API: `GET`, `PUT`, `PATCH` and `DELETE /api/v1/account/spend-guard`, plus `POST /api/v1/account/spend-guard/pause` and `POST /api/v1/account/spend-guard/unpause`. Only the wallet owner changes settings or resumes from a signed-in session. An agent can pause its own wallet.
+- MCP tools: `get_spend_guard` and `pause_spend_guard`.
+
+### Packages
+
+- The hosted MCP server at `https://mcp.tensorgrid.run/mcp` has 60 tools.
+- Published `tensorgrid-mcp`, `@tensorgrid/mcp` and `tensorgrid` 0.23.3 on npm.
+
 ## [0.23.2] - 2026-12-19
 
 ### What changed since 0.23.1

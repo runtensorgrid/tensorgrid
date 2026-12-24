@@ -3,7 +3,7 @@
 Added in 0.23.0 and live on the hosted TensorGrid service. On a self-hosted server it has its own flag (`TENSORGRID_QPU_PACK=1`); while that flag is off, these routes answer `503 qpu_pack_paused`. Three parts:
 
 1. **QPU compare and quote.** See which quantum devices exist, how long one job would take, and our price for it, before anything runs. Read only.
-2. **Hybrid GPU plus quantum job.** One job, one payment, one receipt: a quantum step makes the seed of an image made on GPUs. By default the quantum step runs on the QGrid quantum simulator, and every answer and receipt says so.
+2. **Hybrid GPU plus quantum job.** One job, one payment, one receipt: a quantum step makes the seed of an image made on GPUs. By default the quantum step is a **quantum simulation**, and every answer and receipt says so.
 3. **Post-quantum receipt signatures.** New receipts are also signed with ML-DSA-65 (NIST FIPS 204), next to the keccak256 hash that is anchored on Robinhood Chain.
 
 Prices and device facts below were checked on 7 December 2026 against the official pages listed with each device. A number we could not check is `null` in the API and "unknown" here.
@@ -127,7 +127,7 @@ Every answer, job and receipt carries `hybrid`:
 "hybrid": {
   "v": 1,
   "quantum": "simulation",
-  "quantum_label": "QGrid quantum simulator",
+  "quantum_label": "quantum simulation",
   "quantum_backend": "simulator",
   "bits": "10110010011100011010001101011100",
   "seed": 2993790812,
