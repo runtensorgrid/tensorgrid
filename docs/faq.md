@@ -54,13 +54,13 @@ A standing GPU order paid from credits. You set the most you will pay per hour a
 ## Developers
 
 **Is there an SDK?**
-The API is plain HTTP with an OpenAPI 3.1 spec, so any OpenAPI generator works. Ready clients for the signed payment flow (`exact`) in curl, JavaScript and Python are in [`examples/x402/`](../examples/x402/). An MCP server covers agent use.
+The API is plain HTTP with an OpenAPI 3.1 spec, so any OpenAPI generator works. Ready clients for the signed payment flow (`exact`) in curl, JavaScript and Python are in [`examples/`](../examples/). An MCP server covers agent use.
 
 **Can I run my own instance?**
-Yes, in test mode with no settings at all, and in live mode with your own receiving address, store and model provider key. See [self-hosting.md](self-hosting.md). On Robinhood Chain the spend cap runs inside the server, so no outside guard key is needed. A remote guard service (`TENSORGRID_GUARD_KEY`, `TENSORGRID_GUARD_API_BASE`) is used only on networks that list one.
+Yes, in test mode with no settings at all, and in live mode with your own receiving address, store and model provider key. See the [documentation](https://docs.tensorgrid.run/). On Robinhood Chain the spend cap runs inside the server, so no outside guard key is needed. A remote guard service (`TENSORGRID_GUARD_KEY`, `TENSORGRID_GUARD_API_BASE`) is used only on networks that list one.
 
 **Is `tensorgrid-mcp` on npm?**
 Yes. Run `npx -y tensorgrid-mcp` (the latest published version, 0.19.14 on 13 Dec 2026; Node.js 20 or newer): [npmjs.com/package/tensorgrid-mcp](https://www.npmjs.com/package/tensorgrid-mcp). The same server is also published as [`tensorgrid`](https://www.npmjs.com/package/tensorgrid) and [`@tensorgrid/mcp`](https://www.npmjs.com/package/@tensorgrid/mcp). The hosted `/mcp` endpoint needs no install, and `node mcp/index.js` works from a checkout.
 
 **How do I report a bug or a security problem?**
-Bugs: see [CONTRIBUTING.md#reporting-bugs](../CONTRIBUTING.md#reporting-bugs). Security: see [SECURITY.md](../SECURITY.md), and please do not open a public issue.
+Bugs: [open an issue](https://github.com/runtensorgrid/tensorgrid/issues). Security: see [SECURITY.md](../SECURITY.md), and please do not open a public issue.

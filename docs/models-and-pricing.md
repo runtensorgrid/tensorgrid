@@ -2,7 +2,7 @@
 
 TensorGrid sells AI outputs at a fixed price per unit, in USDG (1 USDG counts as 1 USD). Every displayed price, quote and charge is the same number. You always see the exact amount before you pay, and the amount you pay is the amount quoted.
 
-The catalog is defined in [`config/models.json`](../config/models.json) and served at `GET /api/v1/models`. Prices were checked on **27 Nov 2026** against each model's public price and the provider's pricing page.
+The catalog is served at [`GET /api/v1/models`](https://api.tensorgrid.run/api/v1/models). Prices were checked on **27 Nov 2026** against each model's public price and the provider's pricing page.
 
 ## How billing works
 
@@ -106,7 +106,7 @@ GPU prices in `/api/v1/gpus` are **market data**, not TensorGrid prices: weekly 
 
 ## Adding or changing a model
 
-See [CONTRIBUTING.md#adding-a-model](../CONTRIBUTING.md#adding-a-model). Every price change needs a link to the provider's current price page in the pull request.
+See the [models catalog](https://docs.tensorgrid.run/#models). Every price change needs a link to the provider's current price page in the pull request.
 
 ## Text models
 

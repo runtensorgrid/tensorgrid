@@ -13,10 +13,10 @@ This folder is the reference for building on, running and contributing to Tensor
 | Run checkable random draws or let TensorGrid pick where a job runs | [Random draws and auto-route](random-draws-and-routing.md) |
 | Place a standing GPU order that waits for your price | [Strike](STRIKE.md) |
 | Compare quantum devices, run a hybrid GPU plus quantum job, or check a post-quantum receipt signature | [QPU compare, hybrid jobs and post-quantum receipts](quantum-qpu.md) |
-| Run your own instance | [Self-hosting](self-hosting.md) and [DEPLOY-VPS.md](../DEPLOY-VPS.md) |
-| Publish the npm packages (maintainers) | [Releasing the npm packages](releasing-npm.md) |
-| Look up an environment variable | [Configuration](configuration.md) |
-| Understand how the pieces fit | [Architecture](architecture.md) |
+| Run your own instance | [Documentation](https://docs.tensorgrid.run/) |
+| Use the npm packages | [MCP package README](../mcp/README.md) |
+| Look up configuration and status fields | [API reference: status and configuration](api-reference.md#status-and-configuration) |
+| Understand how the pieces fit | [Documentation](https://docs.tensorgrid.run/) |
 | Get a quick answer | [FAQ](faq.md) |
 
 ## Conventions used in these docs
@@ -25,7 +25,7 @@ This folder is the reference for building on, running and contributing to Tensor
 - Amounts in the API are strings in USDG **base units** (6 decimals). `"3000"` means 0.003 USDG. Fields ending in `_usdc` are the same amount as a decimal string.
 - `payer` is always the `0x` address of the wallet that will pay. TensorGrid never asks for a private key.
 - **Live** means you can call it on the public host today. **Disabled** or **Scheduled** means it is built and tested in this repository but not switched on for the public host. **Planned** means it is not built yet.
-- Every example in these docs was run against the hosted API or a local test mode server before it was written down. If one does not work for you, please [open an issue](../CONTRIBUTING.md#reporting-bugs).
+- Every example in these docs was run against the hosted API or a local test mode server before it was written down. If one does not work for you, please [open an issue](https://github.com/runtensorgrid/tensorgrid/issues).
 
 ## Machine-readable entry points
 

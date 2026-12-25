@@ -34346,7 +34346,7 @@
           "Account",
           "GPU"
         ],
-        "summary": "Place a Strike (standing GPU order) paid from credits. Holds max_usdg_per_hour times duration_minutes, fills at the live lowest matching offer at or under that max, and releases the rest. A retry without an Idempotency-Key returns the same open order (200, duplicate true) instead of a second hold.",
+        "summary": "Place a Strike (standing GPU order) paid from credits. Holds max_usdg_per_hour times duration_minutes, fills at the live lowest matching offer at or under that max, and releases the rest. A retry without an Idempotency-Key returns the same open order (200, duplicate true) instead of a second hold. The result includes flopx_route, the FLOPX free-market view checked before the pick (lowest free price on FLOPX, GPUs reported free, listings passed over and why), with the offer Strike picked and the price confirmed live. FLOPX free counts can be up to about 5 minutes old, and Strike checks each offer live before it pays.",
         "security": [
           {
             "bearer": []
@@ -35405,6 +35405,314 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "flopx_route": {
+                      "type": "object",
+                      "description": "The FLOPX route step for this Strike: the FLOPX free-market view checked before Strike picked an offer, how it ordered the Strike offers, the live checks Strike made, and the offer Strike picked. FLOPX free counts can be up to about 5 minutes old, and Strike checks each offer live before it pays.",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "unavailable",
+                            "unmapped",
+                            "off"
+                          ],
+                          "description": "ok when FLOPX answered. unavailable when FLOPX was slow or unavailable, unmapped when the GPU has no FLOPX id, off when the step is switched off; in those cases Strike picks from its live offers as usual."
+                        },
+                        "checked_at": {
+                          "type": "string",
+                          "description": "UTC time when the FLOPX route was checked, before the pick"
+                        },
+                        "gpu": {
+                          "type": "string",
+                          "description": "The GPU of the Strike, present when status is unmapped"
+                        },
+                        "requests": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "The FLOPX /v1/route URLs called, each with src=tensorgrid"
+                        },
+                        "market_view": {
+                          "type": "object",
+                          "description": "The FLOPX free-market view: GPUs each open marketplace reported free, cheapest first, and the cheaper listings FLOPX passed over and why",
+                          "properties": {
+                            "source": {
+                              "type": "string",
+                              "description": "FLOPX /v1/route"
+                            },
+                            "gpu_count_requested": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "description": "Number of GPUs asked for"
+                            },
+                            "max_usd_per_gpu_hour": {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "description": "The Strike max sent to FLOPX as the price cap, in USD per GPU-hour"
+                            },
+                            "enough_free_at_or_under_max": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ],
+                              "description": "FLOPX enough: false means fewer GPUs were reported free at or under the max than requested"
+                            },
+                            "cheapest_free_usd_per_gpu_hour": {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "description": "Lowest USD price per GPU-hour among the GPUs FLOPX reported free"
+                            },
+                            "cheapest_free_at_or_under_max": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ],
+                              "description": "True when the cheapest free FLOPX price is at or under the Strike max"
+                            },
+                            "free_reported": {
+                              "type": "array",
+                              "description": "GPUs FLOPX reported free (its take list), cheapest first",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "flopx_id": {
+                                    "type": "string"
+                                  },
+                                  "marketplace": {
+                                    "type": "string"
+                                  },
+                                  "usd_per_gpu_hour": {
+                                    "type": "number"
+                                  },
+                                  "free": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "description": "GPUs reported free"
+                                  },
+                                  "typical_price": {
+                                    "type": "boolean",
+                                    "description": "Present and true when the marketplace gives one typical price for the model, so confirm the real price there"
+                                  }
+                                }
+                              }
+                            },
+                            "passed_over": {
+                              "type": "array",
+                              "description": "Cheaper listings FLOPX passed over (its skipped list), with the reason",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "flopx_id": {
+                                    "type": "string"
+                                  },
+                                  "marketplace": {
+                                    "type": "string"
+                                  },
+                                  "usd_per_gpu_hour": {
+                                    "type": "number"
+                                  },
+                                  "reason": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "description": "Why FLOPX passed the listing over, for example free-count-not-reported"
+                                  },
+                                  "typical_price": {
+                                    "type": "boolean"
+                                  }
+                                }
+                              }
+                            },
+                            "typical_price_marketplaces": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Marketplaces in the free list that give one typical price for the model"
+                            },
+                            "flopx_updated_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "UTC time FLOPX last updated its free counts"
+                            }
+                          }
+                        },
+                        "offer_order": {
+                          "type": "object",
+                          "description": "How the FLOPX answer ordered the Strike offers. The price order stays unless a Strike offer comes from a FLOPX marketplace.",
+                          "properties": {
+                            "strike_clouds_on_flopx": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Strike offer clouds that are FLOPX marketplaces"
+                            },
+                            "changed_by_flopx": {
+                              "type": "boolean",
+                              "description": "True only when a Strike offer comes from a FLOPX marketplace and moved in the order"
+                            },
+                            "preferred_offers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "cloud": {
+                                    "type": "string"
+                                  },
+                                  "instance_type": {
+                                    "type": "string"
+                                  },
+                                  "region": {
+                                    "type": "string"
+                                  },
+                                  "usdg_per_hour": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              },
+                              "description": "Strike offers moved forward because FLOPX reported their marketplace free"
+                            },
+                            "moved_back_offers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "cloud": {
+                                    "type": "string"
+                                  },
+                                  "instance_type": {
+                                    "type": "string"
+                                  },
+                                  "region": {
+                                    "type": "string"
+                                  },
+                                  "usdg_per_hour": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              },
+                              "description": "Strike offers moved back because FLOPX passed their marketplace over"
+                            }
+                          }
+                        },
+                        "live_checks": {
+                          "type": "array",
+                          "description": "Each Strike offer tried, in order, with the result of the live check before payment",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "cloud": {
+                                "type": "string"
+                              },
+                              "instance_type": {
+                                "type": "string"
+                              },
+                              "region": {
+                                "type": "string"
+                              },
+                              "listed_usdg_per_hour": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "result": {
+                                "type": "string",
+                                "enum": [
+                                  "started",
+                                  "skipped_after_live_check"
+                                ]
+                              },
+                              "live_confirmed_usdg_per_hour": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "reason": {
+                                "type": "string",
+                                "description": "Why the offer was skipped after the live check"
+                              }
+                            }
+                          }
+                        },
+                        "strike_pick": {
+                          "type": "object",
+                          "description": "The offer Strike picked, with the price it confirmed live",
+                          "properties": {
+                            "cloud": {
+                              "type": "string"
+                            },
+                            "instance_type": {
+                              "type": "string"
+                            },
+                            "region": {
+                              "type": "string"
+                            },
+                            "gpu": {
+                              "type": "string"
+                            },
+                            "listed_usdg_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "live_confirmed_usdg_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "job_id": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": "string",
+                              "description": "UTC time of the pick"
+                            },
+                            "max_usdg_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "The Strike max"
+                            },
+                            "at_or_under_max": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ],
+                              "description": "True when the live confirmed price is at or under the Strike max"
+                            }
+                          }
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Plain explanation of market_view, the age of FLOPX free counts, the live check before payment and changed_by_flopx"
+                        }
+                      }
                     }
                   }
                 }
@@ -36269,6 +36577,314 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "flopx_route": {
+                      "type": "object",
+                      "description": "The FLOPX route step for this Strike: the FLOPX free-market view checked before Strike picked an offer, how it ordered the Strike offers, the live checks Strike made, and the offer Strike picked. FLOPX free counts can be up to about 5 minutes old, and Strike checks each offer live before it pays.",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "unavailable",
+                            "unmapped",
+                            "off"
+                          ],
+                          "description": "ok when FLOPX answered. unavailable when FLOPX was slow or unavailable, unmapped when the GPU has no FLOPX id, off when the step is switched off; in those cases Strike picks from its live offers as usual."
+                        },
+                        "checked_at": {
+                          "type": "string",
+                          "description": "UTC time when the FLOPX route was checked, before the pick"
+                        },
+                        "gpu": {
+                          "type": "string",
+                          "description": "The GPU of the Strike, present when status is unmapped"
+                        },
+                        "requests": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "The FLOPX /v1/route URLs called, each with src=tensorgrid"
+                        },
+                        "market_view": {
+                          "type": "object",
+                          "description": "The FLOPX free-market view: GPUs each open marketplace reported free, cheapest first, and the cheaper listings FLOPX passed over and why",
+                          "properties": {
+                            "source": {
+                              "type": "string",
+                              "description": "FLOPX /v1/route"
+                            },
+                            "gpu_count_requested": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "description": "Number of GPUs asked for"
+                            },
+                            "max_usd_per_gpu_hour": {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "description": "The Strike max sent to FLOPX as the price cap, in USD per GPU-hour"
+                            },
+                            "enough_free_at_or_under_max": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ],
+                              "description": "FLOPX enough: false means fewer GPUs were reported free at or under the max than requested"
+                            },
+                            "cheapest_free_usd_per_gpu_hour": {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "description": "Lowest USD price per GPU-hour among the GPUs FLOPX reported free"
+                            },
+                            "cheapest_free_at_or_under_max": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ],
+                              "description": "True when the cheapest free FLOPX price is at or under the Strike max"
+                            },
+                            "free_reported": {
+                              "type": "array",
+                              "description": "GPUs FLOPX reported free (its take list), cheapest first",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "flopx_id": {
+                                    "type": "string"
+                                  },
+                                  "marketplace": {
+                                    "type": "string"
+                                  },
+                                  "usd_per_gpu_hour": {
+                                    "type": "number"
+                                  },
+                                  "free": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "description": "GPUs reported free"
+                                  },
+                                  "typical_price": {
+                                    "type": "boolean",
+                                    "description": "Present and true when the marketplace gives one typical price for the model, so confirm the real price there"
+                                  }
+                                }
+                              }
+                            },
+                            "passed_over": {
+                              "type": "array",
+                              "description": "Cheaper listings FLOPX passed over (its skipped list), with the reason",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "flopx_id": {
+                                    "type": "string"
+                                  },
+                                  "marketplace": {
+                                    "type": "string"
+                                  },
+                                  "usd_per_gpu_hour": {
+                                    "type": "number"
+                                  },
+                                  "reason": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "description": "Why FLOPX passed the listing over, for example free-count-not-reported"
+                                  },
+                                  "typical_price": {
+                                    "type": "boolean"
+                                  }
+                                }
+                              }
+                            },
+                            "typical_price_marketplaces": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Marketplaces in the free list that give one typical price for the model"
+                            },
+                            "flopx_updated_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "UTC time FLOPX last updated its free counts"
+                            }
+                          }
+                        },
+                        "offer_order": {
+                          "type": "object",
+                          "description": "How the FLOPX answer ordered the Strike offers. The price order stays unless a Strike offer comes from a FLOPX marketplace.",
+                          "properties": {
+                            "strike_clouds_on_flopx": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Strike offer clouds that are FLOPX marketplaces"
+                            },
+                            "changed_by_flopx": {
+                              "type": "boolean",
+                              "description": "True only when a Strike offer comes from a FLOPX marketplace and moved in the order"
+                            },
+                            "preferred_offers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "cloud": {
+                                    "type": "string"
+                                  },
+                                  "instance_type": {
+                                    "type": "string"
+                                  },
+                                  "region": {
+                                    "type": "string"
+                                  },
+                                  "usdg_per_hour": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              },
+                              "description": "Strike offers moved forward because FLOPX reported their marketplace free"
+                            },
+                            "moved_back_offers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "cloud": {
+                                    "type": "string"
+                                  },
+                                  "instance_type": {
+                                    "type": "string"
+                                  },
+                                  "region": {
+                                    "type": "string"
+                                  },
+                                  "usdg_per_hour": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              },
+                              "description": "Strike offers moved back because FLOPX passed their marketplace over"
+                            }
+                          }
+                        },
+                        "live_checks": {
+                          "type": "array",
+                          "description": "Each Strike offer tried, in order, with the result of the live check before payment",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "cloud": {
+                                "type": "string"
+                              },
+                              "instance_type": {
+                                "type": "string"
+                              },
+                              "region": {
+                                "type": "string"
+                              },
+                              "listed_usdg_per_hour": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "result": {
+                                "type": "string",
+                                "enum": [
+                                  "started",
+                                  "skipped_after_live_check"
+                                ]
+                              },
+                              "live_confirmed_usdg_per_hour": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "reason": {
+                                "type": "string",
+                                "description": "Why the offer was skipped after the live check"
+                              }
+                            }
+                          }
+                        },
+                        "strike_pick": {
+                          "type": "object",
+                          "description": "The offer Strike picked, with the price it confirmed live",
+                          "properties": {
+                            "cloud": {
+                              "type": "string"
+                            },
+                            "instance_type": {
+                              "type": "string"
+                            },
+                            "region": {
+                              "type": "string"
+                            },
+                            "gpu": {
+                              "type": "string"
+                            },
+                            "listed_usdg_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "live_confirmed_usdg_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "job_id": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": "string",
+                              "description": "UTC time of the pick"
+                            },
+                            "max_usdg_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "The Strike max"
+                            },
+                            "at_or_under_max": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ],
+                              "description": "True when the live confirmed price is at or under the Strike max"
+                            }
+                          }
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Plain explanation of market_view, the age of FLOPX free counts, the live check before payment and changed_by_flopx"
+                        }
+                      }
                     }
                   }
                 }
@@ -36578,7 +37194,7 @@
           "Account",
           "GPU"
         ],
-        "summary": "One Strike order: hold, fill (with VRAM, generation and compute class), settlement and receipt links",
+        "summary": "One Strike order: hold, fill (with VRAM, generation and compute class), settlement and receipt links. The result includes flopx_route, the FLOPX free-market view checked before the pick (lowest free price on FLOPX, GPUs reported free, listings passed over and why), with the offer Strike picked and the price confirmed live. FLOPX free counts can be up to about 5 minutes old, and Strike checks each offer live before it pays.",
         "security": [
           {
             "bearer": []
@@ -37245,6 +37861,314 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "flopx_route": {
+                      "type": "object",
+                      "description": "The FLOPX route step for this Strike: the FLOPX free-market view checked before Strike picked an offer, how it ordered the Strike offers, the live checks Strike made, and the offer Strike picked. FLOPX free counts can be up to about 5 minutes old, and Strike checks each offer live before it pays.",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "unavailable",
+                            "unmapped",
+                            "off"
+                          ],
+                          "description": "ok when FLOPX answered. unavailable when FLOPX was slow or unavailable, unmapped when the GPU has no FLOPX id, off when the step is switched off; in those cases Strike picks from its live offers as usual."
+                        },
+                        "checked_at": {
+                          "type": "string",
+                          "description": "UTC time when the FLOPX route was checked, before the pick"
+                        },
+                        "gpu": {
+                          "type": "string",
+                          "description": "The GPU of the Strike, present when status is unmapped"
+                        },
+                        "requests": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "The FLOPX /v1/route URLs called, each with src=tensorgrid"
+                        },
+                        "market_view": {
+                          "type": "object",
+                          "description": "The FLOPX free-market view: GPUs each open marketplace reported free, cheapest first, and the cheaper listings FLOPX passed over and why",
+                          "properties": {
+                            "source": {
+                              "type": "string",
+                              "description": "FLOPX /v1/route"
+                            },
+                            "gpu_count_requested": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "description": "Number of GPUs asked for"
+                            },
+                            "max_usd_per_gpu_hour": {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "description": "The Strike max sent to FLOPX as the price cap, in USD per GPU-hour"
+                            },
+                            "enough_free_at_or_under_max": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ],
+                              "description": "FLOPX enough: false means fewer GPUs were reported free at or under the max than requested"
+                            },
+                            "cheapest_free_usd_per_gpu_hour": {
+                              "type": [
+                                "number",
+                                "null"
+                              ],
+                              "description": "Lowest USD price per GPU-hour among the GPUs FLOPX reported free"
+                            },
+                            "cheapest_free_at_or_under_max": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ],
+                              "description": "True when the cheapest free FLOPX price is at or under the Strike max"
+                            },
+                            "free_reported": {
+                              "type": "array",
+                              "description": "GPUs FLOPX reported free (its take list), cheapest first",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "flopx_id": {
+                                    "type": "string"
+                                  },
+                                  "marketplace": {
+                                    "type": "string"
+                                  },
+                                  "usd_per_gpu_hour": {
+                                    "type": "number"
+                                  },
+                                  "free": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "description": "GPUs reported free"
+                                  },
+                                  "typical_price": {
+                                    "type": "boolean",
+                                    "description": "Present and true when the marketplace gives one typical price for the model, so confirm the real price there"
+                                  }
+                                }
+                              }
+                            },
+                            "passed_over": {
+                              "type": "array",
+                              "description": "Cheaper listings FLOPX passed over (its skipped list), with the reason",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "flopx_id": {
+                                    "type": "string"
+                                  },
+                                  "marketplace": {
+                                    "type": "string"
+                                  },
+                                  "usd_per_gpu_hour": {
+                                    "type": "number"
+                                  },
+                                  "reason": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "description": "Why FLOPX passed the listing over, for example free-count-not-reported"
+                                  },
+                                  "typical_price": {
+                                    "type": "boolean"
+                                  }
+                                }
+                              }
+                            },
+                            "typical_price_marketplaces": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Marketplaces in the free list that give one typical price for the model"
+                            },
+                            "flopx_updated_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "UTC time FLOPX last updated its free counts"
+                            }
+                          }
+                        },
+                        "offer_order": {
+                          "type": "object",
+                          "description": "How the FLOPX answer ordered the Strike offers. The price order stays unless a Strike offer comes from a FLOPX marketplace.",
+                          "properties": {
+                            "strike_clouds_on_flopx": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Strike offer clouds that are FLOPX marketplaces"
+                            },
+                            "changed_by_flopx": {
+                              "type": "boolean",
+                              "description": "True only when a Strike offer comes from a FLOPX marketplace and moved in the order"
+                            },
+                            "preferred_offers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "cloud": {
+                                    "type": "string"
+                                  },
+                                  "instance_type": {
+                                    "type": "string"
+                                  },
+                                  "region": {
+                                    "type": "string"
+                                  },
+                                  "usdg_per_hour": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              },
+                              "description": "Strike offers moved forward because FLOPX reported their marketplace free"
+                            },
+                            "moved_back_offers": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "cloud": {
+                                    "type": "string"
+                                  },
+                                  "instance_type": {
+                                    "type": "string"
+                                  },
+                                  "region": {
+                                    "type": "string"
+                                  },
+                                  "usdg_per_hour": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              },
+                              "description": "Strike offers moved back because FLOPX passed their marketplace over"
+                            }
+                          }
+                        },
+                        "live_checks": {
+                          "type": "array",
+                          "description": "Each Strike offer tried, in order, with the result of the live check before payment",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "cloud": {
+                                "type": "string"
+                              },
+                              "instance_type": {
+                                "type": "string"
+                              },
+                              "region": {
+                                "type": "string"
+                              },
+                              "listed_usdg_per_hour": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "result": {
+                                "type": "string",
+                                "enum": [
+                                  "started",
+                                  "skipped_after_live_check"
+                                ]
+                              },
+                              "live_confirmed_usdg_per_hour": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "reason": {
+                                "type": "string",
+                                "description": "Why the offer was skipped after the live check"
+                              }
+                            }
+                          }
+                        },
+                        "strike_pick": {
+                          "type": "object",
+                          "description": "The offer Strike picked, with the price it confirmed live",
+                          "properties": {
+                            "cloud": {
+                              "type": "string"
+                            },
+                            "instance_type": {
+                              "type": "string"
+                            },
+                            "region": {
+                              "type": "string"
+                            },
+                            "gpu": {
+                              "type": "string"
+                            },
+                            "listed_usdg_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "live_confirmed_usdg_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "job_id": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": "string",
+                              "description": "UTC time of the pick"
+                            },
+                            "max_usdg_per_hour": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "The Strike max"
+                            },
+                            "at_or_under_max": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ],
+                              "description": "True when the live confirmed price is at or under the Strike max"
+                            }
+                          }
+                        },
+                        "note": {
+                          "type": "string",
+                          "description": "Plain explanation of market_view, the age of FLOPX free counts, the live check before payment and changed_by_flopx"
+                        }
+                      }
                     }
                   }
                 }

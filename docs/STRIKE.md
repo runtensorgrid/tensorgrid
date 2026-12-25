@@ -62,7 +62,7 @@ The hold blocks withdrawal and account deletion until the order fills, is cancel
 
 ## Receipts and the book
 
-A fill and its settlement each get a receipt whose keccak256 hash is anchored on Robinhood Chain in the background. `GET /api/v1/bids/verify/{id}` (bid id or receipt hash) and `GET /api/v1/receipts/verify/{hash}` (the same receipt hash) each recompute the hash and shows the anchor. The public receipt has no wallet address: it carries `wallet_commit`, a salted hash of the wallet. The owner's own view of the order shows `wallet_salt`, so the owner can prove the order is theirs.
+A fill and its settlement each get a receipt with a keccak256 hash. The hash is anchored on Robinhood Chain; if anchoring is waiting, the receipt shows it as pending and it is anchored later. `GET /api/v1/bids/verify/{id}` (bid id or receipt hash) and `GET /api/v1/receipts/verify/{hash}` (the same receipt hash) each recompute the hash and show the anchor. The public receipt has no wallet address: it carries `wallet_commit`, a salted hash of the wallet. The owner's own view of the order shows `wallet_salt`, so the owner can prove the order is theirs.
 
 `GET /api/v1/gpu/bids/book` is public: open Strike counts per GPU, the lowest rentable offer per GPU right now (with VRAM, generation and compute class), whether Strike is on, the open order limit, the price cap and the duration range. It shows no wallets.
 
@@ -79,4 +79,8 @@ These four tools are on the hosted MCP server (`https://mcp.tensorgrid.run/mcp`)
 
 ## Server settings
 
-`TENSORGRID_STRIKE_ENABLED`, `TENSORGRID_STRIKE_MAX_OPEN`, `TENSORGRID_STRIKE_OFFERS_PER_TRY`, `TENSORGRID_STRIKE_RETRY_SEC` and `TENSORGRID_STRIKE_CHECK_MIN`. See [Configuration](configuration.md).
+`TENSORGRID_STRIKE_ENABLED`, `TENSORGRID_STRIKE_MAX_OPEN`, `TENSORGRID_STRIKE_OFFERS_PER_TRY`, `TENSORGRID_STRIKE_RETRY_SEC` and `TENSORGRID_STRIKE_CHECK_MIN`. See [Configuration](https://docs.tensorgrid.run/#reference).
+
+## FLOPX route
+
+Before Strike picks an offer, it checks the free FLOPX route ([https://flopx.xyz/v1/route](https://flopx.xyz), with `src=tensorgrid`) for the GPUs each open marketplace reported free, lowest price first, and the cheaper listings FLOPX passed over and why. The Strike result carries this free-market view in `flopx_route`, next to the offer Strike picked and the price it confirmed live. FLOPX free counts can be up to about 5 minutes old, and Strike checks each offer live before it pays. If FLOPX is slow or unavailable, or the GPU has no FLOPX id, Strike picks from its live offers as usual.

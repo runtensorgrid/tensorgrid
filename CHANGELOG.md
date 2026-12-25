@@ -23,6 +23,11 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 - API: `GET`, `PUT`, `PATCH` and `DELETE /api/v1/account/spend-guard`, plus `POST /api/v1/account/spend-guard/pause` and `POST /api/v1/account/spend-guard/unpause`. Only the wallet owner changes settings or resumes from a signed-in session. An agent can pause its own wallet.
 - MCP tools: `get_spend_guard` and `pause_spend_guard`.
 
+### Strike with the FLOPX route
+
+- Before picking an offer, Strike now asks FLOPX /v1/route (with src=tensorgrid) for the GPUs each open marketplace reported free, lowest price first, and the cheaper listings FLOPX passed over and why. The answer is recorded in a new `flopx_route` field on the Strike result (API and MCP) as the free-market view checked before the pick, next to the offer Strike picked and the price it confirmed live. When a Strike offer comes from a FLOPX marketplace, offers FLOPX listed as free move ahead and offers FLOPX passed over move back. FLOPX free counts can be up to about 5 minutes old, and Strike checks each offer live before it pays. If FLOPX is slow or unavailable, or the GPU has no FLOPX id, Strike picks from its live offers as usual.
+- Docs: https://docs.tensorgrid.run/#strike.
+
 ### Packages
 
 - The hosted MCP server at `https://mcp.tensorgrid.run/mcp` has 60 tools.
