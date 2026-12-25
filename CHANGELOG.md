@@ -28,6 +28,10 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 - Before picking an offer, Strike now asks FLOPX /v1/route (with src=tensorgrid) for the GPUs each open marketplace reported free, lowest price first, and the cheaper listings FLOPX passed over and why. The answer is recorded in a new `flopx_route` field on the Strike result (API and MCP) as the free-market view checked before the pick, next to the offer Strike picked and the price it confirmed live. When a Strike offer comes from a FLOPX marketplace, offers FLOPX listed as free move ahead and offers FLOPX passed over move back. FLOPX free counts can be up to about 5 minutes old, and Strike checks each offer live before it pays. If FLOPX is slow or unavailable, or the GPU has no FLOPX id, Strike picks from its live offers as usual.
 - Docs: https://docs.tensorgrid.run/#strike.
 
+### Docs and OpenAPI fixes
+
+- The FLOPX route link in the Strike docs, the skill, llms.txt and llms-full.txt opens the FLOPX route page at https://flopx.xyz/route. The OpenAPI Strike responses list every Strike field together with flopx_route. llms-full.txt links point to the docs and examples on GitHub. The docs reference lists the Pons fee wallet link routes and the Pons Launch API routes. A price request with no model answers model_required.
+
 ### Packages
 
 - The hosted MCP server at `https://mcp.tensorgrid.run/mcp` has 60 tools.
