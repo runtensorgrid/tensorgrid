@@ -1,6 +1,6 @@
 # MCP guide
 
-TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **60 tools on the hosted server (and in tensorgrid-mcp 0.23.3; the 6 Direct GPUs tools are paused in this release), 4 resources and 2 prompts**, and it holds no keys. An optional route can add its own tools on a host only while that route is switched on there; the npm package then lists them too, so `tools/list` always shows exactly what your host serves.
+TensorGrid ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read GPU prices, quote model runs and pay for them with the user's own wallet. It has **60 tools on the hosted server (and in tensorgrid-mcp 0.23.4; the 6 Direct GPUs tools are paused in this release), 4 resources and 2 prompts**, and it holds no keys. An optional route can add its own tools on a host only while that route is switched on there; the npm package then lists them too, so `tools/list` always shows exactly what your host serves.
 
 - [Two ways to connect](#two-ways-to-connect)
 - [Client setup](#client-setup)

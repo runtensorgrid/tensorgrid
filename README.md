@@ -139,7 +139,7 @@ Strike is paid from prepaid credits, takes one GPU per order and fills offers un
 
 ## Status
 
-`GET /api/v1/status` always shows the current state. As of version 0.23.3:
+`GET /api/v1/status` always shows the current state. As of version 0.23.4:
 
 | Part | State |
 |---|---|
@@ -171,7 +171,7 @@ Strike is paid from prepaid credits, takes one GPU per order and fills offers un
 | Pay with $TGRD, 10% off compute: buy credits with TGRD (transfer or Permit2 signature), or pay one x402 job with TGRD (the second `exact` entry of the 402, after USDG) | Operational |
 | Amount returned to credits when a paid run fails, or when a paid GPU fails to become ready | Operational |
 | Plain USDG transfer hash | Adds credits to the sending account; a run is paid with `exact` or credits (`transfer_proof_not_accepted`) |
-| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.23.3, 60 tools (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
+| MCP server on npm, [`tensorgrid-mcp`](https://www.npmjs.com/package/tensorgrid-mcp) 0.23.4, 60 tools (also `tensorgrid` and `@tensorgrid/mcp`) | Operational |
 | Strike: a standing GPU order paid from credits, filled at the live lowest offer at or under your max (see [docs/STRIKE.md](docs/STRIKE.md)) | Operational |
 | Hourbox: prepaid GPU time as a token on Robinhood Chain (Hourbox, HBOX, [`0x05bbb815c11eef631aa27bd11ecebffa36f363cf`](https://robinhoodchain.blockscout.com/address/0x05bbb815c11eef631aa27bd11ecebffa36f363cf)), bought with credits or x402 and redeemed for a GPU or credits (see [docs/HOURBOX.md](docs/HOURBOX.md)) | Operational |
 | Pay with Raeto Settle: pay a Raeto Settle invoice from Stock Tokens or WETH, then claim it once for credits (`POST /api/v1/payments/raeto-settle/claim`, MCP `claim_raeto_settle`) | Operational |

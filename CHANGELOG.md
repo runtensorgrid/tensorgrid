@@ -4,6 +4,22 @@ All notable changes to TensorGrid are recorded here. The format follows [Keep a 
 
 Component states use the status page vocabulary: Operational, Degraded, Outage, Disabled (built, switched off), Scheduled (not enabled yet) and Restricted (owner only).
 
+## [0.23.4] - 2026-12-26
+
+### What changed since 0.23.3
+
+### Wallet Spend Guard
+
+- Optional per-wallet spend limits (rolling 1-hour, 24-hour, and per-run USDG caps), concurrent job limit, allowed products (`ai`, `gpu`, `cpu`, `qpu`), and instant pause/unpause. Checked on every paid job before anything is charged, for prepaid credits and direct x402 payments. Set it in the app under Account, Settings (https://app.tensorgrid.run), or via `/api/v1/account/spend-guard`.
+- API: `GET`, `PUT`, `PATCH` and `DELETE /api/v1/account/spend-guard`, plus `POST /api/v1/account/spend-guard/pause` and `POST /api/v1/account/spend-guard/unpause`. Only the wallet owner changes settings or resumes from a signed-in session. An agent can pause its own wallet.
+- Docs: https://docs.tensorgrid.run/#spend-guard.
+
+### Agents and MCP
+
+- Hosted MCP at `https://mcp.tensorgrid.run/mcp` now has 60 tools with `get_spend_guard` and `pause_spend_guard`.
+- Published `tensorgrid-mcp`, `@tensorgrid/mcp`, and `tensorgrid` 0.23.4 on npm.
+- Updated Official MCP Registry `run.tensorgrid/mcp@0.23.4`, `skill.md`, `llms.txt`, `llms-full.txt`, and docs.
+
 ## [0.23.3] - 2026-12-24
 
 ### What changed since 0.23.2
@@ -17,12 +33,6 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 - New MCP tools: `pons_fee_compute_quote`, `claim_pons_fees` and `pons_launch_token`.
 - Docs: https://docs.tensorgrid.run/#pay-pons. Integration page: https://tensorgrid.run/integrations/pons.
 
-### Wallet Spend Guard
-
-- Optional per-wallet spend limits: rolling 1 hour and 24 hour USDG limits, a per-run limit, a concurrent job limit and allowed product categories (`ai`, `gpu`, `cpu`, `qpu`). When it is on, every paid job of the wallet is checked against its limits before anything is charged, for prepaid credits and direct x402 payments. It is off with no limits by default and set in the app under Account, Settings.
-- API: `GET`, `PUT`, `PATCH` and `DELETE /api/v1/account/spend-guard`, plus `POST /api/v1/account/spend-guard/pause` and `POST /api/v1/account/spend-guard/unpause`. Only the wallet owner changes settings or resumes from a signed-in session. An agent can pause its own wallet.
-- MCP tools: `get_spend_guard` and `pause_spend_guard`.
-
 ### Strike with the FLOPX route
 
 - Before picking an offer, Strike now asks FLOPX /v1/route (with src=tensorgrid) for the GPUs each open marketplace reported free, lowest price first, and the cheaper listings FLOPX passed over and why. The answer is recorded in a new `flopx_route` field on the Strike result (API and MCP) as the free-market view checked before the pick, next to the offer Strike picked and the price it confirmed live. When a Strike offer comes from a FLOPX marketplace, offers FLOPX listed as free move ahead and offers FLOPX passed over move back. FLOPX free counts can be up to about 5 minutes old, and Strike checks each offer live before it pays. If FLOPX is slow or unavailable, or the GPU has no FLOPX id, Strike picks from its live offers as usual.
@@ -34,7 +44,7 @@ Component states use the status page vocabulary: Operational, Degraded, Outage, 
 
 ### Packages
 
-- The hosted MCP server at `https://mcp.tensorgrid.run/mcp` has 60 tools.
+- The hosted MCP server at `https://mcp.tensorgrid.run/mcp` has 58 tools.
 - Published `tensorgrid-mcp`, `@tensorgrid/mcp` and `tensorgrid` 0.23.3 on npm.
 
 ## [0.23.2] - 2026-12-19
