@@ -107,6 +107,14 @@ TensorGrid gives you multi-cloud GPU prices and pay-per-output AI. Payment is US
 - Launch a token: MCP `pons_launch_token` uses the Pons Launch API (`status`, `quote_assets`, `wallet_launches`, `preview`, `launch` with `confirm: true` after the user approved the preview, `launch_status`, `my_launches`, `limits`). The Pons Launch API POST routes (preview, launches, launches/{id}, my-launches, limits) need a TensorGrid signed-in session or API key, plus your Pons API key in the body as `pons_api_key`. `pair_token` defaults to ETH, as on the Pons Launch API; send USDG so the creator fees are paid in USDG.
 - `409 not_enough_confirmations` means wait a minute and claim again. A repeat claim answers `already: true` and adds nothing.
 
+## Wallet Spend Guard
+
+- Optional per-wallet spend limits set by the wallet owner in the app under Account, Settings: rolling 1 hour and 24 hour USDG limits, a per-run limit, a concurrent job limit and allowed product categories (`ai`, `gpu`, `cpu`, `qpu`). Off with no limits by default.
+- `GET /api/v1/account/spend-guard` (MCP: `get_spend_guard`): reads the current policy, rolling 1 hour and 24 hour USDG usage, active concurrent jobs, UTC reset times and recent guard events.
+- `POST /api/v1/account/spend-guard/pause` (MCP: `pause_spend_guard`): pauses all paid jobs for the wallet until the owner resumes from a signed-in session. Works with an API key that has `run` scope.
+- `PUT`, `PATCH`, `DELETE /api/v1/account/spend-guard` and `POST /api/v1/account/spend-guard/unpause`: owner signed-in session only.
+- When Spend Guard is on, every paid job of the wallet (prepaid credits and direct x402) is checked before anything is charged. Refusals return `403` (`spend_guard_paused`, `spend_guard_category_blocked`, `spend_guard_limit_exceeded` or `spend_guard_concurrency_exceeded`) and nothing is charged.
+
 ## Rules for agents
 
 - Never ask for, store or print a private key or seed phrase. Signing happens in the user's wallet.
