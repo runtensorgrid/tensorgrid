@@ -79,8 +79,8 @@ These four tools are on the hosted MCP server (`https://mcp.tensorgrid.run/mcp`)
 
 ## Server settings
 
-`TENSORGRID_STRIKE_ENABLED`, `TENSORGRID_STRIKE_MAX_OPEN`, `TENSORGRID_STRIKE_OFFERS_PER_TRY`, `TENSORGRID_STRIKE_RETRY_SEC` and `TENSORGRID_STRIKE_CHECK_MIN`. See [Configuration](https://docs.tensorgrid.run/#reference).
+`TENSORGRID_STRIKE_ENABLED`, `TENSORGRID_STRIKE_MAX_OPEN`, `TENSORGRID_STRIKE_OFFERS_PER_TRY`, `TENSORGRID_STRIKE_RETRY_SEC` and `TENSORGRID_STRIKE_CHECK_MIN`. See [Configuration](configuration.md).
 
 ## FLOPX route
 
-Before Strike picks an offer, it checks the free FLOPX route ([https://flopx.xyz/v1/route](https://flopx.xyz/route), with `src=tensorgrid`) for the GPUs each open marketplace reported free, lowest price first, and the cheaper listings FLOPX passed over and why. The Strike result carries this free-market view in `flopx_route`, next to the offer Strike picked and the price it confirmed live. FLOPX free counts can be up to about 5 minutes old, and Strike checks each offer live before it pays. If FLOPX is slow or unavailable, or the GPU has no FLOPX id, Strike picks from its live offers as usual.
+Before Strike picks an offer, it checks the free FLOPX route ([FLOPX route](https://flopx.xyz/route), with `src=tensorgrid`) for the GPUs each open marketplace reported free, lowest price first, and the cheaper listings FLOPX passed over and why. The Strike result carries this free-market view in `flopx_route`, next to the offer Strike picked and the price it confirmed live. FLOPX free counts can be up to about 5 minutes old, and Strike checks each offer live before it pays. If FLOPX is slow or unavailable, or the GPU has no FLOPX id, Strike picks from its live offers as usual.
